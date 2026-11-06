@@ -1,0 +1,108 @@
+# Project labels, focus mode, and thread details priority and blocking
+
+## Goal
+
+Requested 2026-11-06. Four asks in one message:
+
+1. **Labels on projects**, settable by the user and by agents (MCP), to categorize projects,
+   such as `work` and `personal`.
+2. **Focus mode**: show only threads from projects with one label (say `work`), so the user
+   finishes that work first. When nothing in focus needs the user (every focus thread is
+   working, parked or settled), other threads may bleed through. High-priority threads can
+   punch through focus. Distracting threads stay hidden.
+3. **Priority controls in the Thread details card.**
+4. **Related threads in Thread details**: show what this thread waits on and what waits on it,
+   with one button to add a block.
+
+## Environment / context
+
+- Worktree `C:\Users\camer\.t3\worktrees\t3code\feature-labels-focus`, branch
+  `feature/labels-focus`, from `master` at `521921b6c0`.
+- Use this worktree's own `node_modules/.bin/vp`.
+- Existing building blocks:
+  - Thread priority (`plans/thread-priority.md`): -100..100, UI levels high 1, normal null,
+    low -1. The Active section groups by priority while the Working shelf is on.
+  - Blocked threads (`plans/thread-blocked-state.md`): `blockedOn` on the thread,
+    `BlockThreadDialog.tsx` picker, `useThreadActions().blockThread / unblockThread`.
+  - Upstream thread tags (`threadTags.ts`, #29053): per-thread tags, no UI and no MCP; only
+    used to hide threads while recording. Not used by this work.
+  - Sidebar host filter: the analogous sidebar filter, in `partitionSidebarThreads`.
+- Projects are stored in `projection_projects` (`ProjectStore.ts`), updated through
+  `project.update` → `ProjectCommands` → `project.meta-updated` application event.
+
+## Decisions already made (don't re-ask)
+
+1. **Labels live on projects**, server-side, so every client and agent sees them. A thread's
+   labels are its project's labels. Per-thread labels (upstream tags) are a possible follow-up.
+2. Label rules match thread tags: trimmed, one line, at most 64 characters, exact-match. A
+   project holds at most 32. Order is the user's; duplicates drop.
+3. `project.update` takes `labels` and replaces the whole set. Agents reach it through
+   `t3_project_update`; `t3_project_list` and `t3_project_read` return labels.
+4. A fork migration adds `labels_json` to `projection_projects` (fork migrations, not
+   upstream numbering, so upstream merges don't collide).
+5. **Focus is a client setting** (per device): `sidebarFocusLabel` (remembered label),
+   `sidebarFocusEnabled`, `sidebarFocusPunchThrough` (default on),
+   `sidebarFocusBleedThrough` (default on).
+6. **Focus rules**, one pure function in client-runtime:
+   - In-focus threads (project carries the label) always show.
+   - Out-of-focus **high** priority threads show while punch-through is on.
+   - Out-of-focus **low** priority threads never show while focusing: low priority is how
+     the user marks a thread distracting.
+   - Other out-of-focus threads show only while bleed-through is on **and** no in-focus thread
+     waits in the Active section (in the inbox and not working).
+   - The open thread's row always shows.
+7. Priority ordering is unchanged: the Active section already sorts high first.
+
+## Plan / steps
+
+All steps done on `feature/labels-focus`:
+
+1. [x] Contracts and server: `47fa3a8966`
+2. [x] Client runtime focus rule: `20484b8300`
+3. [x] Web labels editor (Settings → project, Thread details) and Organize section: `fd65ba6f30`
+4. [x] Web focus bar, palette entries, `sidebar.focus` keybinding, settings rows, docs: `1c81635a83`
+
+## Findings / gotchas
+
+- The pre-commit hook runs knip over the whole working tree, so an untracked file that is not yet
+  imported fails a commit of unrelated staged files.
+- Naming the keybinding `sidebar.focus.toggle` made settings search for "toggle sidebar" find it
+  before `sidebar.toggle` (labels sort alphabetically and tie). Renamed to `sidebar.focus`, label
+  "Sidebar: Focus on Last Label".
+- A focus label no project carries any more would hide everything and leave no button to undo it;
+  `resolveThreadFocus` returns null then, so focus turns itself off.
+- The dev seed was skipped (live DB over 500 MiB), so the browser pass used two projects and four
+  Replay threads made with the CLI.
+- Settings browser tests (`SecretSourceInput`, `TelemetryExportSettings`, `AddEnvironmentDialog`)
+  fail when run as a folder; already in `ISSUES.md`, unrelated.
+
+## Progress log
+
+- [x] Contracts, server, migration, tests (store, commands, fork migrations, MCP server)
+- [x] Client runtime rule and tests (13 cases)
+- [x] Web labels editor, Organize section, focus bar, palette, keybinding, settings rows
+- [x] Docs (`docs/user/thread-sidebar.md`)
+- [x] Typecheck: contracts, client-runtime, server, web, mobile, desktop
+- [x] Browser pass (2026-11-06 ~2:25 PM PST): labels added from Thread details; focusing on `work`
+      hid 2 threads and kept the open one; settling both work threads switched it to "clear" and
+      the rest came back; Blocked on a thread… set a block, both threads show the link; a cycle
+      shows "Failed to block thread".
+- [ ] Evals for the `labels` field text on `t3_project_update` (no API key on this machine)
+- [ ] Not exercised in the browser: Settings → project Labels row, palette entries
+- [ ] Merge into `master` (waiting on the user)
+- [ ] Mobile (not in v1)
+
+## Open questions for the user
+
+1. Mobile: v1 carries labels to mobile data but has no focus mode or label editor there.
+   Recommend a follow-up once the web behavior has been lived with.
+2. Should focus also silence desktop notifications from hidden threads? Recommend yes as a
+   follow-up; it needs the focus filter as a shared atom, not sidebar-local logic.
+3. Per-thread labels (a personal thread inside a work project)? Recommend waiting until it
+   comes up; priority low/high already overrides focus per thread.
+
+## Things not to do
+
+- Don't touch the main checkout at `C:\Users\camer\git\t3code`; other threads work there.
+- Don't run repo-wide checks (`vp check`, `vp run -r test`).
+- Don't start a server against `~/.t3/userdata`.
