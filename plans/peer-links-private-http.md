@@ -60,7 +60,8 @@ Projects\ops\plans\t3-linked-env-quasar.md` (option A2, extended with a trusted 
 7. [x] Checks on sentinel: full `vp run typecheck` (40/40), server peer + settings tests
        (138), shared tests (13). Format and lint clean on the changed files.
 8. [x] Commit; report for review. Approved by Cameron 2026-11-06.
-9. [ ] Install (see "Install plan"). ← current: held, main checkout busy (see status there)
+9. [x] Install: merged to `master` (`635ec77c40`), idle restart watcher started (pid 35380).
+10. [ ] Confirm the watcher relaunched the app on the new build. ← current
 
 ## Install plan (after Cameron's approval, not before)
 
@@ -72,15 +73,19 @@ Projects\ops\plans\t3-linked-env-quasar.md` (option A2, extended with a trusted 
 4. Record the watcher's pid and start time here (local first, UTC alongside).
 5. Don't change T3 settings on Noook or Quasar. Cameron turns the new settings on himself.
 
-Watcher record: _(not started yet)_
+Watcher record: pid **35380**, started 2026-11-06 2:16:30 AM PST (10:16:30Z) through WMI
+(`Win32_Process.Create`, hidden pwsh). `Win32_Process` showed no other watcher just before.
+Its log (`C:	emp	3runs
+estart-when-idle.log`) shows it watching for idle (quiet 120s,
+poll 20s, no time limit).
 
-Status 2026-11-06 ~1:50 AM PST (09:50Z): Cameron approved the branch. Landing is held:
-the main checkout has another thread's uncommitted edits to
-`packages/contracts/src/settings.ts` and `apps/web/src/components/settings/settingsSearch.ts`
-(saved 1:48–1:49 AM PST, likely `plans/usage-limit-early-resume.md`'s work), which this
-branch also changes, so `--ff-only` would refuse and the watcher would build that WIP too.
-`master` is an ancestor of the branch (fast-forward possible, 3 commits). No watcher was
-running (`Win32_Process`, same time).
+Landing: the other thread committed its `settings.ts` / `settingsSearch.ts` work at
+2:12 AM PST (10:12Z) (`e09c852ed9`, `b060c0b620`), so `master` had moved. Merged as
+`635ec77c40` ("Merge peer-links-private-http: …", the repo's usual `--no-ff` style), no
+conflicts. Backup ref `backup/master-before-peer-links` (local only) points at `b060c0b620`.
+Checks on the merged tree (sentinel): peer + settings tests 138/138, shared 13/13,
+typecheck 39/40. The one failure is the other thread's `new Date()` in
+`UsageLimitRecoveryWorker.test.ts`, logged in `ISSUES.md` (`c70c884620`).
 
 ## Findings / gotchas
 
