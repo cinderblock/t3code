@@ -460,12 +460,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["queued scheduled send later message waiting shelf sidebar idle reset"],
   },
   {
-    id: "sidebar-usage-charts",
-    title: "Usage charts",
-    to: "/settings/general",
-    searchTerms: ["usage limits quota meters history chart graph sidebar rate limit plan"],
-  },
-  {
     id: "inbox-order-high",
     title: "Inbox order (high priority)",
     to: "/settings/general",

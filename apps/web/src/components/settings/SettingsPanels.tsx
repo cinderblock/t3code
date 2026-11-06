@@ -499,9 +499,6 @@ export function useSettingsRestore(onRestored?: () => void) {
     DEFAULT_UNIFIED_SETTINGS.sidebarScheduledShelfEnabled
       ? ["Scheduled section"]
       : []),
-    ...(settings.sidebarUsageCharts !== DEFAULT_UNIFIED_SETTINGS.sidebarUsageCharts
-      ? ["Usage charts"]
-      : []),
     ...INBOX_ORDER_GROUPS.flatMap(({ group, label }) =>
       settings.sidebarInboxSortDirections[group] !==
       DEFAULT_UNIFIED_SETTINGS.sidebarInboxSortDirections[group]
@@ -681,7 +678,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
       sidebarScheduledShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarScheduledShelfEnabled,
-      sidebarUsageCharts: DEFAULT_UNIFIED_SETTINGS.sidebarUsageCharts,
       sidebarInboxSortDirections: DEFAULT_UNIFIED_SETTINGS.sidebarInboxSortDirections,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
       sidebarAutoSettleKeepPullRequests: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleKeepPullRequests,
@@ -969,41 +965,6 @@ export function GeneralSettingsPanel() {
             }
           />
         ) : null}
-        <SettingsRow
-          {...searchableSetting("sidebar-usage-charts")}
-          description="The sidebar shows each signed-in account's usage limits. Choose whether their history charts stay open or open when you click the meters."
-          resetAction={
-            settings.sidebarUsageCharts !== DEFAULT_UNIFIED_SETTINGS.sidebarUsageCharts ? (
-              <SettingResetButton
-                label="usage charts"
-                onClick={() =>
-                  updateSettings({
-                    sidebarUsageCharts: DEFAULT_UNIFIED_SETTINGS.sidebarUsageCharts,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Select
-              value={settings.sidebarUsageCharts}
-              onValueChange={(value) => {
-                if (value === "on-click" || value === "always")
-                  updateSettings({ sidebarUsageCharts: value });
-              }}
-            >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label="Usage charts">
-                <SelectValue>
-                  {settings.sidebarUsageCharts === "always" ? "Always shown" : "On click"}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem value="on-click">On click (default)</SelectItem>
-                <SelectItem value="always">Always shown</SelectItem>
-              </SelectPopup>
-            </Select>
-          }
-        />
 
         {INBOX_ORDER_GROUPS.map(({ group, searchId, label }, index) => {
           const direction = settings.sidebarInboxSortDirections[group];

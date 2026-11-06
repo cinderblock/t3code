@@ -1,8 +1,4 @@
-import type {
-  ModelSelection,
-  ServerProviderUsageLimits,
-  ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+import type { ServerProviderUsageLimits, ServerProviderUsageWindow } from "@t3tools/contracts";
 import { windowScopeName } from "@t3tools/client-runtime/state/quota";
 import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimits";
 
@@ -101,75 +97,11 @@ export function sortWindowsForDisplay(
 }
 
 /**
- * Which weekly window deserves emphasis: the one scoped to the selected
- * model when there is such a window (e.g. Fable selected → Fable weekly
- * bar), otherwise the account-wide weekly window.
- */
-export function emphasizedWeeklyWindowId(
-  windows: ReadonlyArray<ServerProviderUsageWindow>,
-  selectedModelSlug: string | null,
-): string | null {
-  const weekly = windows.filter((window) => window.kind === "weekly");
-  if (weekly.length === 0) return null;
-  if (selectedModelSlug !== null) {
-    const slug = selectedModelSlug.toLowerCase();
-    const scoped = weekly.find((window) => {
-      const scope = windowScopeName(window);
-      return scope !== null && slug.includes(scope.toLowerCase());
-    });
-    if (scoped !== undefined) return scoped.id;
-  }
-  return weekly.find((window) => windowScopeName(window) === null)?.id ?? weekly[0]!.id;
-}
-
-/**
- * Best-effort "selected model" for emphasis: the sticky (or draft) selection
- * of any provider instance on this account.
- */
-export function selectedModelSlugForAccount(
-  account: Pick<UsageAccountView, "instanceIds">,
-  selectionsByInstance: Partial<Record<string, ModelSelection>>,
-): string | null {
-  for (const instanceId of account.instanceIds) {
-    const selection = selectionsByInstance[instanceId];
-    if (selection !== undefined) return selection.model;
-  }
-  return null;
-}
-
-/**
  * What to show instead of bars. Upstream phrases the unavailable reasons;
  * limits with windows have nothing to say here.
  */
 export function unavailableLabel(limits: ServerProviderUsageLimits): string | null {
   return limitsNotice(limits);
-}
-
-export type UsageSeverity = "normal" | "warning" | "critical" | "exceeded";
-
-/**
- * Pressure on the window from its used share alone. The provider's own
- * status (rejected/warning) is not on the snapshot; a window it refuses to
- * serve reports 100% used, which is the `exceeded` case.
- */
-export function windowSeverity(window: ServerProviderUsageWindow): UsageSeverity {
-  if (window.usedPercent >= 100) return "exceeded";
-  if (window.usedPercent >= 90) return "critical";
-  if (window.usedPercent >= 75) return "warning";
-  return "normal";
-}
-
-/** Near the cap a meter turns warning or destructive; otherwise it keeps the provider's color. */
-export function severityMeterClass(window: ServerProviderUsageWindow): string | null {
-  switch (windowSeverity(window)) {
-    case "exceeded":
-    case "critical":
-      return "bg-destructive";
-    case "warning":
-      return "bg-warning";
-    case "normal":
-      return null;
-  }
 }
 
 /**

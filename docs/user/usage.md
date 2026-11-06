@@ -154,10 +154,9 @@ row to see when it resets and your pace. Turn on **Context window** to also show
 context use against the model's limit. A tick on the bar marks where the provider compacts
 automatically, when it reports that point.
 
-On web and desktop, the bottom of the sidebar shows each signed-in account's limit meters for the
-open thread's environment, with the thread's provider first. The tick on a bar marks how much of the
-window's time is left. Click the meters to open each window's history chart, or set
-**Settings → General → Sidebar → Usage charts** to **Always shown** to keep the charts open.
+Click a limit row in the thread details card to see that account's usage history: one chart for the
+5-hour window and one for the weekly windows. To keep the charts open, right-click the card and choose
+**Usage history → Always shown**.
 
 OpenCode Go reports its session, weekly, and monthly allowance when OpenCode runs locally in
 the environment. T3 cannot report limits for external OpenCode servers because their credentials

@@ -11,7 +11,6 @@ import type {
   ServerProvider,
   ServerProviderUsageLimits,
 } from "@t3tools/contracts";
-import { isProviderAvailable } from "@t3tools/contracts";
 import { providersWithLimits } from "@t3tools/shared/usageLimits";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -82,60 +81,7 @@ export function groupUsageAccounts(
   return [...accounts.values()];
 }
 
-/**
- * The account behind the thread's selected provider instance first, the rest
- * in their grouped order. Pure, exported for tests.
- */
-export function orderUsageAccountsForSelection(
-  accounts: ReadonlyArray<UsageAccountView>,
-  selectedInstanceId: ProviderInstanceId | null,
-): ReadonlyArray<UsageAccountView> {
-  if (selectedInstanceId === null) return accounts;
-  const index = accounts.findIndex((account) => account.instanceIds.includes(selectedInstanceId));
-  if (index <= 0) return accounts;
-  return [accounts[index]!, ...accounts.slice(0, index), ...accounts.slice(index + 1)];
-}
-
-/**
- * Drivers whose probe publishes `usageLimits` (the server's Claude, Codex,
- * Cursor, Grok and OpenCode drivers). A ready provider on one of these with no
- * limits yet is waiting on its first successful probe, which can take tens of
- * seconds after startup; a driver outside this set simply has no usage to show.
- */
-const USAGE_REPORTING_DRIVERS: ReadonlySet<string> = new Set([
-  "claudeAgent",
-  "codex",
-  "cursor",
-  "grok",
-  "opencode",
-]);
-
-/**
- * Drivers the meter strip is still waiting on: ready providers that report
- * usage but have not published limits yet. Empty once any account has limits,
- * since the meters then speak for themselves. Pure, exported for tests.
- */
-export function usageWaitingDrivers(
-  providers: ReadonlyArray<ServerProvider>,
-): ReadonlyArray<ServerProvider["driver"]> {
-  if (providersWithLimits(providers).length > 0) return [];
-  const drivers = new Set<ServerProvider["driver"]>();
-  for (const provider of providers) {
-    if (
-      provider.enabled &&
-      provider.installed &&
-      isProviderAvailable(provider) &&
-      provider.usageLimits === undefined &&
-      USAGE_REPORTING_DRIVERS.has(provider.driver)
-    ) {
-      drivers.add(provider.driver);
-    }
-  }
-  return [...drivers];
-}
-
 const EMPTY_ACCOUNTS: ReadonlyArray<UsageAccountView> = [];
-const EMPTY_DRIVERS: ReadonlyArray<ServerProvider["driver"]> = [];
 const EMPTY_PROVIDERS: ReadonlyArray<ServerProvider> = [];
 const EMPTY_QUEUED_MESSAGES: ReadonlyArray<QueuedMessage> = [];
 
@@ -151,16 +97,6 @@ export const usageAccountsAtom = Atom.family((environmentId: EnvironmentId) =>
     );
     return accounts.length === 0 ? EMPTY_ACCOUNTS : accounts;
   }).pipe(Atom.withLabel(`web-usage-accounts:${environmentId}`)),
-);
-
-/** Usage-reporting drivers on one environment whose limits have not arrived. */
-export const usageWaitingDriversAtom = Atom.family((environmentId: EnvironmentId) =>
-  Atom.make((get): ReadonlyArray<ServerProvider["driver"]> => {
-    const drivers = usageWaitingDrivers(
-      get(serverEnvironment.providersValueAtom(environmentId)) ?? EMPTY_PROVIDERS,
-    );
-    return drivers.length === 0 ? EMPTY_DRIVERS : drivers;
-  }).pipe(Atom.withLabel(`web-usage-waiting-drivers:${environmentId}`)),
 );
 
 /** All queued messages on one environment; each server owns its own queue. */

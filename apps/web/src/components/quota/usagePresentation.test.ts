@@ -3,7 +3,6 @@ import type { ServerProviderUsageWindow } from "@t3tools/contracts";
 
 import {
   accountWindowIdForKind,
-  emphasizedWeeklyWindowId,
   formatPercent,
   formatUsageAge,
   oldestUsageCheckMs,
@@ -11,7 +10,6 @@ import {
   usageIsStale,
   usageRefreshDue,
   windowScopeName,
-  windowSeverity,
   windowShortLabel,
 } from "./usagePresentation";
 
@@ -84,26 +82,6 @@ describe("sortWindowsForDisplay", () => {
   });
 });
 
-describe("emphasizedWeeklyWindowId", () => {
-  const windows = [session, weekly, weeklyFable, weeklyOpus];
-
-  it("emphasizes the model-scoped weekly window matching the selected slug", () => {
-    expect(emphasizedWeeklyWindowId(windows, "claude-fable-5-1")).toBe("seven_day_fable");
-  });
-
-  it("falls back to the account-wide weekly window when no scoped window matches", () => {
-    expect(emphasizedWeeklyWindowId(windows, "claude-haiku-4-5")).toBe("seven_day");
-  });
-
-  it("emphasizes the account-wide weekly window when no model is selected", () => {
-    expect(emphasizedWeeklyWindowId(windows, null)).toBe("seven_day");
-  });
-
-  it("returns null when there are no weekly windows", () => {
-    expect(emphasizedWeeklyWindowId([session], "claude-fable-5-1")).toBeNull();
-  });
-});
-
 describe("accountWindowIdForKind", () => {
   it("picks the account-wide window of the kind", () => {
     const account = {
@@ -116,15 +94,6 @@ describe("accountWindowIdForKind", () => {
   it("falls back to the legacy kind id the server still resolves", () => {
     const account = { limits: { checkedAt: "2026-09-10T00:00:00.000Z", windows: [session] } };
     expect(accountWindowIdForKind(account, "weekly")).toBe("weekly:all");
-  });
-});
-
-describe("windowSeverity", () => {
-  it("escalates on the used share", () => {
-    expect(windowSeverity(makeWindow({ usedPercent: 10 }))).toBe("normal");
-    expect(windowSeverity(makeWindow({ usedPercent: 75 }))).toBe("warning");
-    expect(windowSeverity(makeWindow({ usedPercent: 90 }))).toBe("critical");
-    expect(windowSeverity(makeWindow({ usedPercent: 100 }))).toBe("exceeded");
   });
 });
 

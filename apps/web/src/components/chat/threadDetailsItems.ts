@@ -53,12 +53,19 @@ export function setThreadDetailsItem(
   return visible === defaultVisible(item, settings) ? rest : { ...rest, [item.id]: visible };
 }
 
-export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibility) {
-  return THREAD_DETAILS_ITEMS.every((item) => visibility[item.id] === item.defaultVisible);
+export function isDefaultThreadDetailsVisibility(
+  visibility: ThreadDetailsVisibility,
+  usageCharts: ClientSettings["threadDetailsUsageCharts"],
+) {
+  return (
+    usageCharts === RESET_THREAD_DETAILS_ITEMS.threadDetailsUsageCharts &&
+    THREAD_DETAILS_ITEMS.every((item) => visibility[item.id] === item.defaultVisible)
+  );
 }
 
 /** Also clears the retired Labs flag, so Usage and Context return to off. */
 export const RESET_THREAD_DETAILS_ITEMS = {
   threadDetailsItems: {},
   threadDetailsUsageEnabled: false,
+  threadDetailsUsageCharts: "on-click",
 } satisfies Partial<ClientSettings>;

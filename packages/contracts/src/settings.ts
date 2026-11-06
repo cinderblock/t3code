@@ -358,9 +358,9 @@ export type ChatWidth = typeof ChatWidth.Type;
 export const EffortDisplay = Schema.Literals(["label", "bars"]);
 export type EffortDisplay = typeof EffortDisplay.Type;
 
-/** Whether the sidebar's usage panel always shows its history charts or opens them on click. */
-export const SidebarUsageCharts = Schema.Literals(["on-click", "always"]);
-export type SidebarUsageCharts = typeof SidebarUsageCharts.Type;
+/** Whether the thread details usage section always shows its history charts or opens them on click. */
+export const ThreadDetailsUsageCharts = Schema.Literals(["on-click", "always"]);
+export type ThreadDetailsUsageCharts = typeof ThreadDetailsUsageCharts.Type;
 
 export const ModelFavorite = Schema.Struct({
   provider: ProviderInstanceId,
@@ -389,7 +389,7 @@ export const ClientSettingsSchema = Schema.Struct({
   ),
   chatWidth: ChatWidth.pipe(Schema.withDecodingDefault(Effect.succeed("comfortable" as const))),
   effortDisplay: EffortDisplay.pipe(Schema.withDecodingDefault(Effect.succeed("label" as const))),
-  sidebarUsageCharts: SidebarUsageCharts.pipe(
+  threadDetailsUsageCharts: ThreadDetailsUsageCharts.pipe(
     Schema.withDecodingDefault(Effect.succeed("on-click" as const)),
   ),
   loadBalancingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -1830,7 +1830,7 @@ export const ClientSettingsPatch = Schema.Struct({
   diffColorScheme: Schema.optionalKey(DiffColorScheme),
   chatWidth: Schema.optionalKey(ChatWidth),
   effortDisplay: Schema.optionalKey(EffortDisplay),
-  sidebarUsageCharts: Schema.optionalKey(SidebarUsageCharts),
+  threadDetailsUsageCharts: Schema.optionalKey(ThreadDetailsUsageCharts),
   loadBalancingEnabled: Schema.optionalKey(Schema.Boolean),
   loadBalancingWeights: Schema.optionalKey(LoadBalancingWeights),
   appearanceContrast: Schema.optionalKey(AppearanceContrast),

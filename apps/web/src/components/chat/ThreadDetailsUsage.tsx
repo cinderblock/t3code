@@ -1,4 +1,5 @@
 import type {
+  EnvironmentId,
   ProviderInstanceId,
   ServerProvider,
   ServerProviderUsageWindow,
@@ -12,9 +13,9 @@ import {
   paceOf,
   remainingPercent,
 } from "@t3tools/shared/usageLimits";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
-import { usePrimarySettings } from "../../hooks/useSettings";
+import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import { formatContextWindowTokens } from "../../lib/contextWindow";
@@ -23,6 +24,11 @@ import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { formatContextWindowCompactionMessage } from "./ContextWindowMeter.logic";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
+import {
+  ThreadDetailsUsageHistory,
+  useThreadDetailsUsageRefresh,
+  useUsageAccount,
+} from "./ThreadDetailsUsageHistory";
 
 const PACE_LABEL: Record<LimitPace, string> = {
   ahead: "Ahead of pace",
@@ -31,6 +37,7 @@ const PACE_LABEL: Record<LimitPace, string> = {
 };
 
 export interface ThreadDetailsUsageInput {
+  readonly environmentId: EnvironmentId;
   readonly providerInstanceId: ProviderInstanceId | null;
   readonly providers: readonly ServerProvider[];
   readonly sources: UsageLimitSourceSnapshots;
@@ -39,14 +46,22 @@ export interface ThreadDetailsUsageInput {
 
 type UsageTone = "error" | "warning" | null;
 
-/** The selected provider's limit windows. Each row reads as room left. */
+/**
+ * The selected provider's limit windows. Each row reads as room left; the
+ * account's history charts open on click or stay open, per settings.
+ */
 export function ThreadDetailsUsage({
+  environmentId,
   providerInstanceId,
   providers,
   sources,
 }: Omit<ThreadDetailsUsageInput, "contextWindow">) {
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
+  const chartsMode = useClientSettings((settings) => settings.threadDetailsUsageCharts);
+  const [chartsOpenedOnClick, setChartsOpenedOnClick] = useState(false);
+  const account = useUsageAccount(environmentId, providerInstanceId);
+  const { checkedMs, stale } = useThreadDetailsUsageRefresh({ environmentId, account, nowMs: now });
   const report =
     providerInstanceId !== null
       ? collectProviderUsageLimits(providerInstanceId, providers, sources, now)
@@ -58,6 +73,12 @@ export function ThreadDetailsUsage({
     providers.find((provider) => provider.instanceId === providerInstanceId)?.usageLimits;
   if (!limits) return null;
   const notice = limitsNotice(limits);
+  const hasHistory = account !== null;
+  const chartsOpen = hasHistory && (chartsMode === "always" || chartsOpenedOnClick);
+  const toggleCharts =
+    hasHistory && chartsMode === "on-click"
+      ? { expanded: chartsOpen, onToggle: () => setChartsOpenedOnClick((open) => !open) }
+      : undefined;
 
   return (
     <ThreadDetailsSection
@@ -73,11 +94,23 @@ export function ThreadDetailsUsage({
             tone={null}
             value="Unavailable"
             tooltip={<span className="text-foreground">{notice}</span>}
+            toggle={toggleCharts}
           />
         ) : (
-          limits.windows.map((window) => <LimitRow key={window.id} window={window} now={now} />)
+          limits.windows.map((window) => (
+            <LimitRow key={window.id} window={window} now={now} toggle={toggleCharts} />
+          ))
         )}
       </div>
+      {chartsOpen && account ? (
+        <ThreadDetailsUsageHistory
+          environmentId={environmentId}
+          account={account}
+          nowMs={now}
+          checkedMs={checkedMs}
+          stale={stale}
+        />
+      ) : null}
     </ThreadDetailsSection>
   );
 }
@@ -138,12 +171,19 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
   );
 }
 
+interface UsageRowToggle {
+  readonly expanded: boolean;
+  readonly onToggle: () => void;
+}
+
 function LimitRow({
   window,
   now,
+  toggle,
 }: {
   readonly window: ServerProviderUsageWindow;
   readonly now: number;
+  readonly toggle: UsageRowToggle | undefined;
 }) {
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const left = remainingPercent(window);
@@ -168,8 +208,14 @@ function LimitRow({
             </span>
           ) : null}
           {pace ? <span className="text-muted-foreground">{PACE_LABEL[pace]}</span> : null}
+          {toggle ? (
+            <span className="text-muted-foreground">
+              Click to {toggle.expanded ? "hide" : "show"} history
+            </span>
+          ) : null}
         </>
       }
+      toggle={toggle}
     />
   );
 }
@@ -184,6 +230,7 @@ function UsageRow({
   ariaValue = value,
   tooltip,
   muted = false,
+  toggle,
 }: {
   readonly label: string;
   /** Bar fill from 0 to 100. Null hides the bar. */
@@ -195,6 +242,8 @@ function UsageRow({
   readonly ariaValue?: string;
   readonly tooltip: ReactNode;
   readonly muted?: boolean;
+  /** Makes the row a button that shows or hides the usage history. */
+  readonly toggle?: UsageRowToggle | undefined;
 }) {
   return (
     <Tooltip>
@@ -203,7 +252,22 @@ function UsageRow({
           <div
             tabIndex={0}
             aria-label={`${label}: ${ariaValue}`}
-            className="col-span-3 grid h-6 cursor-default grid-cols-subgrid items-center rounded-lg px-2.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]"
+            {...(toggle
+              ? {
+                  role: "button",
+                  "aria-expanded": toggle.expanded,
+                  onClick: toggle.onToggle,
+                  onKeyDown: (event: React.KeyboardEvent) => {
+                    if (event.key !== "Enter" && event.key !== " ") return;
+                    event.preventDefault();
+                    toggle.onToggle();
+                  },
+                }
+              : {})}
+            className={cn(
+              "col-span-3 grid h-6 grid-cols-subgrid items-center rounded-lg px-2.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
+              toggle ? "cursor-pointer" : "cursor-default",
+            )}
           />
         }
       >
