@@ -1,0 +1,133 @@
+# Peer links over plain http on private networks
+
+## Goal
+
+Let a server-to-server peer link (Linked environments beta) use plain `http://` to
+addresses the user trusts, so Noook can link to Quasar at `http://10.100.122.213:3773`.
+Before this change `peerOrigin()` in `apps/server/src/peer/PeerLinks.ts` accepted `http:`
+only for loopback and Tailscale hosts, and refused with "…is plain http, which would send
+the link's credentials unencrypted…". Root cause and options: `C:\Users\camer\git\Personal
+Projects\ops\plans\t3-linked-env-quasar.md` (option A2, extended with a trusted list).
+
+## Environment / context
+
+- Worktree: `C:\Users\camer\.t3\worktrees\t3code\peer-links-private-http`, branch
+  `peer-links-private-http` (fork `cinderblock/t3code`). Main checkout:
+  `C:\Users\camer\git\t3code` (branch `master`).
+- Toolchain is the repo's own `vp` (vite-plus over pnpm), not bun: the repo's conventions
+  win over the global bun default. Deps installed with `CI=true vp i`.
+- Heavy checks (`vp run check:changed`, which typechecks every dependent of `contracts`)
+  run on sentinel through `rbuild`. Focused tests run locally.
+- Files touched:
+  - `packages/shared/src/hostClassification.ts` (+ test): `parseTrustedHostEntry`,
+    `hostMatchesTrustedEntry`, `trustedHostEntryCoversPublicAddresses`.
+  - `packages/contracts/src/settings.ts`: two settings, patch keys, `validate-setting`
+    error operation with a `detail` message.
+  - `apps/server/src/serverSettings.ts` (+ test): rejects unparseable list entries on save.
+  - `apps/server/src/peer/PeerLinks.ts` (+ test, testkit): plain-http policy.
+  - `apps/web/src/components/settings/LabsSettingsPanel.tsx`, `settingsSearch.ts`.
+  - `docs/internals/remote.md`: peer-links bullet.
+
+## Decisions already made (don't re-ask)
+
+- Two server settings, both off/empty by default:
+  - `linkedEnvironmentsPrivateNetworkHttp`: "Allow plain-http links on all private
+    networks". Covers `isPrivateNetworkHost`.
+  - `linkedEnvironmentsTrustedHttpHosts`: "Trusted plain-http addresses". IPv4/IPv6 CIDRs,
+    single IPs, or exact hostnames (case-insensitive, trailing dot ignored). Applies even
+    with the toggle off, so Cameron can trust only `10.100.0.0/16`.
+- The list matches the literal URL host only. No DNS resolution: hostname entries match
+  that name, CIDRs match IP-literal hosts only. The help text says so.
+- Any valid entry is allowed, public ones included (user's explicit choice). The UI warns
+  when an entry covers public address space. Invalid entries are rejected on save, both
+  inline in the UI and by the server.
+- Public http is refused unless listed. Loopback and tailnet stay allowed as before.
+- Existing protections stay: `redirect: "manual"`, and tokens only go to stored origins
+  that prove the right environmentId.
+- Reverse state: `resolve` re-checks stored addresses against the current settings, so
+  turning the settings off stops the token going over plain http on existing links.
+- Mobile: no UI for the new settings in this change (web/desktop only). See open questions.
+
+## Plan / steps
+
+1. [x] Shared matcher with unit tests.
+2. [x] Contracts: two settings + patch keys; `validate-setting` error operation.
+3. [x] Server: validate the list on save (real + test settings service); `peerOrigin`
+       takes a plain-http policy; link, describe and resolve read it.
+4. [x] PeerLinks tests per the scope list.
+5. [x] Web: two rows in Settings → Labs, search entries, inline validation + public warning.
+6. [x] Docs: `docs/internals/remote.md`. No user guide covers linked environments.
+7. [x] Checks on sentinel: full `vp run typecheck` (40/40), server peer + settings tests
+       (138), shared tests (13). Format and lint clean on the changed files.
+8. [x] Commit; report for review. ← current: waiting on Cameron's review
+9. [ ] **After Cameron approves only:** install (see "Install plan").
+
+## Install plan (after Cameron's approval, not before)
+
+1. Land the branch on `master` in `C:\Users\camer\git\t3code` the usual way for this repo
+   (fast-forward or merge, per its plans). Don't push to origin unless Cameron says so.
+2. Check `Win32_Process` that no `restart-t3-when-idle.ps1` watcher is already running.
+3. Start `scripts/restart-t3-when-idle.ps1` through WMI, as its header describes. It builds
+   from that checkout, so the fix must be on `master` first.
+4. Record the watcher's pid and start time here (local first, UTC alongside).
+5. Don't change T3 settings on Noook or Quasar. Cameron turns the new settings on himself.
+
+Watcher record: _(not started yet)_
+
+## Findings / gotchas
+
+- `vp run check:changed` here diffs against upstream, so on this fork it "runs everything"
+  (the fork's `pnpm-lock.yaml` and `plans/` differ) and reports dozens of fork-wide lint
+  errors in files this change never touched. Run format/lint on the changed files and
+  `vp run typecheck` on sentinel instead.
+- The repo's Effect diagnostics reject a function returning `Effect.fail`/`Effect.succeed`
+  branches (`effectFnOpportunity`: use `Effect.fn`) and any global `fetch` call, even in
+  test kits (`globalFetch`: wrap `FetchHttpClient.Fetch`).
+
+- **Test runs reached the real Quasar (2026-11-06 ~1:28–1:33 AM PST (09:28–09:33Z)).**
+  The first version of the test router used `HttpClient.mapRequest`, which runs _before_
+  `HttpApiClient` prepends its base URL, so it saw relative paths, matched nothing, and
+  let requests through to the real network. The test's LAN address was Quasar's own
+  `10.100.122.213:3773`, and this machine can reach it. In about five test runs, each
+  run's first LAN link did `GET /.well-known/t3/environment`, `POST /oauth/mcp/register`
+  (client name "T3 Code · Laptop"), and `POST /oauth/mcp/decision` with a test pairing code,
+  which Quasar refused ("That pairing code is unknown, expired, or already used."). No
+  session or token was issued. Quasar may now hold a few unused OAuth client registrations
+  named "T3 Code · Laptop". Fixed: the router now swaps `FetchHttpClient.Fetch` per request
+  and rejects any non-`127.0.0.1` origin, so tests cannot leave loopback.
+- The test peer derives its OAuth `resource` from the request's Host header. Node's fetch
+  will not set Host, so the router sends `x-t3-test-routed-host` and the test peer
+  (`servePeer`) restores Host from it.
+- `isPrivateNetworkHost` also counts single-label names (`quasar`), `.local`, `home.arpa`,
+  `.ts.net`, and 100.64.0.0/10 (CGNAT) as private. The toggle inherits that.
+- A hostname entry like `10.100` would never match: the URL parser rewrites
+  `http://10.100/` to `10.0.0.100`. Entries whose last label is numeric are rejected.
+- `contracts` cannot import `shared` (shared depends on contracts), so entry validation
+  runs in the server's settings service, not in the patch schema.
+- `deepMerge` replaces arrays (Effect's `Predicate.isObject([])` is false), so saving the
+  list replaces it whole.
+
+## Progress log
+
+- [x] Plan written; scope updated to A2 + trusted list (2026-11-06).
+- [x] Shared matcher tests pass (13); PeerLinks and peer suite pass (72); settings
+      validation test passes.
+- [x] Checks on sentinel pass (see step 7).
+- [x] Committed on `peer-links-private-http`.
+- [ ] Live UI pass of the two Labs rows in a real client (not done; see open questions).
+
+## Open questions for the user
+
+1. Mobile settings UI for these two settings: add later? Recommendation: yes, as a small
+   follow-up, if you change these from your phone.
+2. A live pass of the two new Labs rows in a dev client (`test-t3-app`) hasn't been done.
+   Want it before you review? Recommendation: yes, it's cheap and catches layout issues.
+3. Quasar may have a few unused "T3 Code · Laptop" OAuth registrations from the test
+   mishap above. Do you want them cleaned up? I haven't touched Quasar.
+
+## Things not to do
+
+- Don't push, open PRs, build/install a release, or touch T3 settings on Noook or Quasar.
+- Don't resolve DNS to decide trust.
+- Don't use a test HTTP client that can reach the real network. Use real LAN addresses in
+  tests only behind `layerHttpClientRoutedTo`, which refuses non-loopback origins.
