@@ -52,7 +52,7 @@ it.layer(ProjectStore.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMemor
       }),
     );
 
-    it.effect("keeps pin and archive times across later updates", () =>
+    it.effect("keeps pin and archive times and labels across later updates", () =>
       Effect.gen(function* () {
         const projects = yield* ProjectStore.ProjectStoreV2;
         const projectId = ProjectId.make("project-organized");
@@ -75,13 +75,14 @@ it.layer(ProjectStore.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMemor
             updatedAt: at,
           },
         });
+        assert.deepStrictEqual(Option.getOrNull(yield* projects.get(projectId))?.labels, []);
         yield* projects.apply({
           ...event,
           ...meta,
           sequence: 2,
           eventId: EventId.make("event-organized-pinned"),
           type: "project.meta-updated",
-          payload: { projectId, pinnedAt: at, archivedAt: at, updatedAt: at },
+          payload: { projectId, pinnedAt: at, archivedAt: at, labels: ["work"], updatedAt: at },
         });
         yield* projects.apply({
           ...event,
@@ -94,6 +95,7 @@ it.layer(ProjectStore.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMemor
         const project = Option.getOrNull(yield* projects.get(projectId));
         assert.strictEqual(project?.pinnedAt, at);
         assert.strictEqual(project?.archivedAt, at);
+        assert.deepStrictEqual(project?.labels, ["work"]);
       }),
     );
   },

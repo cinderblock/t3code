@@ -22,6 +22,7 @@ const FORK_MIGRATION_LIST: ReadonlyArray<readonly [number, string]> = [
   [7, "AdministrativePasskeys"],
   [8, "QueuedMessageContent"],
   [9, "QueuedMessageRestore"],
+  [10, "ProjectLabels"],
 ];
 
 const tableNames = Effect.gen(function* () {
