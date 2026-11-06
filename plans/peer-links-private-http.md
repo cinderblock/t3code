@@ -64,6 +64,11 @@ Projects\ops\plans\t3-linked-env-quasar.md` (option A2, extended with a trusted 
 10. [x] Confirmed: the watcher saw idle at 2:59 AM PST (10:59Z), rebuilt from `master` @
         `ea5011ec9c` (includes the merge), and the backend answered at 3:02 AM PST (11:02Z),
         run `C:\temp\t3runs\20261106-025927`. The watcher then exited.
+11. [x] End to end: Cameron added `10.100.0.0/16` to Noook's trusted list and linked Quasar
+        at `http://10.100.122.213:3773` (2026-11-06 ~1:33 PM PST (21:33Z)), approval-required
+        access. `t3_environment_links` reports it reachable, link expires 2026-12-06.
+12. [ ] Accept short IPv4 entries such as `10.100.0` the way a URL reads them (`10.100.0.0`),
+        and show the expanded address in the UI. Asked by Cameron; not started.
 
 ## Install plan (after Cameron's approval, not before)
 
