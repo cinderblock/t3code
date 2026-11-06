@@ -10,6 +10,7 @@ import type {
   QueuedMessage,
   ServerProvider,
   ServerProviderUsageLimits,
+  ThreadId,
 } from "@t3tools/contracts";
 import { providersWithLimits } from "@t3tools/shared/usageLimits";
 import * as Option from "effect/Option";
@@ -18,8 +19,23 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { serverEnvironment } from "./server";
+import { environmentThreadShells } from "./threads";
 
-export const usageEnvironment = createUsageEnvironmentAtoms(connectionAtomRuntime);
+const threadLatestRunStateAtom = Atom.family((key: string) => {
+  const [environmentId, threadId] = key.split("|") as [EnvironmentId, ThreadId];
+  // A string, so the trigger fires only when the run's state really moves.
+  return Atom.make((get) => {
+    const run = get(
+      environmentThreadShells.quietThreadShellAtom({ environmentId, threadId }),
+    )?.latestRun;
+    return run ? `${run.runId}|${run.status}|${run.turnEnded === true}|${run.completedAt}` : null;
+  });
+});
+
+export const usageEnvironment = createUsageEnvironmentAtoms(connectionAtomRuntime, {
+  threadUsageChanged: ({ environmentId, threadId }) =>
+    threadLatestRunStateAtom(`${environmentId}|${threadId}`),
+});
 
 /**
  * One signed-in account as the meter strip shows it. Several provider

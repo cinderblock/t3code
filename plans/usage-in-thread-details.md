@@ -20,17 +20,34 @@ cost to the same card.
 
 ## Plan / steps
 
-1. [ ] Charts into Thread details (current step)
+1. [x] Charts into Thread details — `0f563ac77c`
    - `ThreadDetailsUsage` gets `environmentId`; limit rows toggle the charts on click.
    - Client setting `threadDetailsUsageCharts: "on-click" | "always"` (renamed from the
      unpushed `sidebarUsageCharts`).
    - Radio group in `ThreadDetailsItemsMenuItems`; reset clears it too.
    - Remove `SidebarUsagePanel`, its sidebar mount, its Settings row and search entry.
    - Docs: `docs/user/usage.md` paragraph rewritten for the card.
-2. [ ] Per-thread tokens and $ — design pending an explorer's report on where turn token usage
-       and pricing live (`turnTokenUsage` on provider turns is not read by any client today).
+2. [x] Per-thread tokens and $ — server RPC `usage.getThreadUsage`, card section "Thread tokens and cost" (default on)
+   - Server: one RPC, `threadUsage(threadId)`. It reads the thread's provider turns from
+     `orchestration_v2_projection_provider_turns` (payload `turnTokenUsage`), groups by model
+     (`models[0]`, else the thread's selected model), and prices each group with
+     `usagePricing.priceUsage` through `UsageService`'s rate table, overrides and aliases.
+   - Server-side because the client's thread snapshot can be bounded, and rates never reach
+     clients.
+   - Totals: input (incl. cache read/write), cached, cache-creation, output, reasoning,
+     `otherUsage` (subagents/compaction, no model; reported separately, not priced), and status
+     `partial` when any turn is partial/unavailable. Skip `localCommand` turns.
+   - Client: a "Thread usage" section in the card, refetched when the thread's completed-turn
+     count changes. New Thread details item (default off, like Usage limits).
 
 ## Findings / gotchas
+
+- Explorer report (2026-11-06): `turnTokenUsage` is filled by Claude, Codex, OpenCode, ACP and
+  Muse adapters; `ThreadTokenUsageSnapshot.cost` only by ACP; nothing server-side sets
+  `totalProcessedTokens`. Pricing: `apps/server/src/usage/UsageService.ts` (LiteLLM rates,
+  24h TTL) and pure `usage/usagePricing.ts` (`priceUsage`, `lookupRate`). Forks copy no
+  provider turns, so per-thread sums don't double count. Codex subagent child threads hold
+  their own turns.
 
 - Hidden Browser-panel tabs paint no frames: CSS transitions stall at their start value and
   select popups never open. Verify with `transition: none` and set settings through the app's
@@ -40,6 +57,8 @@ cost to the same card.
 - Copying `~/.t3/userdata/secrets` wholesale brings the real environment's identity keys
   (cloud-link, signing). Copy only provider credentials if needed. Claude subscription limits
   could not be read from the sandbox anyway.
+- Claude turns do not report `models`, so the model comes from the run's selection; Claude's
+  `fastMode` maps to the "fast" price tier the same way the Usage page's transcripts do.
 - `TaskStop` on a backgrounded `vp run dev` left the server child alive once (pid 14008, it
   exited later on its own); check ports before restarting.
 
@@ -47,11 +66,15 @@ cost to the same card.
 
 - [x] 2026-11-06 `b060c0b620` — panel in the left sidebar (wrong place, being moved).
 - [ ] Charts in Thread details.
-- [ ] Per-thread tokens and cost.
+- [x] Per-thread tokens and cost: `ThreadUsage` service + `UsageService.priceRecords`; query refetches when
+      the thread's latest run changes state. SQL checked read-only on the live DB: 135-turn
+      thread in 35 ms, every turn matched its run selection.
+- [ ] Live check of both sections in a dev client with real data.
 
 ## Open questions for the user
 
-(none yet)
+1. Should a thread's cost include its Codex subagent child threads? Today it is the thread's own
+   turns only. Recommendation: leave as is until it matters; children show their own cost.
 
 ## Things not to do
 

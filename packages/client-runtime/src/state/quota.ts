@@ -1,9 +1,12 @@
 import {
   WS_METHODS,
+  type EnvironmentId,
   type QueuedMessage,
   type QueuedMessageStreamEvent,
   type ServerProvider,
   type ServerProviderUsageWindow,
+  type ThreadId,
+  type ThreadUsageInput,
 } from "@t3tools/contracts";
 import { providersWithLimits } from "@t3tools/shared/usageLimits";
 import * as Option from "effect/Option";
@@ -119,12 +122,37 @@ function projectQueuedMessages(
 
 export function createUsageEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
+  options: {
+    /** An atom that changes when the thread may have spent more, such as a run completing. */
+    readonly threadUsageChanged?: (thread: {
+      readonly environmentId: EnvironmentId;
+      readonly threadId: ThreadId;
+    }) => Atom.Atom<unknown>;
+  } = {},
 ) {
+  const { threadUsageChanged } = options;
   return {
     usageHistory: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:usage:history",
       tag: WS_METHODS.usageGetHistory,
       staleTimeMs: 60_000,
+    }),
+    threadUsage: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:usage:thread",
+      tag: WS_METHODS.usageGetThreadUsage,
+      staleTimeMs: 60_000,
+      ...(threadUsageChanged === undefined
+        ? {}
+        : {
+            refreshTrigger: (target: {
+              readonly environmentId: EnvironmentId;
+              readonly input: ThreadUsageInput;
+            }) =>
+              threadUsageChanged({
+                environmentId: target.environmentId,
+                threadId: target.input.threadId,
+              }),
+          }),
     }),
     enqueueMessage: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:queue:enqueue",

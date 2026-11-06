@@ -1,6 +1,8 @@
 import type {
   EnvironmentId,
   ProviderInstanceId,
+  ThreadId,
+  ThreadUsageResult,
   ServerProvider,
   ServerProviderUsageWindow,
   UsageLimitSourceSnapshots,
@@ -13,6 +15,10 @@ import {
   paceOf,
   remainingPercent,
 } from "@t3tools/shared/usageLimits";
+import { useAtomValue } from "@effect/atom-react";
+import { formatTokens, formatUsd } from "@t3tools/shared/usageFormat";
+import * as Option from "effect/Option";
+import { AsyncResult } from "effect/reactivity";
 import { useState, type ReactNode } from "react";
 
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
@@ -20,6 +26,7 @@ import { useNowMinute } from "../../hooks/useNowMinute";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { cn } from "../../lib/utils";
+import { usageEnvironment } from "../../state/quota";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { formatContextWindowCompactionMessage } from "./ContextWindowMeter.logic";
@@ -113,6 +120,105 @@ export function ThreadDetailsUsage({
       ) : null}
     </ThreadDetailsSection>
   );
+}
+
+/** What this thread's turns spent: tokens, and the API-equivalent cost the Usage page would show. */
+export function ThreadDetailsThreadUsage({
+  environmentId,
+  threadId,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+}) {
+  const result = useAtomValue(usageEnvironment.threadUsage({ environmentId, input: { threadId } }));
+  const usage = Option.getOrNull(AsyncResult.value(result));
+  if (usage === null || usage.models.length === 0) return null;
+  const totals = threadUsageTotals(usage);
+  const priced = usage.models.some((model) => model.costSource !== "unpriced");
+  const estimate = usage.partial || usage.models.some((model) => model.costSource === "unpriced");
+  const breakdown = (
+    <>
+      {usage.models.map((model) => (
+        <span key={model.model} className="text-muted-foreground">
+          <span className="text-foreground">{model.model}</span>:{" "}
+          {model.costSource === "unpriced" ? "no price" : formatUsd(model.costUsd)} ·{" "}
+          {formatTokens(model.inputTokens)} in ({formatTokens(model.cachedInputTokens)} cached) ·{" "}
+          {formatTokens(model.outputTokens)} out · {model.turns} turn{model.turns === 1 ? "" : "s"}
+        </span>
+      ))}
+      {usage.otherInputTokens + usage.otherOutputTokens > 0 ? (
+        <span className="text-muted-foreground">
+          Subagents and compaction: {formatTokens(usage.otherInputTokens)} in ·{" "}
+          {formatTokens(usage.otherOutputTokens)} out, not priced
+        </span>
+      ) : null}
+      {usage.partial ? (
+        <span className="text-muted-foreground">
+          Some turns did not report full usage, so this is a floor.
+        </span>
+      ) : null}
+    </>
+  );
+
+  return (
+    <ThreadDetailsSection
+      headingId="thread-details-thread-usage-heading"
+      title="Thread usage"
+      showHeading={false}
+    >
+      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
+        {priced ? (
+          <UsageRow
+            label="Cost"
+            fill={null}
+            tone={null}
+            value={`${estimate ? "≥ " : ""}${formatUsd(totals.costUsd)}`}
+            tooltip={
+              <>
+                <span className="text-foreground">
+                  API-equivalent cost: {formatUsd(totals.costUsd)}
+                </span>
+                <span className="text-muted-foreground">
+                  At list prices, like the Usage page. Not your subscription bill.
+                </span>
+                {breakdown}
+              </>
+            }
+          />
+        ) : null}
+        <UsageRow
+          label="Tokens"
+          fill={null}
+          tone={null}
+          value={`${formatTokens(totals.inputTokens)} in · ${formatTokens(totals.outputTokens)} out`}
+          tooltip={
+            <>
+              <span className="text-foreground">
+                {totals.inputTokens.toLocaleString("en-US")} input (
+                {totals.cachedInputTokens.toLocaleString("en-US")} cached) ·{" "}
+                {totals.outputTokens.toLocaleString("en-US")} output
+              </span>
+              {breakdown}
+            </>
+          }
+        />
+      </div>
+    </ThreadDetailsSection>
+  );
+}
+
+function threadUsageTotals(usage: ThreadUsageResult) {
+  let inputTokens = 0;
+  let cachedInputTokens = 0;
+  let outputTokens = 0;
+  let costUsd = 0;
+  for (const model of usage.models) {
+    inputTokens += model.inputTokens;
+    cachedInputTokens += model.cachedInputTokens;
+    outputTokens += model.outputTokens;
+    costUsd += model.costUsd;
+  }
+  return { inputTokens, cachedInputTokens, outputTokens, costUsd };
 }
 
 /** The thread's context window. The bar fills as context is used; the tick marks auto-compaction. */

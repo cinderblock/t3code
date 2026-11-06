@@ -1,16 +1,12 @@
 import * as Schema from "effect/Schema";
 
-import { IsoDateTime, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { IsoDateTime, NonNegativeInt, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
+import { UsageCostSource } from "./usage.ts";
 
 /**
- * Usage history — the fork's time series behind the meter strip's charts.
- *
- * The live numbers come from `ServerProvider.usageLimits` (see
- * `providerUsageLimits.ts`); the server records one sample per window every
- * time an instance publishes limits with a new `checkedAt`. Samples key on the
- * provider instance and the provider's own window id (`five_hour`, `seven_day`,
- * …), so a chart for a window is one `usage.getHistory` read.
+ * Usage history: one sample per limit window each time an instance publishes limits with a new
+ * `checkedAt`, keyed on the instance and the provider's window id (`five_hour`, `seven_day`).
  */
 
 export const UsageHistorySample = Schema.Struct({
@@ -42,3 +38,45 @@ export class UsageHistoryError extends Schema.TaggedError<UsageHistoryError>()(
     cause: Schema.optional(Schema.Defect()),
   },
 ) {}
+
+/**
+ * Thread usage — what one thread's provider turns spent, summed from the
+ * per-turn token usage the adapters record and priced like the Usage page.
+ */
+
+export const ThreadUsageInput = Schema.Struct({
+  threadId: ThreadId,
+});
+export type ThreadUsageInput = typeof ThreadUsageInput.Type;
+
+export const ThreadUsageModel = Schema.Struct({
+  /** Native model id as the provider reported it, or the run's selected model. */
+  model: TrimmedNonEmptyString,
+  /** Includes cache reads and cache writes. */
+  inputTokens: NonNegativeInt,
+  cachedInputTokens: NonNegativeInt,
+  cacheCreationTokens: NonNegativeInt,
+  /** Includes reasoning tokens. */
+  outputTokens: NonNegativeInt,
+  reasoningTokens: NonNegativeInt,
+  turns: NonNegativeInt,
+  /** API-equivalent cost in USD; zero when `costSource` is `unpriced`. */
+  costUsd: Schema.Number,
+  costSource: UsageCostSource,
+});
+export type ThreadUsageModel = typeof ThreadUsageModel.Type;
+
+export const ThreadUsageResult = Schema.Struct({
+  models: Schema.Array(ThreadUsageModel),
+  /** Subagent and compaction tokens the provider reports without a model; not priced. */
+  otherInputTokens: NonNegativeInt,
+  otherOutputTokens: NonNegativeInt,
+  /** Some turns reported partial or no usage, so the totals are a floor. */
+  partial: Schema.Boolean,
+});
+export type ThreadUsageResult = typeof ThreadUsageResult.Type;
+
+export class ThreadUsageError extends Schema.TaggedError<ThreadUsageError>()("ThreadUsageError", {
+  message: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
+}) {}

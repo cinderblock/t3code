@@ -407,7 +407,14 @@ import {
   SourceControlSignInResult,
 } from "./sourceControl.ts";
 import { VcsError } from "./vcs.ts";
-import { UsageHistoryError, UsageHistoryInput, UsageHistoryResult } from "./quota.ts";
+import {
+  ThreadUsageError,
+  ThreadUsageInput,
+  ThreadUsageResult,
+  UsageHistoryError,
+  UsageHistoryInput,
+  UsageHistoryResult,
+} from "./quota.ts";
 import {
   QueuedMessage,
   QueuedMessageCancelInput,
@@ -620,6 +627,7 @@ export const WS_METHODS = {
   subscribeProjectClones: "subscribeProjectClones",
 
   usageGetHistory: "usage.getHistory",
+  usageGetThreadUsage: "usage.getThreadUsage",
 
   queueEnqueueMessage: "queue.enqueueMessage",
   queueUpdateMessage: "queue.updateMessage",
@@ -2025,6 +2033,12 @@ const WsUsageGetHistoryRpc = Rpc.make(WS_METHODS.usageGetHistory, {
   error: Schema.Union([UsageHistoryError, EnvironmentAuthorizationError]),
 });
 
+const WsUsageGetThreadUsageRpc = Rpc.make(WS_METHODS.usageGetThreadUsage, {
+  payload: ThreadUsageInput,
+  success: ThreadUsageResult,
+  error: Schema.Union([ThreadUsageError, EnvironmentAuthorizationError]),
+});
+
 const WsQueueEnqueueMessageRpc = Rpc.make(WS_METHODS.queueEnqueueMessage, {
   payload: QueuedMessageEnqueueInput,
   success: QueuedMessage,
@@ -2294,6 +2308,7 @@ export const UpstreamWsRpcGroup = RpcGroup.make(
  */
 export const ForkWsRpcGroup = RpcGroup.make(
   WsUsageGetHistoryRpc,
+  WsUsageGetThreadUsageRpc,
   WsQueueEnqueueMessageRpc,
   WsQueueUpdateMessageRpc,
   WsQueueCancelMessageRpc,

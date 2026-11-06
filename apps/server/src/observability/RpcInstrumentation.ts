@@ -225,6 +225,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.vcsGraphSnapshot]: "vcs",
   [WS_METHODS.vcsWorktreeChanges]: "vcs",
   [WS_METHODS.usageGetHistory]: "usage",
+  [WS_METHODS.usageGetThreadUsage]: "usage",
   [WS_METHODS.queueEnqueueMessage]: "queue",
   [WS_METHODS.queueUpdateMessage]: "queue",
   [WS_METHODS.queueCancelMessage]: "queue",

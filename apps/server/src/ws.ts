@@ -211,6 +211,7 @@ import { readWorkflowScript } from "./orchestration-v2/workflowScriptQuery.ts";
 import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
 import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
 import * as VcsProvisioningService from "./vcs/VcsProvisioningService.ts";
+import * as ThreadUsage from "./quota/ThreadUsage.ts";
 import * as UsageHistoryRecorder from "./quota/UsageHistoryRecorder.ts";
 import * as QueuedMessageService from "./queue/QueuedMessageService.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
@@ -3462,10 +3463,12 @@ export const layerWsRpc = (
 const layerForkWsRpc = ServerForkWsRpcGroup.toLayer(
   Effect.gen(function* () {
     const usageHistory = yield* UsageHistoryRecorder.UsageHistoryRecorder;
+    const threadUsage = yield* ThreadUsage.ThreadUsage;
     const queuedMessages = yield* QueuedMessageService.QueuedMessageService;
     const gitWorkflow = yield* GitWorkflowService.GitWorkflowService;
     return ServerForkWsRpcGroup.of({
       [WS_METHODS.usageGetHistory]: (input) => usageHistory.getHistory(input),
+      [WS_METHODS.usageGetThreadUsage]: (input) => threadUsage.getThreadUsage(input),
       [WS_METHODS.queueEnqueueMessage]: (input) => queuedMessages.enqueue(input),
       [WS_METHODS.queueUpdateMessage]: (input) => queuedMessages.update(input),
       [WS_METHODS.queueCancelMessage]: (input) => queuedMessages.cancel(input),

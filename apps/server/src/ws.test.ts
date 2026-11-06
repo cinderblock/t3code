@@ -105,6 +105,7 @@ import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts"
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import * as UsageService from "./usage/UsageService.ts";
+import * as ThreadUsage from "./quota/ThreadUsage.ts";
 import * as UsageHistoryRecorder from "./quota/UsageHistoryRecorder.ts";
 import * as QueuedMessageService from "./queue/QueuedMessageService.ts";
 import * as VcsProvisioningService from "./vcs/VcsProvisioningService.ts";
@@ -729,6 +730,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ThreadSearch.ThreadSearch)({}),
   Layer.mock(UsageService.UsageService)({}),
   Layer.mock(UsageHistoryRecorder.UsageHistoryRecorder)({}),
+  Layer.mock(ThreadUsage.ThreadUsage)({}),
   Layer.mock(QueuedMessageService.QueuedMessageService)({}),
   Layer.mock(PublicAccess.PublicAccess)({ isTrustedProxy: () => false }),
   Layer.mock(VcsProvisioningService.VcsProvisioningService)({}),

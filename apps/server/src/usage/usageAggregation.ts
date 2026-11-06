@@ -91,6 +91,16 @@ export function resolveModelAliases(
   return resolved;
 }
 
+/** Aliases use the target's rate, replacing provider-specific rateModel. */
+export function aliasUsageModel<
+  Record extends { readonly model: string; readonly rateModel?: string },
+>(aliases: ReadonlyMap<string, string> | undefined, record: Record): Record {
+  const model = aliases?.get(record.model);
+  if (model === undefined) return record;
+  const { rateModel: _rateModel, ...rest } = record;
+  return { ...rest, model } as Record;
+}
+
 /** Matches original IDs, so an alias cannot pull excluded usage into a kept model. */
 function keepsUsageRecord(filter: UsageModelFilter | undefined, record: UsageRecord): boolean {
   if (filter === undefined) return true;
@@ -235,12 +245,8 @@ export class UsageAggregator {
     return true;
   }
 
-  // Aliases use the target's rate, replacing provider-specific rateModel.
   #mapModel(record: UsageRecord): UsageRecord {
-    const model = this.#options.modelAliases?.get(record.model);
-    if (model === undefined) return record;
-    const { rateModel: _rateModel, ...rest } = record;
-    return { ...rest, model };
+    return aliasUsageModel(this.#options.modelAliases, record);
   }
 
   // Time-ordered records usually reuse the previous bucket; avoid rebuilding its key.

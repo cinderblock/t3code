@@ -39,8 +39,20 @@ import type {
   TranscriptUsageFormat,
   UsageRecord,
 } from "@t3tools/provider-core/server/usage";
-import { canonicalModelFilter, resolveModelAliases, UsageAggregator } from "./usageAggregation.ts";
-import { createOverrideRateTable, parseRateTable, type RateTable } from "./usagePricing.ts";
+import {
+  aliasUsageModel,
+  canonicalModelFilter,
+  resolveModelAliases,
+  UsageAggregator,
+} from "./usageAggregation.ts";
+import {
+  createOverrideRateTable,
+  parseRateTable,
+  type PricedRecord,
+  type PricedUsage,
+  priceUsage,
+  type RateTable,
+} from "./usagePricing.ts";
 import {
   listTranscriptFiles,
   readDirectoryVolumeId,
@@ -144,6 +156,10 @@ export class UsageService extends Context.Service<
   {
     readonly readSummary: (input: UsageSummaryInput) => Effect.Effect<UsageSummary, UsageReadError>;
     readonly refreshRates: Effect.Effect<UsagePricing>;
+    /** Prices records with the Usage page's rates, overrides and model aliases. */
+    readonly priceRecords: (
+      records: ReadonlyArray<PricedRecord>,
+    ) => Effect.Effect<ReadonlyArray<PricedUsage>, UsageReadError>;
   }
 >()("t3/usage/UsageService") {}
 
@@ -935,7 +951,17 @@ export const make = Effect.gen(function* () {
     return yield* Deferred.await(deferred);
   });
 
-  return { readSummary, refreshRates, awaitPersisted } as const;
+  const priceRecords = Effect.fn("UsageService.priceRecords")(function* (
+    records: ReadonlyArray<PricedRecord>,
+  ) {
+    yield* ensureRates(false);
+    const settings = yield* readSettings;
+    const overrides = createOverrideRateTable(settings.usagePriceOverrides);
+    const aliases = resolveModelAliases(settings.usageModelAliases);
+    return records.map((record) => priceUsage(rates, aliasUsageModel(aliases, record), overrides));
+  });
+
+  return { readSummary, refreshRates, priceRecords, awaitPersisted } as const;
 });
 
 export const layer = Layer.effect(UsageService, make);
