@@ -69,7 +69,10 @@ cost to the same card.
 - [x] Per-thread tokens and cost: `ThreadUsage` service + `UsageService.priceRecords`; query refetches when
       the thread's latest run changes state. SQL checked read-only on the live DB: 135-turn
       thread in 35 ms, every turn matched its run selection.
-- [ ] Live check of both sections in a dev client with real data.
+- [x] Live check in a dev client seeded with `migrate-dev-db --base-dir .t3/thread-usage-test`:
+      135-turn Opus thread shows Cost $82.71, Tokens 289M in · 472K out; limit rows toggle the
+      weekly chart (2 series drawn at 279px card width); "Always shown" removes the toggles and
+      keeps the charts open.
 
 ## Open questions for the user
 
