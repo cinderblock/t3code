@@ -168,3 +168,12 @@ SSH environment fails with `curl: (22) The requested URL returned error: 404` wh
 `v44.4.5/SHA256SUMS`. Other `appVersion` consumers, such as the update channel and default settings,
 see the wrong value too. Correcting it to `0.1.0` alone would install upstream's server on the remote,
 not this fork's.
+
+## Server typecheck fails on `new Date()` in `UsageLimitRecoveryWorker.test.ts`
+
+`vp run typecheck` on `master` at `635ec77c40` (2026-11-06 ~2:20 AM PST (10:20Z)) fails in
+`apps/server` with `effect(globalDate)` (TS377068, "This code constructs new Date()") at
+`src/orchestration-v2/UsageLimitRecoveryWorker.test.ts:133:16`, on
+`checkedAt: new Date(failedAtMs + minutesAfterFailure * 60_000).toISOString()`.
+It arrived with `e09c852ed9` (resume usage-limited threads early), probably that thread's work
+in progress. It doesn't block the desktop build, but every typecheck reports it until it's fixed.
