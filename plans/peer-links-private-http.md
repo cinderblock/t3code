@@ -59,8 +59,8 @@ Projects\ops\plans\t3-linked-env-quasar.md` (option A2, extended with a trusted 
 6. [x] Docs: `docs/internals/remote.md`. No user guide covers linked environments.
 7. [x] Checks on sentinel: full `vp run typecheck` (40/40), server peer + settings tests
        (138), shared tests (13). Format and lint clean on the changed files.
-8. [x] Commit; report for review. ← current: waiting on Cameron's review
-9. [ ] **After Cameron approves only:** install (see "Install plan").
+8. [x] Commit; report for review. Approved by Cameron 2026-11-06.
+9. [ ] Install (see "Install plan"). ← current: held, main checkout busy (see status there)
 
 ## Install plan (after Cameron's approval, not before)
 
@@ -73,6 +73,14 @@ Projects\ops\plans\t3-linked-env-quasar.md` (option A2, extended with a trusted 
 5. Don't change T3 settings on Noook or Quasar. Cameron turns the new settings on himself.
 
 Watcher record: _(not started yet)_
+
+Status 2026-11-06 ~1:50 AM PST (09:50Z): Cameron approved the branch. Landing is held:
+the main checkout has another thread's uncommitted edits to
+`packages/contracts/src/settings.ts` and `apps/web/src/components/settings/settingsSearch.ts`
+(saved 1:48–1:49 AM PST, likely `plans/usage-limit-early-resume.md`'s work), which this
+branch also changes, so `--ff-only` would refuse and the watcher would build that WIP too.
+`master` is an ancestor of the branch (fast-forward possible, 3 commits). No watcher was
+running (`Win32_Process`, same time).
 
 ## Findings / gotchas
 
