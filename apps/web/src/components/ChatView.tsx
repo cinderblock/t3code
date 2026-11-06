@@ -304,7 +304,6 @@ import { queuedMessagesAtom } from "../state/quota";
 import { QueuedMessagesPanel } from "./chat/QueuedMessagesPanel";
 import { pendingQueuedLaunch } from "./chat/queuedMessageRestore";
 import { useQueuedMessageComposer } from "./chat/useQueuedMessageComposer";
-import { UsageStatusBar } from "./quota/UsageStatusBar";
 import {
   getThreadErrorBannerKey,
   isThreadErrorBannerDismissedForSession,
@@ -3873,13 +3872,6 @@ export default function ChatView(props: ChatViewProps) {
                     <div
                       aria-hidden
                       className="h-[calc(env(safe-area-inset-bottom)+1rem)] sm:h-[calc(env(safe-area-inset-bottom)+1.25rem)]"
-                    />
-                    {/* Usage meters come after the safe-area spacer so the
-                        bubble sits flush against the bottom edge of the
-                        window, sharing the composer's inset and max-width. */}
-                    <UsageStatusBar
-                      environmentId={environmentId}
-                      selectedInstanceId={activeProviderInstanceId}
                     />
                   </div>
                 </div>

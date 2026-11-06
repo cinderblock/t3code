@@ -13,10 +13,13 @@ import {
   remainingPercent,
 } from "@t3tools/shared/usageLimits";
 
-import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { useComposerDraftStore } from "../../composerDraftStore";
+import { useClientSettings } from "../../hooks/useSettings";
+import { useThreadRouteTarget } from "../../hooks/useThreadRouteTarget";
 import { ensureLocalApi } from "../../localApi";
+import { useQuietThreadShell } from "../../state/entities";
+import { usePrimaryEnvironmentId } from "../../state/environments";
 import {
   orderUsageAccountsForSelection,
   queuedMessagesAtom,
@@ -24,6 +27,7 @@ import {
   usageWaitingDriversAtom,
   type UsageAccountView,
 } from "../../state/quota";
+import { resolveActiveThreadRouteRef } from "../../threadRoutes";
 import { providerClients } from "../settings/providerDriverMeta";
 import { Button } from "../ui/button";
 import { barColor, ResetCredits } from "../usage/UsageLimits";
@@ -43,11 +47,10 @@ import {
 } from "./usagePresentation";
 import { useUsageAutoRefresh, useUsageRefreshIntervalMs } from "./useUsageAutoRefresh";
 
-/** Height of the meter strip itself (the expanded panel stacks above it). */
-const USAGE_STATUS_BAR_HEIGHT_PX = 24;
 /** Countdowns and the "updated" age only need minute resolution. */
 const CLOCK_TICK_MS = 30_000;
 
+/** One meter as three cells of the parent grid: label, track, and "% left". */
 function WindowMeter(props: {
   window: ServerProviderUsageWindow;
   emphasized: boolean;
@@ -60,26 +63,20 @@ function WindowMeter(props: {
   const resetsIn = formatResetsIn(window, nowMs);
   const timeLeft = paceRemainingPercent(window, nowMs);
   const toneClass = severityMeterClass(window);
+  const textClass = emphasized ? "font-medium text-foreground/80" : "text-muted-foreground";
   return (
-    <span
-      className={cn(
-        // Meters split the row proportionally so each track gets as much
-        // resolution as the width allows; the emphasized window takes a
-        // double share.
-        "flex min-w-0 items-center gap-1.5",
-        emphasized ? "flex-[2] opacity-100" : "flex-1 opacity-65",
-      )}
-    >
+    <>
       <span
         className={cn(
           "whitespace-nowrap text-3xs leading-none",
-          emphasized ? "font-medium text-foreground/80" : "text-muted-foreground",
+          textClass,
+          !emphasized && "opacity-65",
         )}
       >
         {windowShortLabel(window)}
       </span>
       <span
-        className="relative h-2 min-w-6 flex-1"
+        className={cn("relative h-2 min-w-6", !emphasized && "opacity-65")}
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={100}
@@ -114,13 +111,14 @@ function WindowMeter(props: {
       </span>
       <span
         className={cn(
-          "whitespace-nowrap text-3xs tabular-nums leading-none",
-          emphasized ? "font-medium text-foreground/80" : "text-muted-foreground",
+          "whitespace-nowrap text-right text-3xs tabular-nums leading-none",
+          textClass,
+          !emphasized && "opacity-65",
         )}
       >
         {left}% left
       </span>
-    </span>
+    </>
   );
 }
 
@@ -133,15 +131,21 @@ function AccountMeters(props: {
   const stickySelections = useComposerDraftStore((state) => state.stickyModelSelectionByProvider);
   const selectedModel = selectedModelSlugForAccount(account, stickySelections);
   const notice = unavailableLabel(account.limits);
+  const label = showAccountLabel ? (
+    <span className="col-span-3 truncate text-3xs text-muted-foreground/70">{account.label}</span>
+  ) : null;
 
   // Say why there are no bars instead of rendering nothing, which looks
   // identical to the feature being broken.
   if (notice !== null) {
     return (
-      <span className="flex min-w-0 flex-1 items-center gap-2 text-3xs text-muted-foreground/70">
-        <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground/50" />
-        <span className="truncate">{notice}</span>
-      </span>
+      <>
+        {label}
+        <span className="col-span-3 flex min-w-0 items-center gap-2 text-3xs text-muted-foreground/70">
+          <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground/50" />
+          <span className="truncate">{notice}</span>
+        </span>
+      </>
     );
   }
 
@@ -150,10 +154,8 @@ function AccountMeters(props: {
   const color = accountColor(account);
 
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-3">
-      {showAccountLabel ? (
-        <span className="max-w-32 truncate text-3xs text-muted-foreground/70">{account.label}</span>
-      ) : null}
+    <>
+      {label}
       {windows.map((window) => (
         <WindowMeter
           key={window.id}
@@ -163,18 +165,17 @@ function AccountMeters(props: {
           nowMs={nowMs}
         />
       ))}
-    </span>
+    </>
   );
 }
 
-function ExpandedPanel(props: {
+function UsageCharts(props: {
   environmentId: EnvironmentId;
   accounts: ReadonlyArray<UsageAccountView>;
   nowMs: number;
 }) {
   const { environmentId, accounts, nowMs } = props;
-  // The bubble header carries the plan/updated line, so this renders only the
-  // charts. Per-account labels stay when there is more than one to tell apart.
+  // Per-account labels only when there is more than one to tell apart.
   const showAccountHeading = accounts.length > 1;
 
   return (
@@ -204,10 +205,11 @@ function ExpandedPanel(props: {
             ) : null}
           </>
         );
+        // The meters below already say why there are no charts.
         if (notice !== null) {
+          if (!externalUsage && !account.limits.resetCredits) return null;
           return (
-            <div key={account.key} className="flex flex-col gap-1 text-2xs text-muted-foreground">
-              {notice}
+            <div key={account.key} className="flex flex-col gap-1">
               {extras}
             </div>
           );
@@ -283,11 +285,40 @@ function formatClockTime(ms: number): string {
 }
 
 /**
- * Usage meter strip under the composer. Shows one cluster of meters per
- * signed-in account on the thread's environment, the selected provider's
- * account first; click expands the history charts.
+ * Usage limits in the sidebar footer, for the open thread's environment (the
+ * primary one elsewhere), with the thread's provider account first.
  */
-export function UsageStatusBar(props: {
+export function SidebarUsagePanel() {
+  const routeTarget = useThreadRouteTarget();
+  const draftThread = useComposerDraftStore((store) =>
+    routeTarget?.kind === "draft" ? store.getDraftSession(routeTarget.draftId) : null,
+  );
+  const threadRef = resolveActiveThreadRouteRef(routeTarget, draftThread);
+  const composerTarget =
+    routeTarget?.kind === "draft"
+      ? routeTarget.draftId
+      : routeTarget?.kind === "server"
+        ? routeTarget.threadRef
+        : null;
+  const composerProvider = useComposerDraftStore((store) =>
+    composerTarget === null
+      ? null
+      : (store.getComposerDraft(composerTarget)?.activeProvider ?? null),
+  );
+  const threadShell = useQuietThreadShell(threadRef);
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const environmentId =
+    threadRef?.environmentId ?? draftThread?.environmentId ?? primaryEnvironmentId;
+  if (environmentId === null) return null;
+  return (
+    <UsagePanel
+      environmentId={environmentId}
+      selectedInstanceId={composerProvider ?? threadShell?.modelSelection.instanceId ?? null}
+    />
+  );
+}
+
+function UsagePanel(props: {
   environmentId: EnvironmentId;
   selectedInstanceId: ProviderInstanceId | null;
 }) {
@@ -297,17 +328,17 @@ export function UsageStatusBar(props: {
   const waitingDrivers = useAtomValue(usageWaitingDriversAtom(environmentId));
   const queuedMessages = useAtomValue(queuedMessagesAtom(environmentId));
   const refreshIntervalMs = useUsageRefreshIntervalMs(environmentId);
-  const [expanded, setExpanded] = useState(false);
+  const chartsMode = useClientSettings((settings) => settings.sidebarUsageCharts);
+  const [chartsOpenedOnClick, setChartsOpenedOnClick] = useState(false);
+  const chartsOpen = chartsMode === "always" || chartsOpenedOnClick;
+  // Charts fetch their own history, so they mount on first open and then stay
+  // mounted to let the close animate.
+  const [chartsMounted, setChartsMounted] = useState(chartsOpen);
+  if (chartsOpen && !chartsMounted) setChartsMounted(true);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  // State rather than refs: the bubble renders nothing until usage data
-  // arrives, so the measuring effect has to rerun once the nodes exist.
-  const [chartsInner, setChartsInner] = useState<HTMLDivElement | null>(null);
-  const [metersInner, setMetersInner] = useState<HTMLDivElement | null>(null);
-  const [chartsHeight, setChartsHeight] = useState(0);
-  const [metersHeight, setMetersHeight] = useState(0);
 
   // Advance the clock while visible, and at once on becoming visible again so
-  // a catch-up read starts the moment the strip is back on screen.
+  // a catch-up read starts the moment the panel is back on screen.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- interval timer and document visibility listener drive the countdown clock
   useEffect(() => {
     const tick = () => {
@@ -325,44 +356,22 @@ export function UsageStatusBar(props: {
   useUsageAutoRefresh({ environmentId, checkedMs, nowMs, refreshIntervalMs });
   const stale = usageIsStale(checkedMs, nowMs, refreshIntervalMs);
 
-  // Sections animate between 0 and their content's natural height, which always lays out at
-  // full size inside a clipped wrapper so it can be measured open or closed.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ResizeObserver measures the DOM sections the height animation targets
-  useEffect(() => {
-    if (!chartsInner || !metersInner) return;
-    const measure = () => {
-      setChartsHeight(chartsInner.offsetHeight);
-      setMetersHeight(metersInner.offsetHeight);
-    };
-    measure();
-    return observeResize([chartsInner, metersInner], measure);
-  }, [chartsInner, metersInner]);
-
   if (accounts.length === 0) {
     if (waitingDrivers.length === 0) return null;
     // A provider that reports usage but has not published limits yet is
     // waiting on its first probe, which can take a while after startup. Say
-    // so: an empty strip looks identical to the feature being broken.
+    // so: an empty panel looks identical to the feature being broken.
     const waitingOn = waitingDrivers
       .map((driver) => providerClients.get(driver)?.label ?? String(driver))
       .join(", ");
     return (
-      <div className="-mt-2 w-full shrink-0">
-        <div className="mx-auto w-full max-w-(--chat-content-max-width)">
-          <div
-            data-usage-bubble="true"
-            className="alert-glass overflow-hidden rounded-t-2xl border border-b-0 border-border/60 shadow-sm"
-          >
-            <div
-              role="status"
-              className="flex items-center gap-2 px-3 text-3xs text-muted-foreground/70"
-              style={{ height: USAGE_STATUS_BAR_HEIGHT_PX + 12 }}
-            >
-              <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground/50" />
-              <span className="truncate">Waiting for usage data from {waitingOn}</span>
-            </div>
-          </div>
-        </div>
+      <div
+        role="status"
+        data-sidebar-usage="true"
+        className="flex items-center gap-2 rounded-lg border border-border/60 px-2.5 py-2 text-3xs text-muted-foreground/70"
+      >
+        <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground/50" />
+        <span className="truncate">Waiting for usage data from {waitingOn}</span>
       </div>
     );
   }
@@ -380,13 +389,10 @@ export function UsageStatusBar(props: {
   const pendingQueuedCount = queuedMessages.filter(
     (message) => message.status === "pending" || message.status === "sending",
   ).length;
-  const headlineNotice = unavailableLabel(headlineAccount.limits);
   const headlineStatus = [
-    headlineNotice !== null
-      ? headlineNotice
-      : checkedMs !== null
-        ? `Updated ${formatClockTime(checkedMs)} (${formatUsageAge(checkedMs, nowMs)})`
-        : null,
+    unavailableLabel(headlineAccount.limits) === null && checkedMs !== null
+      ? `Updated ${formatClockTime(checkedMs)} (${formatUsageAge(checkedMs, nowMs)})`
+      : null,
     pendingQueuedCount > 0
       ? `${pendingQueuedCount} queued message${pendingQueuedCount === 1 ? "" : "s"}`
       : null,
@@ -394,102 +400,99 @@ export function UsageStatusBar(props: {
     .filter((part): part is string => part !== null)
     .join(" · ");
 
+  const meters = (
+    <>
+      <span
+        className={cn(
+          "grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5",
+          // Old numbers must not pass for current ones.
+          stale && "opacity-50 grayscale",
+        )}
+      >
+        {accounts.map((account) => (
+          <AccountMeters
+            key={account.key}
+            account={account}
+            nowMs={nowMs}
+            showAccountLabel={accounts.length > 1}
+          />
+        ))}
+      </span>
+      {stale && checkedMs !== null && !chartsOpen ? (
+        <span className="text-3xs text-warning tabular-nums">
+          Updated {formatUsageAge(checkedMs, nowMs)}
+        </span>
+      ) : null}
+    </>
+  );
+
   return (
-    // Matching the composer column's max-width keeps the bubble as wide as the input box. The
-    // negative top margin trims the composer's safe-area spacer above.
-    <div className="-mt-2 w-full shrink-0">
-      <div className="mx-auto w-full max-w-(--chat-content-max-width)">
-        {/*
-         * One bubble sitting flush against the bottom edge of the window, so
-         * only the top corners are rounded. Expanding grows it upward: the
-         * chart section animates from 0 to its measured height while the
-         * meter row animates to 0, so the bars give way to the charts.
-         */}
-        <div
-          data-usage-bubble="true"
-          className="alert-glass overflow-hidden rounded-t-2xl border border-b-0 border-border/60 shadow-sm"
-        >
-          <div
-            data-usage-charts-wrap="true"
-            className="overflow-hidden transition-[height] duration-300 ease-out motion-reduce:transition-none"
-            style={{ height: expanded ? chartsHeight : 0 }}
-            aria-hidden={!expanded}
-          >
-            <div ref={setChartsInner}>
-              <div className="flex items-center justify-between gap-2 px-3 pt-2">
-                <span className="min-w-0 truncate font-medium text-foreground/80 text-xs">
-                  {headline}
-                </span>
-                <span className="flex shrink-0 items-center gap-2">
+    <div
+      data-sidebar-usage="true"
+      className="flex flex-col overflow-hidden rounded-lg border border-border/60"
+    >
+      {/* Grid rows animate between 0fr and 1fr, so the charts need no height measuring. */}
+      <div
+        className="grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none"
+        style={{ gridTemplateRows: chartsOpen ? "1fr" : "0fr" }}
+        aria-hidden={!chartsOpen}
+        inert={!chartsOpen}
+      >
+        <div className="min-h-0 overflow-hidden">
+          {chartsMounted ? (
+            <>
+              <div className="flex items-start justify-between gap-2 px-2.5 pt-2">
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="truncate font-medium text-foreground/80 text-xs">
+                    {headline}
+                  </span>
                   {headlineStatus.length > 0 ? (
                     <span
-                      className={cn("text-3xs", stale ? "text-warning" : "text-muted-foreground")}
+                      className={cn(
+                        "truncate text-3xs",
+                        stale ? "text-warning" : "text-muted-foreground",
+                      )}
                     >
                       {headlineStatus}
                     </span>
                   ) : null}
+                </span>
+                {chartsMode === "on-click" ? (
                   <Button
                     variant="ghost-muted"
                     size="icon-micro"
-                    onClick={() => setExpanded(false)}
-                    aria-label="Collapse usage details"
-                    tabIndex={expanded ? undefined : -1}
+                    onClick={() => setChartsOpenedOnClick(false)}
+                    aria-label="Hide usage charts"
                   >
                     <ChevronDownIcon />
                   </Button>
-                </span>
-              </div>
-              <div className="max-h-[45dvh] overflow-y-auto px-3 pt-1 pb-2.5">
-                <ExpandedPanel environmentId={environmentId} accounts={accounts} nowMs={nowMs} />
-              </div>
-            </div>
-          </div>
-
-          <div
-            className="overflow-hidden transition-[height] duration-300 ease-out motion-reduce:transition-none"
-            style={{ height: expanded ? 0 : metersHeight }}
-            aria-hidden={expanded}
-          >
-            <div ref={setMetersInner}>
-              <button
-                type="button"
-                onClick={() => setExpanded(true)}
-                data-usage-toggle="true"
-                aria-expanded={expanded}
-                aria-label="Expand usage details"
-                tabIndex={expanded ? -1 : undefined}
-                className={cn(
-                  "flex w-full cursor-pointer items-center gap-4 px-3 py-1.5 text-left outline-none",
-                  "hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-                )}
-                style={{ height: USAGE_STATUS_BAR_HEIGHT_PX + 12 }}
-              >
-                <span
-                  className={cn(
-                    "flex min-w-0 flex-1 items-center gap-4",
-                    // Old numbers must not pass for current ones.
-                    stale && "opacity-50 grayscale",
-                  )}
-                >
-                  {accounts.map((account) => (
-                    <AccountMeters
-                      key={account.key}
-                      account={account}
-                      nowMs={nowMs}
-                      showAccountLabel={accounts.length > 1}
-                    />
-                  ))}
-                </span>
-                {stale && checkedMs !== null ? (
-                  <span className="shrink-0 whitespace-nowrap text-3xs text-warning tabular-nums">
-                    {formatUsageAge(checkedMs, nowMs)}
-                  </span>
                 ) : null}
-              </button>
-            </div>
-          </div>
+              </div>
+              <div className="max-h-[50dvh] overflow-y-auto px-2.5 pt-2 pb-2.5">
+                <UsageCharts environmentId={environmentId} accounts={accounts} nowMs={nowMs} />
+              </div>
+            </>
+          ) : null}
         </div>
       </div>
+
+      {chartsMode === "on-click" ? (
+        <button
+          type="button"
+          onClick={() => setChartsOpenedOnClick((open) => !open)}
+          aria-expanded={chartsOpen}
+          aria-label={chartsOpen ? "Hide usage charts" : "Show usage charts"}
+          className={cn(
+            "flex w-full cursor-pointer flex-col gap-1 px-2.5 py-2 text-left outline-none",
+            "hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+            chartsOpen && "border-t border-border/60",
+          )}
+        >
+          {meters}
+        </button>
+      ) : (
+        <div className="flex flex-col gap-1 border-t border-border/60 px-2.5 py-2">{meters}</div>
+      )}
     </div>
   );
 }
