@@ -1,0 +1,227 @@
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  type AtomCommandResult,
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import { inboxPriorityGroup } from "@t3tools/client-runtime/state/thread-inbox";
+import { AuthOrchestrationOperateScope, type EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { useNavigate } from "@tanstack/react-router";
+import { ClockIcon, Link2Icon, XIcon } from "lucide-react";
+
+import { useThreadActions } from "../../hooks/useThreadActions";
+import { buildThreadRouteParams } from "../../threadRoutes";
+import { useServerConfigs, useThreadShell, useThreadShells } from "../../state/entities";
+import { useEnvironmentsWithScope } from "../../state/session";
+import { requestThreadBlock } from "../BlockThreadDialog";
+import { ProjectLabelsEditor, useProjectGroupLabels } from "../ProjectLabelsEditor";
+import { stackedThreadToast, toastManager } from "../ui/toast";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import { ThreadDetailsControl } from "./ThreadDetailsControl";
+import { ThreadDetailsSection } from "./ThreadDetailsSection";
+import {
+  THREAD_DETAILS_PANEL_ICON_CLASS,
+  THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS,
+} from "./threadDetailsPanelStyles";
+
+const PRIORITY_BY_GROUP = { high: 1, normal: null, low: -1 } as const;
+
+function reportFailure(title: string, result: AtomCommandResult<unknown, unknown>) {
+  if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+  const error = squashAtomCommandFailure(result);
+  toastManager.add(
+    stackedThreadToast({
+      type: "error",
+      title,
+      description: error instanceof Error ? error.message : String(error),
+    }),
+  );
+}
+
+function RowLabel(props: { readonly children: string }) {
+  return (
+    <span className="w-16 shrink-0 text-2xs font-medium text-muted-foreground">
+      {props.children}
+    </span>
+  );
+}
+
+/** One related thread, opened in this chat on click. */
+function RelatedThreadRow(props: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly hint: string | null;
+  readonly onRemove?: (() => void) | undefined;
+  readonly removeLabel?: string;
+}) {
+  const navigate = useNavigate();
+  const ref = scopeThreadRef(props.environmentId, props.threadId);
+  const thread = useThreadShell(ref);
+  return (
+    <li className="flex h-8 items-center gap-1 rounded-lg">
+      <ThreadDetailsControl
+        size="sm"
+        variant="ghost"
+        part="row"
+        className="flex-1"
+        onClick={() =>
+          void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(ref) })
+        }
+      >
+        <Link2Icon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
+        <span className="min-w-0 flex-1 truncate text-left">
+          {thread?.title ?? "Another thread"}
+        </span>
+        {props.hint ? (
+          <span className="shrink-0 text-2xs text-muted-foreground">{props.hint}</span>
+        ) : null}
+      </ThreadDetailsControl>
+      {props.onRemove ? (
+        <ThreadDetailsControl
+          size="icon-xs"
+          variant="ghost"
+          part="icon"
+          aria-label={props.removeLabel}
+          onClick={props.onRemove}
+        >
+          <XIcon className="size-3.5" />
+        </ThreadDetailsControl>
+      ) : null}
+    </li>
+  );
+}
+
+/** Priority, what this thread waits on and blocks, and its project's labels. */
+export function ThreadDetailsOrganize(props: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly showPriority: boolean;
+  readonly showDependencies: boolean;
+  readonly showLabels: boolean;
+}) {
+  const ref = scopeThreadRef(props.environmentId, props.threadId);
+  const thread = useThreadShell(ref);
+  const threads = useThreadShells(props.showDependencies);
+  const capabilities = useServerConfigs().get(props.environmentId)?.environment.capabilities;
+  const canOperate = useEnvironmentsWithScope(
+    [{ environmentId: props.environmentId }],
+    AuthOrchestrationOperateScope,
+  ).has(props.environmentId);
+  const { setThreadPriority, blockThread, unblockThread } = useThreadActions();
+  const projectLabels = useProjectGroupLabels(
+    thread ? scopeProjectRef(props.environmentId, thread.projectId) : null,
+  );
+  if (thread === null) return null;
+
+  const showPriority = props.showPriority && capabilities?.threadPriority === true;
+  const showDependencies = props.showDependencies && capabilities?.threadBlocking === true;
+  const showLabels = props.showLabels && projectLabels.supported;
+  const blocking = showDependencies
+    ? threads.filter(
+        (other) =>
+          other.environmentId === props.environmentId &&
+          other.blockedOn?.threadId === props.threadId &&
+          other.archivedAt === null,
+      )
+    : [];
+  const priorityGroup = inboxPriorityGroup(thread.priority);
+
+  return (
+    <ThreadDetailsSection
+      headingId="thread-details-organize-heading"
+      title="Organize"
+      data-thread-organize-panel
+    >
+      <div className="flex flex-col gap-0.5">
+        {showPriority ? (
+          <div className={`flex h-8 items-center ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS}`}>
+            <RowLabel>Priority</RowLabel>
+            <ToggleGroup
+              aria-label="Thread priority"
+              className="flex-1 *:flex-1"
+              disabled={!canOperate}
+              value={[priorityGroup]}
+              onValueChange={(next) => {
+                const value = next[0];
+                if (value !== "high" && value !== "normal" && value !== "low") return;
+                void setThreadPriority(ref, PRIORITY_BY_GROUP[value]).then((result) =>
+                  reportFailure("Failed to set thread priority", result),
+                );
+              }}
+            >
+              <Toggle value="high">High</Toggle>
+              <Toggle value="normal">Normal</Toggle>
+              <Toggle value="low">Low</Toggle>
+            </ToggleGroup>
+          </div>
+        ) : null}
+
+        {showLabels ? (
+          <div
+            className={`flex min-h-8 items-center py-0.5 ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS}`}
+          >
+            <RowLabel>Project</RowLabel>
+            <div className="min-w-0 flex-1">
+              <ProjectLabelsEditor
+                labels={projectLabels.labels}
+                disabled={!projectLabels.canEdit}
+                onChange={(labels) => void projectLabels.setLabels(labels)}
+              />
+            </div>
+          </div>
+        ) : null}
+
+        {showDependencies ? (
+          <ul className="m-0 flex list-none flex-col p-0">
+            {thread.blockedOn ? (
+              <RelatedThreadRow
+                environmentId={props.environmentId}
+                threadId={thread.blockedOn.threadId}
+                hint={thread.blockedOn.until === "settled" ? "waits until settled" : "waits on"}
+                {...(canOperate
+                  ? {
+                      removeLabel: "Stop waiting",
+                      onRemove: () =>
+                        void unblockThread(ref).then((result) =>
+                          reportFailure("Failed to unblock thread", result),
+                        ),
+                    }
+                  : {})}
+              />
+            ) : (
+              <li className="flex h-8 items-center">
+                <ThreadDetailsControl
+                  size="sm"
+                  variant="ghost"
+                  part="row"
+                  tone="muted"
+                  disabled={!canOperate}
+                  onClick={() =>
+                    void requestThreadBlock(ref).then(async (choice) => {
+                      if (choice === null) return;
+                      reportFailure(
+                        "Failed to block thread",
+                        await blockThread(ref, ThreadId.make(choice.blockerThreadId), choice.until),
+                      );
+                    })
+                  }
+                >
+                  <ClockIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
+                  <span className="min-w-0 flex-1 truncate text-left">Blocked on a thread…</span>
+                </ThreadDetailsControl>
+              </li>
+            )}
+            {blocking.map((other) => (
+              <RelatedThreadRow
+                key={other.id}
+                environmentId={props.environmentId}
+                threadId={other.id}
+                hint="waits on this"
+              />
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    </ThreadDetailsSection>
+  );
+}

@@ -28,9 +28,10 @@ import {
   type SidebarProjectSnapshot,
 } from "../../sidebarProjectGrouping";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
-import { useThreadShells, waitForProjectRemoval } from "../../state/entities";
+import { useServerConfigs, useThreadShells, waitForProjectRemoval } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { ProjectFavicon } from "../ProjectFavicon";
+import { ProjectLabelsEditor, projectGroupLabels } from "../ProjectLabelsEditor";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -276,6 +277,11 @@ function ProjectDetail({
       (member) => environmentById.get(member.environmentId)?.serverConfig != null,
     ) ?? group.memberProjects[0]!;
   const threads = useThreadShells();
+  const serverConfigs = useServerConfigs();
+  const labelsSupported = group.memberProjects.every(
+    (member) =>
+      serverConfigs.get(member.environmentId)?.environment.capabilities.projectLabels === true,
+  );
   const deleteProject = useOrchestrationCommand(projectEnvironment.delete, {
     reportFailure: false,
   });
@@ -606,6 +612,23 @@ function ProjectDetail({
               </div>
             }
           />
+          {labelsSupported ? (
+            <SettingsRow
+              title="Labels"
+              description="Group projects, such as work and personal. Focus mode in the sidebar shows one label at a time."
+              control={
+                <div className="w-full sm:w-64">
+                  <ProjectLabelsEditor
+                    labels={projectGroupLabels(group)}
+                    disabled={!canEditGroup}
+                    onChange={(labels) =>
+                      void updateAllMembers({ labels }, "Failed to update project labels")
+                    }
+                  />
+                </div>
+              }
+            />
+          ) : null}
           {canOrganize ? (
             <>
               <SettingsRow

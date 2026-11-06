@@ -1,0 +1,122 @@
+import {
+  AuthOrchestrationOperateScope,
+  ProjectLabel,
+  type ScopedProjectRef,
+} from "@t3tools/contracts";
+import { projectLabelChoices } from "@t3tools/client-runtime/state/thread-focus";
+import * as Schema from "effect/Schema";
+import { XIcon } from "lucide-react";
+import { useId, useState } from "react";
+
+import { useProjectGroupUpdate } from "../hooks/useProjectGroupUpdate";
+import type { SidebarProjectSnapshot } from "../sidebarProjectGrouping";
+import { useProjects, useServerConfigs } from "../state/entities";
+import { useEnvironmentsWithScope } from "../state/session";
+import { useSettingsProjectGroups } from "./settings/useSettingsProjectGroups";
+import { Badge } from "./ui/badge";
+import { Input } from "./ui/input";
+
+const isProjectLabel = Schema.is(ProjectLabel);
+
+/** Labels of every checkout in the group, first-seen order; the editor writes them to all. */
+export function projectGroupLabels(group: Pick<SidebarProjectSnapshot, "memberProjects">) {
+  return [...new Set(group.memberProjects.flatMap((member) => member.labels ?? []))];
+}
+
+/** The project group a project belongs to, and whether its labels can change here. */
+export function useProjectGroupLabels(projectRef: ScopedProjectRef | null) {
+  const groups = useSettingsProjectGroups();
+  const serverConfigs = useServerConfigs();
+  const group =
+    projectRef === null
+      ? undefined
+      : groups.find((candidate) =>
+          candidate.memberProjects.some(
+            (member) =>
+              member.environmentId === projectRef.environmentId &&
+              member.id === projectRef.projectId,
+          ),
+        );
+  const members = group?.memberProjects ?? [];
+  const editableIds = useEnvironmentsWithScope(members, AuthOrchestrationOperateScope);
+  const { updateProjectGroup } = useProjectGroupUpdate();
+  const supported =
+    members.length > 0 &&
+    members.every(
+      (member) =>
+        serverConfigs.get(member.environmentId)?.environment.capabilities.projectLabels === true,
+    );
+  return {
+    group,
+    labels: group === undefined ? [] : projectGroupLabels(group),
+    supported,
+    canEdit: supported && members.every((member) => editableIds.has(member.environmentId)),
+    setLabels: (labels: ReadonlyArray<string>) =>
+      group === undefined
+        ? undefined
+        : updateProjectGroup(group.memberProjects, { labels }, "Failed to update project labels"),
+  };
+}
+
+export function ProjectLabelsEditor(props: {
+  readonly labels: ReadonlyArray<string>;
+  readonly disabled?: boolean;
+  readonly onChange: (labels: ReadonlyArray<string>) => void;
+}) {
+  const projects = useProjects();
+  const listId = useId();
+  const [draft, setDraft] = useState("");
+  const suggestions = projectLabelChoices(projects).filter(
+    (label) => !props.labels.includes(label),
+  );
+  const add = () => {
+    const label = draft.trim();
+    if (!isProjectLabel(label)) return;
+    setDraft("");
+    if (!props.labels.includes(label)) props.onChange([...props.labels, label]);
+  };
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-1">
+      {props.labels.map((label) => (
+        <Badge key={label} variant="secondary" size="lg">
+          {label}
+          <button
+            type="button"
+            aria-label={`Remove label ${label}`}
+            disabled={props.disabled}
+            className="-me-0.5 inline-flex cursor-pointer rounded-sm text-muted-foreground hover:text-foreground disabled:cursor-not-allowed"
+            onClick={() => props.onChange(props.labels.filter((other) => other !== label))}
+          >
+            <XIcon className="size-3" aria-hidden />
+          </button>
+        </Badge>
+      ))}
+      <Input
+        size="sm"
+        className="w-28 min-w-0 flex-1"
+        aria-label="Add a project label"
+        placeholder={props.labels.length === 0 ? "Add a label, e.g. work" : "Add label"}
+        disabled={props.disabled}
+        list={listId}
+        value={draft}
+        maxLength={64}
+        onValueChange={setDraft}
+        onBlur={add}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
+          if (event.key === "Enter" || event.key === ",") {
+            event.preventDefault();
+            add();
+          } else if (event.key === "Backspace" && draft === "" && props.labels.length > 0) {
+            props.onChange(props.labels.slice(0, -1));
+          }
+        }}
+      />
+      <datalist id={listId}>
+        {suggestions.map((label) => (
+          <option key={label} value={label} />
+        ))}
+      </datalist>
+    </div>
+  );
+}
