@@ -57,17 +57,17 @@ describe("resolveThreadFocus", () => {
       projects,
       waiting: [thread("work-app"), thread("garden")],
     });
-    expect(resolved.bleeding).toBe(false);
-    expect(resolved.isVisible(thread("work-app"))).toBe(true);
-    expect(resolved.isVisible(thread("garden"))).toBe(false);
-    expect(resolved.isVisible(thread("garden", 1))).toBe(true);
+    expect(resolved?.bleeding).toBe(false);
+    expect(resolved?.isVisible(thread("work-app"))).toBe(true);
+    expect(resolved?.isVisible(thread("garden"))).toBe(false);
+    expect(resolved?.isVisible(thread("garden", 1))).toBe(true);
   });
 
   it("lets other threads through once nothing in focus waits", () => {
     const resolved = resolveThreadFocus({ focus, projects, waiting: [thread("garden")] });
-    expect(resolved.bleeding).toBe(true);
-    expect(resolved.isVisible(thread("garden"))).toBe(true);
-    expect(resolved.isVisible(thread("garden", -1))).toBe(false);
+    expect(resolved?.bleeding).toBe(true);
+    expect(resolved?.isVisible(thread("garden"))).toBe(true);
+    expect(resolved?.isVisible(thread("garden", -1))).toBe(false);
   });
 
   it("matches labels per environment", () => {
@@ -76,8 +76,14 @@ describe("resolveThreadFocus", () => {
       projects,
       waiting: [] as Array<ReturnType<typeof thread>>,
     });
-    expect(resolved.isVisible(thread("work-app", null, "local"))).toBe(true);
-    expect(resolved.isVisible(thread("work-app", null, "linked"))).toBe(false);
+    expect(resolved?.isVisible(thread("work-app", null, "local"))).toBe(true);
+    expect(resolved?.isVisible(thread("work-app", null, "linked"))).toBe(false);
+  });
+
+  it("turns off for a label no project carries", () => {
+    expect(
+      resolveThreadFocus({ focus: { ...focus, label: "gone" }, projects, waiting: [] }),
+    ).toBeNull();
   });
 });
 

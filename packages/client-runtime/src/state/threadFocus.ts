@@ -69,13 +69,17 @@ export interface ResolvedThreadFocus<T> {
 
 /**
  * `waiting` is the threads that need the user now: the inbox, without threads still working.
- * Focus bleeds through when none of them is in focus.
+ * Focus bleeds through when none of them is in focus. Null when no project carries the label,
+ * since focusing on it would hide everything and leave no label to pick to undo it.
  */
 export function resolveThreadFocus<T extends FocusThread>(input: {
   readonly focus: ThreadFocus;
   readonly projects: ReadonlyArray<FocusProject>;
   readonly waiting: ReadonlyArray<T>;
-}): ResolvedThreadFocus<T> {
+}): ResolvedThreadFocus<T> | null {
+  if (!input.projects.some((project) => project.labels?.includes(input.focus.label) === true)) {
+    return null;
+  }
   const inFocus = makeFocusMembership(input.projects, input.focus.label);
   const bleeding = input.focus.bleedThrough && !input.waiting.some(inFocus);
   return {

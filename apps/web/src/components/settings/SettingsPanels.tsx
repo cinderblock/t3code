@@ -499,6 +499,12 @@ export function useSettingsRestore(onRestored?: () => void) {
     DEFAULT_UNIFIED_SETTINGS.sidebarScheduledShelfEnabled
       ? ["Scheduled section"]
       : []),
+    ...(settings.sidebarFocusPunchThrough !== DEFAULT_UNIFIED_SETTINGS.sidebarFocusPunchThrough
+      ? ["Focus: high priority shows through"]
+      : []),
+    ...(settings.sidebarFocusBleedThrough !== DEFAULT_UNIFIED_SETTINGS.sidebarFocusBleedThrough
+      ? ["Focus: show other threads when clear"]
+      : []),
     ...INBOX_ORDER_GROUPS.flatMap(({ group, label }) =>
       settings.sidebarInboxSortDirections[group] !==
       DEFAULT_UNIFIED_SETTINGS.sidebarInboxSortDirections[group]
@@ -679,6 +685,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
       sidebarScheduledShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarScheduledShelfEnabled,
       sidebarInboxSortDirections: DEFAULT_UNIFIED_SETTINGS.sidebarInboxSortDirections,
+      sidebarFocusPunchThrough: DEFAULT_UNIFIED_SETTINGS.sidebarFocusPunchThrough,
+      sidebarFocusBleedThrough: DEFAULT_UNIFIED_SETTINGS.sidebarFocusBleedThrough,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
       sidebarAutoSettleKeepPullRequests: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleKeepPullRequests,
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
@@ -965,6 +973,60 @@ export function GeneralSettingsPanel() {
             }
           />
         ) : null}
+
+        <SettingsRow
+          {...searchableSetting("focus-punch-through")}
+          description="While the sidebar focuses on one project label, high-priority threads from other projects still show. Low priority marks a thread as a distraction: it stays hidden."
+          resetAction={
+            settings.sidebarFocusPunchThrough !==
+            DEFAULT_UNIFIED_SETTINGS.sidebarFocusPunchThrough ? (
+              <SettingResetButton
+                label="Focus: high priority shows through"
+                onClick={() =>
+                  updateSettings({
+                    sidebarFocusPunchThrough: DEFAULT_UNIFIED_SETTINGS.sidebarFocusPunchThrough,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.sidebarFocusPunchThrough}
+              onCheckedChange={(checked) =>
+                updateSettings({ sidebarFocusPunchThrough: Boolean(checked) })
+              }
+              aria-label="Focus: high priority shows through"
+            />
+          }
+        />
+
+        <SettingsRow
+          {...searchableSetting("focus-bleed-through")}
+          description="While nothing in the focused label needs you, because its threads are working, parked or settled, threads from other projects show too. Low priority threads stay hidden."
+          resetAction={
+            settings.sidebarFocusBleedThrough !==
+            DEFAULT_UNIFIED_SETTINGS.sidebarFocusBleedThrough ? (
+              <SettingResetButton
+                label="Focus: show other threads when clear"
+                onClick={() =>
+                  updateSettings({
+                    sidebarFocusBleedThrough: DEFAULT_UNIFIED_SETTINGS.sidebarFocusBleedThrough,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.sidebarFocusBleedThrough}
+              onCheckedChange={(checked) =>
+                updateSettings({ sidebarFocusBleedThrough: Boolean(checked) })
+              }
+              aria-label="Focus: show other threads when clear"
+            />
+          }
+        />
 
         {INBOX_ORDER_GROUPS.map(({ group, searchId, label }, index) => {
           const direction = settings.sidebarInboxSortDirections[group];

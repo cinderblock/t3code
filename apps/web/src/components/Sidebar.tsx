@@ -10,6 +10,7 @@ import {
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./CustomSnoozeDialog";
 import { requestThreadBlock } from "./BlockThreadDialog";
+import { SidebarFocusBar } from "./sidebar/SidebarFocusBar";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
@@ -47,8 +48,10 @@ import { foldSearchQuery, rankMessageMatches } from "@t3tools/shared/paletteSear
 import { findForMessageMatch, openThreadFindOnQuery } from "./chat/threadFindStore";
 import {
   threadRuntimeCanArchive,
+  type EnvironmentProject,
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
+import { resolveThreadFocus, type ThreadFocus } from "@t3tools/client-runtime/state/thread-focus";
 import {
   parseScopedThreadKey,
   scopeProjectRef,
@@ -527,20 +530,27 @@ function useSidebarThreads(input: {
   const settledVisibleCount =
     settledTail.scopeKey === projectScopeKey ? settledTail.count : SETTLED_TAIL_INITIAL_COUNT;
 
-  const partition = partitionSidebarThreads({
-    threads,
-    scopedProjectKeys,
-    hiddenEnvironmentIds,
-    delegatedUnderParent,
-    serverConfigs,
-    connectedEnvironmentIds,
-    optimisticDrop,
-    workingShelfEnabled,
-    scheduledThreadKeys,
-    inboxSortDirections,
-    sortActiveBySend: folderGroups !== null,
-    clockKey: `${nowMinute}:${snoozeWakeClock}:${inboxReturnsVersion}`,
-  });
+  const focus = useSidebarFocus();
+  const projects = useProjects();
+  const { partition, focusState } = applySidebarFocus(
+    partitionSidebarThreads({
+      threads,
+      scopedProjectKeys,
+      hiddenEnvironmentIds,
+      delegatedUnderParent,
+      serverConfigs,
+      connectedEnvironmentIds,
+      optimisticDrop,
+      workingShelfEnabled,
+      scheduledThreadKeys,
+      inboxSortDirections,
+      sortActiveBySend: folderGroups !== null,
+      clockKey: `${nowMinute}:${snoozeWakeClock}:${inboxReturnsVersion}`,
+    }),
+    focus,
+    projects,
+    routeRowThreadKey,
+  );
 
   const {
     pinnedThreads,
@@ -634,6 +644,7 @@ function useSidebarThreads(input: {
   }
   return {
     ...partition,
+    focusState,
     threads,
     workingShelfEnabled,
     scheduledThreadKeys,
@@ -689,6 +700,53 @@ function useSidebarThreads(input: {
     activeKeysById: new Map(
       threads.map((thread) => [threadShellKey(thread), thread.activeOrderKey ?? null] as const),
     ),
+  };
+}
+
+function useSidebarFocus(): ThreadFocus | null {
+  const enabled = useClientSettings((s) => s.sidebarFocusEnabled);
+  const label = useClientSettings((s) => s.sidebarFocusLabel);
+  const punchThrough = useClientSettings((s) => s.sidebarFocusPunchThrough);
+  const bleedThrough = useClientSettings((s) => s.sidebarFocusBleedThrough);
+  return enabled && label !== null ? { label, punchThrough, bleedThrough } : null;
+}
+
+/** Drops the threads focus hides from every section; the open thread's row always stays. */
+function applySidebarFocus(
+  partition: ReturnType<typeof partitionSidebarThreads>,
+  focus: ThreadFocus | null,
+  projects: ReadonlyArray<EnvironmentProject>,
+  routeRowThreadKey: string | null,
+) {
+  const resolved =
+    focus === null
+      ? null
+      : resolveThreadFocus({
+          focus,
+          projects,
+          waiting: partition.activeThreads.filter((thread) => !isSidebarThreadWorking(thread)),
+        });
+  if (focus === null || resolved === null) return { partition, focusState: null };
+  let hiddenCount = 0;
+  const keep = (list: EnvironmentThreadShell[]) => {
+    const kept = list.filter(
+      (thread) => resolved.isVisible(thread) || threadShellKey(thread) === routeRowThreadKey,
+    );
+    hiddenCount += list.length - kept.length;
+    return kept.length === list.length ? list : kept;
+  };
+  return {
+    partition: {
+      ...partition,
+      pinnedThreads: keep(partition.pinnedThreads),
+      activeThreads: keep(partition.activeThreads),
+      workingThreads: keep(partition.workingThreads),
+      scheduledThreads: keep(partition.scheduledThreads),
+      blockedThreads: keep(partition.blockedThreads),
+      snoozedThreads: keep(partition.snoozedThreads),
+      settledThreads: keep(partition.settledThreads),
+    },
+    focusState: { label: focus.label, bleeding: resolved.bleeding, hiddenCount },
   };
 }
 
@@ -1508,6 +1566,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     activeKeys,
     pinnedKeysById,
     activeKeysById,
+    focusState,
   } = useSidebarThreads({
     projectScopeKey,
     scopedProjectKeys,
@@ -3636,6 +3695,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 ))}
               </div>
             ) : null}
+            {projectGroups.length > 0 ? <SidebarFocusBar focusState={focusState} /> : null}
           </SidebarGroup>
         }
       >

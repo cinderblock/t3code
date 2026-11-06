@@ -460,6 +460,18 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["queued scheduled send later message waiting shelf sidebar idle reset"],
   },
   {
+    id: "focus-punch-through",
+    title: "Focus: high priority shows through",
+    to: "/settings/general",
+    searchTerms: ["focus mode label work personal priority urgent distraction sidebar"],
+  },
+  {
+    id: "focus-bleed-through",
+    title: "Focus: show other threads when clear",
+    to: "/settings/general",
+    searchTerms: ["focus mode label work personal idle nothing waiting bleed sidebar"],
+  },
+  {
     id: "inbox-order-high",
     title: "Inbox order (high priority)",
     to: "/settings/general",
