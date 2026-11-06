@@ -46,7 +46,9 @@ Projects\ops\plans\t3-linked-env-quasar.md` (option A2, extended with a trusted 
   that prove the right environmentId.
 - Reverse state: `resolve` re-checks stored addresses against the current settings, so
   turning the settings off stops the token going over plain http on existing links.
-- Mobile: no UI for the new settings in this change (web/desktop only). See open questions.
+- Mobile: per-machine rows in Settings → Labs (added after the first install, at Cameron's ask).
+- Short IPv4 entries (`10.100.0`) are valid and mean what a URL reads them as: one address
+  (`10.100.0.0`), not a range. The UI says what each one is read as.
 
 ## Plan / steps
 
@@ -67,8 +69,14 @@ Projects\ops\plans\t3-linked-env-quasar.md` (option A2, extended with a trusted 
 11. [x] End to end: Cameron added `10.100.0.0/16` to Noook's trusted list and linked Quasar
         at `http://10.100.122.213:3773` (2026-11-06 ~1:33 PM PST (21:33Z)), approval-required
         access. `t3_environment_links` reports it reachable, link expires 2026-12-06.
-12. [ ] Accept short IPv4 entries such as `10.100.0` the way a URL reads them (`10.100.0.0`),
-        and show the expanded address in the UI. Asked by Cameron; not started.
+12. [x] Accept short and legacy IPv4 entries (`10.100.0`, `10.100`, `0x0a.100.0.0`) the way a
+        URL reads them (`new URL` canonicalises, so entry and link host agree). Web and mobile
+        show "`10.100.0` is read as 10.100.0.0." under the list. Asked by Cameron.
+13. [x] Mobile: Settings → Labs gets a "Plain-http links from <machine>" section per machine
+        with the switch and the trusted list (shared `reviewTrustedHostEntries` checks it, same
+        as web). Asked by Cameron 2026-11-06.
+14. [ ] Checks on sentinel, commit, report for review. ← current
+15. [ ] After approval: land on `master`, restart via the idle watcher (same install plan).
 
 ## Install plan (after Cameron's approval, not before)
 
@@ -137,12 +145,12 @@ typecheck 39/40. The one failure is the other thread's `new Date()` in
 
 ## Open questions for the user
 
-1. Mobile settings UI for these two settings: add later? Recommendation: yes, as a small
-   follow-up, if you change these from your phone.
-2. A live pass of the two new Labs rows in a dev client (`test-t3-app`) hasn't been done.
-   Want it before you review? Recommendation: yes, it's cheap and catches layout issues.
-3. Quasar may have a few unused "T3 Code · Laptop" OAuth registrations from the test
-   mishap above. Do you want them cleaned up? I haven't touched Quasar.
+1. ~~Mobile UI~~: answered, Cameron asked for it (step 13).
+2. A live pass of the new Labs rows in a dev client (`test-t3-app` for web, `test-t3-mobile`
+   for mobile) hasn't been done. Recommendation: yes, it's cheap and catches layout issues.
+3. ~~Quasar cleanup~~: answered, nothing to clean. Quasar's Authorized clients list
+   (screenshot, 2026-11-06) shows only T3 Code Desktop, Noook, and the "T3 Code · Noook"
+   link bot. The test registrations never got a session, so they are not listed.
 
 ## Things not to do
 
