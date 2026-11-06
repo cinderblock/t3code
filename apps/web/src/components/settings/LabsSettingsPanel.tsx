@@ -1,10 +1,7 @@
 import { useAuth } from "@clerk/react";
 import { Link } from "@tanstack/react-router";
 import { managedCapabilityDenial } from "@t3tools/contracts";
-import {
-  parseTrustedHostEntry,
-  trustedHostEntryCoversPublicAddresses,
-} from "@t3tools/shared/hostClassification";
+import { reviewTrustedHostEntries } from "@t3tools/shared/hostClassification";
 import { useState } from "react";
 
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
@@ -199,22 +196,6 @@ function PrivateNetworkHttpRow() {
   );
 }
 
-/** One entry per line; blank lines are dropped. */
-const reviewTrustedHttpHosts = (text: string) => {
-  const entries = text
-    .split(/\r?\n/u)
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
-  const errors: string[] = [];
-  const publicEntries: string[] = [];
-  for (const entry of entries) {
-    const parsed = parseTrustedHostEntry(entry);
-    if ("error" in parsed) errors.push(parsed.error);
-    else if (trustedHostEntryCoversPublicAddresses(parsed.entry)) publicEntries.push(entry);
-  }
-  return { entries, errors, publicEntries };
-};
-
 function TrustedHttpHostsRow() {
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
@@ -222,7 +203,7 @@ function TrustedHttpHostsRow() {
   const saved = mixed ? "" : settings.linkedEnvironmentsTrustedHttpHosts.join("\n");
   const [draft, setDraft] = useState<string | null>(null);
   const text = draft ?? saved;
-  const review = reviewTrustedHttpHosts(text);
+  const review = reviewTrustedHostEntries(text);
   return (
     <SettingsRow
       serverScoped
@@ -256,6 +237,11 @@ function TrustedHttpHostsRow() {
         {review.errors.map((error) => (
           <p key={error} className="text-xs text-destructive">
             {error} Not saved.
+          </p>
+        ))}
+        {review.expanded.map((note) => (
+          <p key={note} className="text-xs text-muted-foreground">
+            {note}
           </p>
         ))}
         {review.publicEntries.length > 0 ? (

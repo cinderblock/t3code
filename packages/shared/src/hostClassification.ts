@@ -209,6 +209,7 @@ export type TrustedHostEntry =
   | { readonly kind: "hostname"; readonly hostname: string };
 
 const STRICT_IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/u;
+const IPV4_LIKE = /^[\da-fx.]+$/u;
 const HOSTNAME_LABEL = /^[a-z\d_](?:[a-z\d_-]{0,61}[a-z\d_])?$/u;
 
 const parsePrefixLength = (text: string | undefined, max: number): number | null => {
@@ -218,9 +219,29 @@ const parsePrefixLength = (text: string | undefined, max: number): number | null
   return length <= max ? length : null;
 };
 
+/**
+ * The dotted-quad a URL reads an IPv4 host as, short and legacy forms included
+ * (`10.100.0` is `10.100.0.0`), so an entry means exactly what a link's host does.
+ */
+const urlIpv4Host = (host: string): string | null => {
+  if (!IPV4_LIKE.test(host) || !/\d/u.test(host)) return null;
+  try {
+    const hostname = new URL(`http://${host}/`).hostname;
+    return STRICT_IPV4.test(hostname) ? hostname : null;
+  } catch {
+    return null;
+  }
+};
+
 export const parseTrustedHostEntry = (
   raw: string,
-): { readonly entry: TrustedHostEntry } | { readonly error: string } => {
+):
+  | {
+      readonly entry: TrustedHostEntry;
+      /** Set when the entry is a short or legacy IPv4 form: the address it stands for. */
+      readonly readsAs?: string;
+    }
+  | { readonly error: string } => {
   const text = raw.trim();
   if (text === "") return { error: "An entry is empty." };
   const [address = "", prefix, ...rest] = text.split("/");
@@ -230,11 +251,15 @@ export const parseTrustedHostEntry = (
     error: `"${text}" needs a prefix length from 0 to ${max} after the "/".`,
   });
 
-  const ipv4 = STRICT_IPV4.test(host) ? parseIpv4Address(host) : null;
-  if (ipv4) {
+  const bareHost = host.replace(/\.$/u, "");
+  const ipv4Host = STRICT_IPV4.test(bareHost) ? bareHost : urlIpv4Host(bareHost);
+  const ipv4 = ipv4Host === null ? null : parseIpv4Address(ipv4Host);
+  if (ipv4Host !== null && ipv4) {
     const prefixLength = parsePrefixLength(prefix, 32);
     if (prefixLength === null) return invalidPrefix(32);
-    return { entry: { kind: "ipv4", network: ipv4, prefixLength } };
+    const entry: TrustedHostEntry = { kind: "ipv4", network: ipv4, prefixLength };
+    if (ipv4Host === bareHost) return { entry };
+    return { entry, readsAs: prefix === undefined ? ipv4Host : `${ipv4Host}/${prefixLength}` };
   }
   if (host.includes(":")) {
     // An IPv4-mapped entry trusts the IPv4 range itself, whichever way a URL spells it.
@@ -304,4 +329,25 @@ export const trustedHostEntryCoversPublicAddresses = (entry: TrustedHostEntry): 
           entry.prefixLength >= length && prefixMatches(entry.network, block, length, 16),
       );
   }
+};
+
+/** A trusted-address list as typed, one entry per line, checked the way the server will. */
+export const reviewTrustedHostEntries = (text: string) => {
+  const entries = text
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+  const errors: string[] = [];
+  const publicEntries: string[] = [];
+  const expanded: string[] = [];
+  for (const entry of entries) {
+    const parsed = parseTrustedHostEntry(entry);
+    if ("error" in parsed) {
+      errors.push(parsed.error);
+      continue;
+    }
+    if (parsed.readsAs !== undefined) expanded.push(`${entry} is read as ${parsed.readsAs}.`);
+    if (trustedHostEntryCoversPublicAddresses(parsed.entry)) publicEntries.push(entry);
+  }
+  return { entries, errors, publicEntries, expanded };
 };
