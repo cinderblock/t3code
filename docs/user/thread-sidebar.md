@@ -361,6 +361,12 @@ the snooze. Enable **Snooze until limits reset** in thread behavior settings to
 snooze limit stops by default. Providers without a reset time offer manual
 retry and the normal snooze choices.
 
+If the limit lifts before the reported time, for example after an early reset or
+a redeemed reset credit, scheduled continuations and snoozes end then instead.
+T3 Code notices from the provider's usage meters, which it checks at least every
+15 minutes while a thread waits, so this works only for providers that report
+usage.
+
 On web and desktop, use **Agents** to follow work delegated to subagents.
 On mobile, open a subagent from its conversation card or **Agents**. On iOS
 layouts with an inspector, its thread opens beside the parent. Maximize it to

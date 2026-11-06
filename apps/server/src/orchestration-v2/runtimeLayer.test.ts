@@ -8190,6 +8190,7 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
     "stop",
     "stop-before-arm",
     "stop-before-arm-mismatched-recovery",
+    "lifted-early",
   ] as const)("guards a scheduled usage-limit continuation against %s", (scenario) =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -8336,7 +8337,10 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
         assert.isNull(current.thread.snoozedUntil);
         return;
       }
-      const snooze = scenario === "wake" || scenario === "cancel-resume-keep-snooze";
+      const snooze =
+        scenario === "wake" ||
+        scenario === "cancel-resume-keep-snooze" ||
+        scenario === "lifted-early";
       const autoResume = scenario !== "wake";
       const arm = limitRecoveryCommand(shell, autoResume, DateTime.toEpochMillis(now), snooze);
       assert(arm?.type === "thread.metadata.update" && arm.limitRecovery != null);
@@ -8413,6 +8417,53 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
       });
       if (snooze)
         assert.equal(DateTime.toEpochMillis(armedShell.snoozedUntil!), Date.parse(resetAt));
+      if (scenario === "lifted-early") {
+        yield* TestClock.adjust("10 seconds");
+        const liftedAt = DateTime.formatIso(yield* DateTime.now);
+        const future = DateTime.formatIso(DateTime.add(yield* DateTime.now, { minutes: 5 }));
+        const futureLift = yield* orchestrator
+          .dispatch({
+            type: "thread.metadata.update",
+            commandId: CommandId.make("recovery:future-lift"),
+            threadId,
+            limitRecovery: { runId: run.id, resetAt, liftedAt: future },
+          })
+          .pipe(Effect.exit);
+        assert.equal(futureLift._tag, "Failure");
+        const lift = {
+          type: "thread.metadata.update",
+          commandId: CommandId.make("recovery:lift"),
+          threadId,
+          limitRecovery: { runId: run.id, resetAt, liftedAt },
+        } as const;
+        yield* orchestrator.dispatch(lift);
+        const lifted = (yield* orchestrator.getShellSnapshot()).threads.find(
+          (thread) => thread.id === threadId,
+        )!;
+        assert.deepInclude(lifted.limitRecovery, { liftedAt, autoResume: true, snooze: true });
+        assert.isNull(lifted.snoozedUntil);
+        // A later choice for the same window keeps the lift and does not re-snooze.
+        yield* orchestrator.dispatch({
+          type: "thread.metadata.update",
+          commandId: CommandId.make("recovery:after-lift-choice"),
+          threadId,
+          limitRecovery: { runId: run.id, resetAt, autoResume: true },
+        });
+        const chosen = (yield* orchestrator.getShellSnapshot()).threads.find(
+          (thread) => thread.id === threadId,
+        )!;
+        assert.equal(chosen.limitRecovery!.liftedAt, liftedAt);
+        assert.isNull(chosen.snoozedUntil);
+        const resume = limitRecoveryCommand(
+          chosen,
+          true,
+          DateTime.toEpochMillis(yield* DateTime.now),
+        );
+        assert(resume?.type === "message.dispatch");
+        yield* orchestrator.dispatch(resume);
+        assert.lengthOf((yield* orchestrator.getThreadProjection(threadId)).runs, 2);
+        return;
+      }
       if (scenario === "cancel-resume-keep-snooze") {
         yield* TestClock.adjust("10 seconds");
         yield* orchestrator.dispatch({

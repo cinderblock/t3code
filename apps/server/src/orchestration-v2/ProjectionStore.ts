@@ -188,6 +188,15 @@ export type ProjectionLimitRecoveryCandidate = Pick<
   | "snoozedUntil"
 >;
 
+/** An armed recovery still waiting on its reset, which polled usage may show lifted early. */
+export interface ProjectionLimitLiftWatch {
+  readonly threadId: ThreadId;
+  readonly providerInstanceId: ProviderInstanceId;
+  readonly runId: RunId;
+  readonly resetAt: string;
+  readonly failedAt: DateTime.Utc;
+}
+
 export interface ProjectionBlockedThread {
   readonly id: ThreadId;
   readonly blockedOn: OrchestrationV2ThreadBlock;
@@ -560,6 +569,9 @@ export interface ProjectionStoreV2Shape {
   readonly getLimitRecoveryWakeAt: (
     now: DateTime.Utc,
   ) => Effect.Effect<number | null, ProjectionStoreV2Error>;
+  readonly getLimitLiftWatches: (
+    now: DateTime.Utc,
+  ) => Effect.Effect<ReadonlyArray<ProjectionLimitLiftWatch>, ProjectionStoreV2Error>;
   readonly getSettlementCandidates: (
     threadId?: ThreadId,
   ) => Effect.Effect<ReadonlyArray<ProjectionSettlementCandidate>, ProjectionStoreV2Error>;
@@ -4043,7 +4055,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
                 json_extract(t.payload_json, '$.limitRecovery.runId') IS r.run_id
                 AND json_extract(t.payload_json, '$.limitRecovery.resetAt') IS json_extract(item.payload_json, '$.failure.resetAt')
                 AND json_extract(t.payload_json, '$.limitRecovery.autoResume') = 1
-                AND julianday(json_extract(item.payload_json, '$.failure.resetAt')) <= julianday(${DateTime.formatIso(options.now)})
+                AND julianday(COALESCE(
+                  json_extract(t.payload_json, '$.limitRecovery.liftedAt'),
+                  json_extract(item.payload_json, '$.failure.resetAt')
+                )) <= julianday(${DateTime.formatIso(options.now)})
                 AND (
                   json_extract(t.payload_json, '$.snoozedUntil') IS NULL
                   OR julianday(json_extract(t.payload_json, '$.snoozedUntil')) <= julianday(${DateTime.formatIso(options.now)})
@@ -4116,7 +4131,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
             MIN(CASE WHEN julianday(snoozed_until) > julianday(${nowIso})
               THEN (julianday(snoozed_until) - 2440587.5) * 86400000 END) AS snooze_ms
           FROM (
-            SELECT json_extract(payload_json, '$.limitRecovery.resetAt') AS reset_at,
+            SELECT COALESCE(
+                json_extract(payload_json, '$.limitRecovery.liftedAt'),
+                json_extract(payload_json, '$.limitRecovery.resetAt')
+              ) AS reset_at,
               json_extract(payload_json, '$.snoozedUntil') AS snoozed_until
             FROM orchestration_v2_projection_threads
             WHERE deleted_at IS NULL
@@ -4127,6 +4145,48 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
           (value): value is number => value != null,
         );
         return wakes.length === 0 ? null : Math.round(Math.min(...wakes));
+      },
+      Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
+    );
+
+    const getLimitLiftWatches = Effect.fn("ProjectionStore.getLimitLiftWatches")(
+      function* (now: DateTime.Utc) {
+        // The orchestrator re-validates the run and failure when the lift is recorded.
+        const rows = yield* sql<{
+          readonly thread_id: string;
+          readonly provider_instance_id: string;
+          readonly run_id: string;
+          readonly reset_at: string;
+          readonly completed_at: string;
+        }>`
+          SELECT t.thread_id, r.provider_instance_id, r.run_id,
+            json_extract(t.payload_json, '$.limitRecovery.resetAt') AS reset_at,
+            r.completed_at
+          FROM orchestration_v2_projection_threads t
+          INNER JOIN orchestration_v2_projection_runs r
+            ON r.run_id = json_extract(t.payload_json, '$.limitRecovery.runId')
+          WHERE t.deleted_at IS NULL
+            AND json_extract(t.payload_json, '$.limitRecovery') IS NOT NULL
+            AND json_extract(t.payload_json, '$.limitRecovery.liftedAt') IS NULL
+            AND (
+              json_extract(t.payload_json, '$.limitRecovery.autoResume') = 1
+              OR json_extract(t.payload_json, '$.limitRecovery.snooze') = 1
+            )
+            AND julianday(json_extract(t.payload_json, '$.limitRecovery.resetAt')) > julianday(${DateTime.formatIso(now)})
+            AND json_extract(t.payload_json, '$.archivedAt') IS NULL
+            AND json_extract(t.payload_json, '$.settledOverride') IS NOT 'settled'
+            AND r.status = 'failed'
+            AND r.completed_at IS NOT NULL
+            AND r.provider_instance_id IS NOT NULL
+          ORDER BY t.thread_id
+        `;
+        return rows.map((row): ProjectionLimitLiftWatch => ({
+          threadId: ThreadId.make(row.thread_id),
+          providerInstanceId: ProviderInstanceId.make(row.provider_instance_id),
+          runId: RunId.make(row.run_id),
+          resetAt: row.reset_at,
+          failedAt: DateTime.makeUnsafe(row.completed_at),
+        }));
       },
       Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
     );
@@ -7490,6 +7550,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
       getProviderControlContext: readOnReader(getProviderControlContext),
       getLimitRecoveryCandidates: readOnReader(getLimitRecoveryCandidates),
       getLimitRecoveryWakeAt: readOnReader(getLimitRecoveryWakeAt),
+      getLimitLiftWatches: readOnReader(getLimitLiftWatches),
       getRecoveryThreadIds: readOnReader(getRecoveryThreadIds),
       getUnreadableThreadIds: readOnReader(getUnreadableThreadIds),
       getThreadSnapshot: readOnReader(getThreadSnapshot),

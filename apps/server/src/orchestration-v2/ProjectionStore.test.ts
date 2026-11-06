@@ -5924,6 +5924,31 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       );
       assert.strictEqual(yield* store.getLimitRecoveryWakeAt(now), DateTime.toEpochMillis(reset));
       assert.isNull(yield* store.getLimitRecoveryWakeAt(reset));
+      assert.deepInclude(
+        (yield* store.getLimitLiftWatches(now)).find((row) => row.threadId === threadId),
+        { runId: original.id, resetAt: recovery.resetAt, providerInstanceId },
+      );
+      assert.isUndefined(
+        (yield* store.getLimitLiftWatches(reset)).find((row) => row.threadId === threadId),
+      );
+      yield* sql`UPDATE orchestration_v2_projection_threads
+        SET payload_json = json_set(payload_json, '$.limitRecovery.liftedAt', ${DateTime.formatIso(now)})
+        WHERE thread_id = ${threadId}`;
+      assert.isDefined(
+        (yield* store.getLimitRecoveryCandidates({ ...recoveryOptions, now })).find(
+          (row) => row.id === threadId,
+        ),
+      );
+      assert.isUndefined(
+        (yield* store.getLimitLiftWatches(now)).find((row) => row.threadId === threadId),
+      );
+      assert.strictEqual(
+        yield* store.getLimitRecoveryWakeAt(DateTime.subtract(now, { seconds: 1 })),
+        DateTime.toEpochMillis(now),
+      );
+      yield* sql`UPDATE orchestration_v2_projection_threads
+        SET payload_json = json_remove(payload_json, '$.limitRecovery.liftedAt')
+        WHERE thread_id = ${threadId}`;
       const due = (yield* store.getLimitRecoveryCandidates({
         ...recoveryOptions,
         now: reset,

@@ -77,6 +77,7 @@ import {
   TurnItemId,
   TrimmedNonEmptyString,
   managedRuntimeModeCeilingMessage,
+  limitRecoveryDueAt,
 } from "@t3tools/contracts";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { modelSwitchSince } from "./modelSwitch.ts";
@@ -3510,7 +3511,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const run = usageLimitBlockedRun(projection.runs, projection.turnItems, null);
       const failure = latestRootProviderFailure(run, projection.turnItems);
       const resetMs = Date.parse(command.limitRecovery.resetAt);
-      if (command.limitRecovery.snooze === true && resetMs <= DateTime.toEpochMillis(now)) {
+      const liftedAt =
+        command.limitRecovery.liftedAt ??
+        (thread.limitRecovery?.runId === command.limitRecovery.runId &&
+        thread.limitRecovery.resetAt === command.limitRecovery.resetAt
+          ? thread.limitRecovery.liftedAt
+          : undefined);
+      const liftedMs = liftedAt === undefined ? null : Date.parse(liftedAt);
+      if (
+        command.limitRecovery.snooze === true &&
+        (liftedMs ?? resetMs) <= DateTime.toEpochMillis(now)
+      ) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
@@ -3519,6 +3530,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       if (
         !Number.isFinite(resetMs) ||
+        (liftedMs !== null &&
+          (!Number.isFinite(liftedMs) || liftedMs > DateTime.toEpochMillis(now))) ||
         thread.archivedAt !== null ||
         thread.settledOverride === "settled" ||
         run?.id !== command.limitRecovery.runId ||
@@ -3841,20 +3854,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               ? thread.limitRecovery
               : command.limitRecovery === null
                 ? null
-                : {
-                    ...command.limitRecovery,
-                    autoResume:
-                      command.limitRecovery.autoResume ?? previousRecovery?.autoResume ?? false,
-                    snooze: command.limitRecovery.snooze ?? previousRecovery?.snooze ?? false,
-                    requestId: command.commandId,
-                  };
+                : (() => {
+                    const liftedAt = command.limitRecovery.liftedAt ?? previousRecovery?.liftedAt;
+                    return {
+                      ...command.limitRecovery,
+                      autoResume:
+                        command.limitRecovery.autoResume ?? previousRecovery?.autoResume ?? false,
+                      snooze: command.limitRecovery.snooze ?? previousRecovery?.snooze ?? false,
+                      requestId: command.commandId,
+                      ...(liftedAt === undefined ? {} : { liftedAt }),
+                    };
+                  })();
           return {
             ...thread,
             ...(command.title === undefined ? {} : { title: command.title }),
             ...(command.limitRecovery === undefined ? {} : { limitRecovery }),
             ...(command.limitRecovery !== undefined &&
             limitRecovery?.snooze === true &&
-            Date.parse(limitRecovery.resetAt) > DateTime.toEpochMillis(now)
+            Date.parse(limitRecoveryDueAt(limitRecovery)) > DateTime.toEpochMillis(now)
               ? {
                   snoozedUntil: DateTime.makeUnsafe(limitRecovery.resetAt),
                   // Recovery updates acknowledge the same stopped run; their timestamps must not trigger fresh failure wakes.
@@ -5655,7 +5672,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         recovery.requestId !== command.usageLimitRecoveryRequestId ||
         recovery.runId !== run.id ||
         recovery.resetAt !== failure.resetAt ||
-        Date.parse(recovery.resetAt) > DateTime.toEpochMillis(now) ||
+        Date.parse(limitRecoveryDueAt(recovery)) > DateTime.toEpochMillis(now) ||
         projection.thread.archivedAt !== null ||
         projection.thread.deletedAt !== null ||
         projection.thread.settledOverride === "settled" ||

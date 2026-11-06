@@ -8,13 +8,14 @@ import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
+import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
 import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
-import { limitRecoveryCommand } from "./UsageLimitRecoveryWorker.ts";
+import { limitRecoveryCommand, observeLimitLift } from "./UsageLimitRecoveryWorker.ts";
 
 it.effect("idle sweeps skip SQL until the next wake time or a relevant event", () =>
   Effect.gen(function* () {
@@ -37,6 +38,11 @@ it.effect("idle sweeps skip SQL until the next wake time or a relevant event", (
               Effect.succeed(
                 DateTime.toEpochMillis(now) < startMs + 60_000 ? startMs + 60_000 : null,
               ),
+            getLimitLiftWatches: () => Effect.succeed([]),
+          }),
+          Layer.mock(ProviderRegistry)({
+            getProviders: Effect.succeed([]),
+            streamChanges: Stream.never,
           }),
           Layer.mock(ThreadManagement.ThreadManagementService)({}),
           Layer.mock(Orchestrator.OrchestratorV2)({
@@ -114,5 +120,107 @@ describe("limitRecoveryCommand arming", () => {
   it("does not arm a reset that is 24 hours and 1ms overdue", () => {
     const thread = failedThread(30 * HOUR_MS, 24 * HOUR_MS + 1);
     assert.isNull(limitRecoveryCommand(thread, true, nowMs));
+  });
+});
+
+describe("observeLimitLift", () => {
+  const failedAtMs = Date.parse("2026-10-19T12:00:00.000Z");
+  const reading = (
+    minutesAfterFailure: number,
+    windows: ReadonlyArray<readonly [string, number]>,
+    unavailable = false,
+  ) => ({
+    checkedAt: new Date(failedAtMs + minutesAfterFailure * 60_000).toISOString(),
+    windows: windows.map(([id, usedPercent]) => ({
+      id,
+      kind: "other" as const,
+      label: id,
+      usedPercent,
+    })),
+    ...(unavailable ? { unavailable: { reason: "probeFailed" as const } } : {}),
+  });
+  const run = (readings: ReadonlyArray<ReturnType<typeof reading> | undefined>) => {
+    let exhausted: ReadonlySet<string> = new Set();
+    const lifted: Array<boolean> = [];
+    for (const limits of readings) {
+      const observed = observeLimitLift(failedAtMs, limits, exhausted);
+      exhausted = observed.exhausted;
+      lifted.push(observed.lifted);
+    }
+    return lifted;
+  };
+
+  it.each([
+    {
+      name: "the full window empties",
+      readings: [
+        reading(1, [
+          ["five_hour", 100],
+          ["seven_day", 40],
+          ["seven_day_fable", 0],
+        ]),
+        reading(20, [
+          ["five_hour", 0],
+          ["seven_day", 40],
+          ["seven_day_fable", 0],
+        ]),
+      ],
+      lifted: [false, true],
+    },
+    {
+      name: "a reading from before the failure",
+      readings: [reading(-1, [["five_hour", 100]]), reading(-1, [["five_hour", 0]])],
+      lifted: [false, false],
+    },
+    {
+      name: "the full window never observed",
+      readings: [
+        reading(1, [
+          ["five_hour", 90],
+          ["seven_day_fable", 0],
+        ]),
+        reading(20, [
+          ["five_hour", 0],
+          ["seven_day_fable", 0],
+        ]),
+      ],
+      lifted: [false, false],
+    },
+    {
+      name: "a window that only dips",
+      readings: [reading(1, [["five_hour", 100]]), reading(20, [["five_hour", 60]])],
+      lifted: [false, false],
+    },
+    {
+      name: "another window still full",
+      readings: [
+        reading(1, [
+          ["five_hour", 100],
+          ["seven_day", 100],
+        ]),
+        reading(20, [
+          ["five_hour", 0],
+          ["seven_day", 100],
+        ]),
+      ],
+      lifted: [false, false],
+    },
+    {
+      name: "a failed probe",
+      readings: [reading(1, [["five_hour", 100]]), reading(20, [["five_hour", 0]], true)],
+      lifted: [false, false],
+    },
+    {
+      name: "the full window missing from the new reading",
+      readings: [reading(1, [["five_hour", 100]]), reading(20, [["seven_day", 0]])],
+      lifted: [false, false],
+    },
+    {
+      name: "no reading",
+      readings: [undefined],
+      lifted: [false],
+    },
+  ])("lift after $name", ({ readings, lifted }) => {
+    assert.deepEqual(run(readings), lifted);
   });
 });

@@ -25,9 +25,11 @@ export function UsageLimitRecoveryCard({
   const canSchedule =
     resetAt !== null &&
     Date.parse(resetAt) > Date.parse(thread.latestRun?.completedAt ?? thread.updatedAt);
-  const resetPassed = useDeadlinePassed(resetAt === null ? null : Date.parse(resetAt));
   const runId = thread.latestRun?.runId;
   const recovery = thread.limitRecovery;
+  const lifted =
+    recovery?.runId === runId && recovery?.resetAt === resetAt && recovery?.liftedAt !== undefined;
+  const resetPassed = useDeadlinePassed(resetAt === null ? null : Date.parse(resetAt)) || lifted;
   const scheduled =
     recovery?.runId === runId && recovery?.resetAt === resetAt && recovery?.autoResume;
   if (
@@ -45,7 +47,7 @@ export function UsageLimitRecoveryCard({
     Date.parse(thread.snoozedUntil) === Date.parse(resetAt);
   async function toggle(action: "resume" | "snooze") {
     if (!resetAt || !runId || !canSchedule) return;
-    if (action === "snooze" && !snoozed && Date.parse(resetAt) <= Date.now()) {
+    if (action === "snooze" && !snoozed && (lifted || Date.parse(resetAt) <= Date.now())) {
       setError("The reset time has passed. Retry the thread manually.");
       return;
     }
@@ -71,14 +73,16 @@ export function UsageLimitRecoveryCard({
   return (
     <View className="mx-3 mb-2 gap-2 rounded-xl border border-warning-foreground/25 bg-screen p-3">
       <Text className="text-sm text-warning-foreground">
-        {resetAt
-          ? `Usage limit resets ${DateTime.toDateUtc(DateTime.makeUnsafe(resetAt)).toLocaleString()}.`
-          : "The provider did not report a reset time. Retry manually when your limit is available."}
+        {lifted
+          ? "The usage limit reset early."
+          : resetAt
+            ? `Usage limit resets ${DateTime.toDateUtc(DateTime.makeUnsafe(resetAt)).toLocaleString()}.`
+            : "The provider did not report a reset time. Retry manually when your limit is available."}
       </Text>
       {canSchedule ? (
         <View className="flex-row flex-wrap gap-2">
           <Button
-            label={scheduled ? "Cancel auto-resume" : "Resume at reset"}
+            label={scheduled ? "Cancel auto-resume" : lifted ? "Resume now" : "Resume at reset"}
             tone="secondary"
             disabled={pending}
             onPress={() => void toggle("resume")}

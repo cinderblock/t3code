@@ -39,9 +39,11 @@ export function usageLimitRecoveryBannerItem(props: RecoveryProps): ComposerBann
   const recoveryActions = canSchedule ? (
     <RecoveryActions key={`${runId}:${resetAt}`} {...props} />
   ) : null;
-  const resetDescription = resetAt
-    ? `Resets ${formatUpcomingTimestamp(resetAt, timestampFormat)}`
-    : "Reset time unavailable; retry manually";
+  const resetDescription = limitLifted(props)
+    ? "The limit reset early"
+    : resetAt
+      ? `Resets ${formatUpcomingTimestamp(resetAt, timestampFormat)}`
+      : "Reset time unavailable; retry manually";
   if (!chatGptLimit) {
     return {
       id: `usage-limit-recovery:${runId}`,
@@ -76,14 +78,19 @@ export function usageLimitRecoveryBannerItem(props: RecoveryProps): ComposerBann
   };
 }
 
-function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: RecoveryProps) {
+const limitLifted = ({ runId, resetAt, recovery }: RecoveryProps) =>
+  recovery?.runId === runId && recovery.resetAt === resetAt && recovery.liftedAt !== undefined;
+
+function RecoveryActions(props: RecoveryProps) {
+  const { runId, resetAt, recovery, snoozedUntil, onChange } = props;
   const [pending, setPending] = useState(false);
+  const lifted = limitLifted(props);
 
   const scheduled =
     recovery?.runId === runId && recovery.resetAt === resetAt && recovery.autoResume;
   // The server leaves snoozedUntil in place after the timer wakes the thread,
   // so a snooze whose reset has passed is no longer active.
-  const resetPassed = useDeadlinePassed(resetAt === null ? null : Date.parse(resetAt));
+  const resetPassed = useDeadlinePassed(resetAt === null ? null : Date.parse(resetAt)) || lifted;
   const snoozed =
     recovery?.snooze === true &&
     recovery.runId === runId &&
@@ -94,7 +101,7 @@ function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: R
     !resetPassed;
   async function toggle(action: "resume" | "snooze") {
     if (resetAt === null) return;
-    if (action === "snooze" && !snoozed && Date.parse(resetAt) <= Date.now()) {
+    if (action === "snooze" && !snoozed && (lifted || Date.parse(resetAt) <= Date.now())) {
       toastManager.add({
         type: "error",
         title: "Could not snooze thread",
@@ -124,7 +131,13 @@ function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: R
   return (
     <>
       <Button size="xs" variant="ghost" disabled={pending} onClick={() => void toggle("resume")}>
-        {pending ? "Saving..." : scheduled ? "Cancel auto-resume" : "Resume at reset"}
+        {pending
+          ? "Saving..."
+          : scheduled
+            ? "Cancel auto-resume"
+            : lifted
+              ? "Resume now"
+              : "Resume at reset"}
       </Button>
       <Button
         size="xs"
