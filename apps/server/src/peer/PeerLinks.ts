@@ -30,7 +30,14 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
-import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassification";
+import {
+  hostMatchesTrustedEntry,
+  isLocalLoopbackHost,
+  isPrivateNetworkHost,
+  isTailnetHost,
+  parseTrustedHostEntry,
+  type TrustedHostEntry,
+} from "@t3tools/shared/hostClassification";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
@@ -133,35 +140,49 @@ const failStorage = (cause: unknown) =>
     ),
   );
 
+/** Where the user lets links use plain http, besides this machine and the tailnet. */
+interface PlainHttpPolicy {
+  readonly privateNetworks: boolean;
+  readonly trusted: ReadonlyArray<TrustedHostEntry>;
+}
+
+const PRIVATE_NETWORK_HTTP_SETTING = `"Allow plain-http links on all private networks"`;
+const TRUSTED_HTTP_HOSTS_SETTING = `"Trusted plain-http addresses"`;
+
 /**
- * The base URL a peer is reached at, normalised to its origin. The pairing
- * code and then the link's token travel to it, so plain http is accepted only
- * where the network already encrypts: this machine, or a Tailscale address.
+ * A peer's base URL, normalised to its origin. The pairing code and token go
+ * there, so plain http is accepted only where the network encrypts (loopback,
+ * Tailscale) or the user trusts it. The list matches the literal host, never DNS.
  */
-const peerOrigin = (url: string) => {
+const peerOrigin = Effect.fn("PeerLinks.peerOrigin")(function* (
+  url: string,
+  policy: PlainHttpPolicy,
+) {
   const parsed = URL.parse(url);
   if (parsed === null || (parsed.protocol !== "https:" && parsed.protocol !== "http:")) {
-    return Effect.fail(
-      new PeerLinkError({
-        reason: "unreachable",
-        message: `${url} is not an http or https address.`,
-      }),
-    );
+    return yield* new PeerLinkError({
+      reason: "unreachable",
+      message: `${url} is not an http or https address.`,
+    });
   }
+  const host = parsed.hostname;
   if (
-    parsed.protocol === "http:" &&
-    !isLocalLoopbackHost(parsed.hostname) &&
-    !isTailnetHost(parsed.hostname)
+    parsed.protocol === "https:" ||
+    isLocalLoopbackHost(host) ||
+    isTailnetHost(host) ||
+    policy.trusted.some((entry) => hostMatchesTrustedEntry(host, entry)) ||
+    (policy.privateNetworks && isPrivateNetworkHost(host))
   ) {
-    return Effect.fail(
-      new PeerLinkError({
-        reason: "unreachable",
-        message: `${url} is plain http, which would send the link's credentials unencrypted. Use its https address, or its Tailscale address.`,
-      }),
-    );
+    return parsed.origin;
   }
-  return Effect.succeed(parsed.origin);
-};
+  const unencrypted = `${url} is plain http, which would send the link's credentials unencrypted.`;
+  return yield* new PeerLinkError({
+    reason: "unreachable",
+    message: isPrivateNetworkHost(host)
+      ? `${unencrypted} Use its https or Tailscale address, or in Settings → Labs turn on ${PRIVATE_NETWORK_HTTP_SETTING} or add it to ${TRUSTED_HTTP_HOSTS_SETTING}.`
+      : `${unencrypted} Use its https or Tailscale address, or add it to ${TRUSTED_HTTP_HOSTS_SETTING} in Settings → Labs if you trust the network to it.`,
+  });
+});
 
 /** Whether a peer holds a linked agent to its limits and keeps its work within its link. */
 const linkLimitsHold = (peer: { readonly capabilities: ExecutionEnvironmentCapabilities }) =>
@@ -178,6 +199,17 @@ const make = Effect.gen(function* () {
   const enabled = serverSettings.getSettings.pipe(
     Effect.map((settings) => settings.linkedEnvironmentsEnabled),
     Effect.orElseSucceed(() => false),
+  );
+  // Unreadable settings trust nothing extra; entries saved by hand that do not parse are skipped.
+  const plainHttpPolicy: Effect.Effect<PlainHttpPolicy> = serverSettings.getSettings.pipe(
+    Effect.map((settings) => ({
+      privateNetworks: settings.linkedEnvironmentsPrivateNetworkHttp,
+      trusted: settings.linkedEnvironmentsTrustedHttpHosts.flatMap((raw) => {
+        const parsed = parseTrustedHostEntry(raw);
+        return "entry" in parsed ? [parsed.entry] : [];
+      }),
+    })),
+    Effect.orElseSucceed(() => ({ privateNetworks: false, trusted: [] })),
   );
 
   /** A fresh name for one link's token; the row records it. */
@@ -360,11 +392,12 @@ const make = Effect.gen(function* () {
     environmentId: EnvironmentId,
     name: string,
   ) {
+    const policy = yield* plainHttpPolicy;
     const checked = yield* Effect.forEach(
       urls,
       (url) =>
         Effect.gen(function* () {
-          const origin = yield* peerOrigin(url);
+          const origin = yield* peerOrigin(url, policy);
           return { origin, descriptor: yield* describe(origin) };
         }).pipe(Effect.result),
       { concurrency: "unbounded" },
@@ -396,7 +429,8 @@ const make = Effect.gen(function* () {
 
   /** The peer at `url`, with every address checked for credentials first. */
   const answeringAt = Effect.fn("PeerLinks.answeringAt")(function* (urls: ReadonlyArray<string>) {
-    const origins = yield* Effect.forEach(urls, peerOrigin);
+    const policy = yield* plainHttpPolicy;
+    const origins = yield* Effect.forEach(urls, (url) => peerOrigin(url, policy));
     const primary = origins[0]!;
     const descriptor = yield* describe(primary);
     if (Option.isNone(descriptor)) {
@@ -489,7 +523,8 @@ const make = Effect.gen(function* () {
   });
 
   const describeUrl: PeerLinks["Service"]["describe"] = (url) =>
-    peerOrigin(url).pipe(
+    plainHttpPolicy.pipe(
+      Effect.flatMap((policy) => peerOrigin(url, policy)),
       Effect.flatMap(describe),
       Effect.map(Option.map((peer) => ({ environmentId: peer.environmentId, label: peer.label }))),
       Effect.orElseSucceed(() => Option.none()),
@@ -579,11 +614,28 @@ const make = Effect.gen(function* () {
           message: `The link to ${link.label} lost its credential. Link it again.`,
         });
       }
+      // Addresses are checked again, so turning plain http off stops the token
+      // going over it on links made while it was on.
+      const policy = yield* plainHttpPolicy;
+      const checked = yield* Effect.forEach(link.urls, (candidate) =>
+        Effect.result(peerOrigin(candidate, policy)),
+      );
+      const usable = checked.flatMap((result) =>
+        Result.isSuccess(result) ? [result.success] : [],
+      );
+      if (usable.length === 0) {
+        return yield* new PeerLinkError({
+          reason: "unreachable",
+          message: `The link to ${link.label} has no address this environment may send its credential to: ${checked
+            .flatMap((result) => (Result.isFailure(result) ? [result.failure.message] : []))
+            .join(" ")}`,
+        });
+      }
       // The token goes only to an address that proves it is this peer, so a
       // reused LAN address or a moved hostname never receives it.
       let fenced = true;
       let label = link.label;
-      const url = yield* Effect.findFirst(link.urls, (candidate) =>
+      const url = yield* Effect.findFirst(usable, (candidate) =>
         describe(candidate).pipe(
           Effect.map((found) => {
             if (Option.isNone(found) || found.value.environmentId !== environmentId) return false;
@@ -596,7 +648,7 @@ const make = Effect.gen(function* () {
       if (Option.isNone(url)) {
         return yield* new PeerLinkError({
           reason: "unreachable",
-          message: `${link.label} did not answer at ${link.urls.join(", ")}.`,
+          message: `${link.label} did not answer at ${usable.join(", ")}.`,
         });
       }
       // A link made before the peer had to fence linked work, or a peer moved

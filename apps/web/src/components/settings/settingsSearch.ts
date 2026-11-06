@@ -504,6 +504,20 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["beta link another machine vps peer agents work there delegate"],
   },
   {
+    id: "linked-environments-private-network-http",
+    title: "Allow plain-http links on all private networks",
+    to: "/settings/labs",
+    scope: "environment",
+    searchTerms: ["beta linked environments http insecure lan local network private peer"],
+  },
+  {
+    id: "linked-environments-trusted-http-hosts",
+    title: "Trusted plain-http addresses",
+    to: "/settings/labs",
+    scope: "environment",
+    searchTerms: ["beta linked environments http insecure cidr subnet ip hostname allow list peer"],
+  },
+  {
     id: "simlock-hosts",
     title: "Simlock device hosts (alpha)",
     to: "/settings/labs",
