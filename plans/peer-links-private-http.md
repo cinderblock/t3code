@@ -61,7 +61,9 @@ Projects\ops\plans\t3-linked-env-quasar.md` (option A2, extended with a trusted 
        (138), shared tests (13). Format and lint clean on the changed files.
 8. [x] Commit; report for review. Approved by Cameron 2026-11-06.
 9. [x] Install: merged to `master` (`635ec77c40`), idle restart watcher started (pid 35380).
-10. [ ] Confirm the watcher relaunched the app on the new build. ← current
+10. [x] Confirmed: the watcher saw idle at 2:59 AM PST (10:59Z), rebuilt from `master` @
+        `ea5011ec9c` (includes the merge), and the backend answered at 3:02 AM PST (11:02Z),
+        run `C:\temp\t3runs\20261106-025927`. The watcher then exited.
 
 ## Install plan (after Cameron's approval, not before)
 
@@ -75,8 +77,7 @@ Projects\ops\plans\t3-linked-env-quasar.md` (option A2, extended with a trusted 
 
 Watcher record: pid **35380**, started 2026-11-06 2:16:30 AM PST (10:16:30Z) through WMI
 (`Win32_Process.Create`, hidden pwsh). `Win32_Process` showed no other watcher just before.
-Its log (`C:	emp	3runs
-estart-when-idle.log`) shows it watching for idle (quiet 120s,
+Its log (`C:\temp\t3runs\restart-when-idle.log`) shows it watching for idle (quiet 120s,
 poll 20s, no time limit).
 
 Landing: the other thread committed its `settings.ts` / `settingsSearch.ts` work at
