@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { isPublicFaviconHost } from "./hostClassification.ts";
+import {
+  hostMatchesTrustedEntry,
+  isPublicFaviconHost,
+  parseTrustedHostEntry,
+  type TrustedHostEntry,
+  trustedHostEntryCoversPublicAddresses,
+} from "./hostClassification.ts";
 
 describe("isPublicFaviconHost", () => {
   it("treats public hosts as public", () => {
@@ -107,5 +113,94 @@ describe("isPublicFaviconHost", () => {
   it("rejects malformed IPv4 text as a public host", () => {
     expect(isPublicFaviconHost("10.0.0.999")).toBe(true);
     expect(isPublicFaviconHost("10.0.0")).toBe(true);
+  });
+});
+
+const trusted = (raw: string): TrustedHostEntry => {
+  const parsed = parseTrustedHostEntry(raw);
+  if ("error" in parsed) throw new Error(parsed.error);
+  return parsed.entry;
+};
+
+describe("trusted host entries", () => {
+  it("match the literal host of a URL", () => {
+    const cases: ReadonlyArray<readonly [string, string, boolean]> = [
+      ["10.100.0.0/16", "10.100.0.0", true],
+      ["10.100.0.0/16", "10.100.255.255", true],
+      ["10.100.0.0/16", "10.101.0.0", false],
+      ["10.100.0.0/16", "10.99.255.255", false],
+      ["10.100.122.213/16", "10.100.1.1", true],
+      ["172.16.0.0/12", "172.31.255.255", true],
+      ["172.16.0.0/12", "172.32.0.0", false],
+      ["0.0.0.0/0", "8.8.8.8", true],
+      ["10.100.122.213", "10.100.122.213", true],
+      ["10.100.122.213", "10.100.122.214", false],
+      ["10.100.122.213/32", "10.100.122.213", true],
+      // A URL spells an IPv4-mapped host in hex; both spellings of the entry match it.
+      ["10.100.0.0/16", new URL("http://[::ffff:10.100.1.2]/").hostname, true],
+      ["::ffff:10.100.0.0/112", "10.100.1.2", true],
+      ["fd00::/8", "[fd12:3456::1]", true],
+      ["fd00::/8", "[fe80::1]", false],
+      ["fe80::/10", "[febf::1]", true],
+      ["fe80::/10", "[fec0::1]", false],
+      ["2001:db8::/32", "[2001:db8:ffff::1]", true],
+      ["2001:db8::1", "[2001:db8::1]", true],
+      ["2001:db8::1", "[2001:db8::2]", false],
+      ["::/0", "[2606:4700::1]", true],
+      // IP ranges never match a name, whatever it resolves to.
+      ["10.100.0.0/16", "quasar.lan", false],
+      ["Quasar.LAN.", "quasar.lan", true],
+      ["quasar.lan", "QUASAR.LAN.", true],
+      ["quasar.lan", "noook.quasar.lan", false],
+      ["quasar.lan", "quasar.lan.evil.com", false],
+      ["quasar", "quasar", true],
+      ["quasar", "10.100.122.213", false],
+    ];
+    for (const [entry, host, expected] of cases) {
+      expect(hostMatchesTrustedEntry(host, trusted(entry)), `${entry} ~ ${host}`).toBe(expected);
+    }
+  });
+
+  it("reject entries that are not an IP, a range, or a hostname", () => {
+    for (const entry of [
+      "",
+      "  ",
+      "10.100.0.0/33",
+      "10.100.0.0/",
+      "10.100.0.0/-1",
+      "10.100.0.0/16/2",
+      "256.1.1.1",
+      "10.100",
+      "10.100/16",
+      "fd00::/129",
+      "fd00:::1",
+      "::ffff:10.0.0.0/64",
+      "quasar.lan/24",
+      "http://quasar.lan",
+      "quasar.lan:3773",
+      "*.lan",
+      "bad_host-.lan",
+    ]) {
+      expect("error" in parseTrustedHostEntry(entry), JSON.stringify(entry)).toBe(true);
+    }
+  });
+
+  it("flag entries that reach public addresses", () => {
+    for (const [entry, expected] of [
+      ["10.100.0.0/16", false],
+      ["10.0.0.0/7", true],
+      ["192.168.1.20", false],
+      ["8.8.8.8", true],
+      ["0.0.0.0/0", true],
+      ["fd00::/8", false],
+      ["fc00::/6", true],
+      ["fe80::1", false],
+      ["2001:db8::/32", true],
+      ["quasar", false],
+      ["quasar.lan", false],
+      ["quasar.example.com", true],
+    ] as const) {
+      expect(trustedHostEntryCoversPublicAddresses(trusted(entry)), entry).toBe(expected);
+    }
   });
 });

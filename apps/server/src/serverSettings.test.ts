@@ -339,6 +339,29 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
+  it.effect("saves trusted plain-http addresses only when every entry parses", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const rejected = yield* service
+        .updateSettings({ linkedEnvironmentsTrustedHttpHosts: ["10.100.0.0/16", "10.100.0.0/33"] })
+        .pipe(Effect.flip);
+      assert.equal(rejected.operation, "validate-setting");
+      assert.equal(
+        rejected.message,
+        'Trusted plain-http addresses: "10.100.0.0/33" needs a prefix length from 0 to 32 after the "/".',
+      );
+      assert.deepStrictEqual((yield* service.getSettings).linkedEnvironmentsTrustedHttpHosts, []);
+
+      // Public entries are the user's call; the UI warns about them.
+      const entries = ["10.100.0.0/16", "fd00::/8", "quasar.lan", "8.8.8.8"];
+      yield* service.updateSettings({ linkedEnvironmentsTrustedHttpHosts: entries });
+      assert.deepStrictEqual(
+        (yield* service.getSettings).linkedEnvironmentsTrustedHttpHosts,
+        entries,
+      );
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("saves through a symlinked settings file without replacing the link", () =>
     Effect.gen(function* () {
       const config = yield* ServerConfig.ServerConfig;

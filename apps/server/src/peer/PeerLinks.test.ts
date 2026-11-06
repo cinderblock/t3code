@@ -30,6 +30,7 @@ import * as PeerLinks from "./PeerLinks.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
   descriptorOf,
+  layerHttpClientRoutedTo,
   layerLinkingEnvironment,
   servePeer,
   type ServedPeer,
@@ -83,8 +84,9 @@ const serveB = (descriptor: ExecutionEnvironmentDescriptor) =>
 const makeA = (
   descriptor: ExecutionEnvironmentDescriptor,
   secrets?: typeof ServerSecretStore.layer,
+  httpClient?: Layer.Layer<HttpClient.HttpClient>,
 ) =>
-  layerLinkingEnvironment(descriptor, secrets).pipe(
+  layerLinkingEnvironment(descriptor, secrets, undefined, httpClient).pipe(
     Layer.build,
     Effect.map((context) => ({
       links: Context.get(context, PeerLinks.PeerLinks),
@@ -552,7 +554,8 @@ it.effect(
           .pipe(Effect.flip);
         expect(unfenced.reason).toBe("incompatible");
 
-        // Plain http to a LAN address would carry the code and token in clear.
+        // Plain http to a LAN address would carry the code and token in clear,
+        // unless the user trusts it (see the next test).
         const lan = yield* a.links
           .link({
             url: "http://192.168.1.20:3773",
@@ -561,6 +564,8 @@ it.effect(
           })
           .pipe(Effect.flip);
         expect(lan.message).toContain("plain http");
+        expect(lan.message).toContain(PRIVATE_NETWORK_HTTP);
+        expect(lan.message).toContain(TRUSTED_HTTP_HOSTS);
         const lanAlternate = yield* a.links
           .link({
             url: b.url,
@@ -578,6 +583,86 @@ it.effect(
         expect(self.reason).toBe("self");
         // Neither attempt spent the pairing code on a session.
         expect(yield* linkedSessions(b)).toEqual([]);
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+const PRIVATE_NETWORK_HTTP = "Allow plain-http links on all private networks";
+const TRUSTED_HTTP_HOSTS = "Trusted plain-http addresses";
+
+it.effect(
+  "links over plain http only to a private network the user turned on or an address they listed",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const lan = "http://10.100.122.213:3773";
+        const publicHost = "http://box.example.com:3773";
+        const b = yield* serveB(box);
+        const a = yield* makeA(
+          laptop,
+          undefined,
+          layerHttpClientRoutedTo([lan, publicHost], b.url),
+        );
+        const linkVia = (urls: ReadonlyArray<string>) =>
+          b.auth.issuePairingCredential().pipe(
+            Effect.flatMap((pairing) =>
+              a.links.link({
+                url: urls[0]!,
+                alternateUrls: urls.slice(1),
+                pairingCode: pairing.credential,
+                access: "auto",
+              }),
+            ),
+          );
+        /** Refused before anything is sent, as the primary address and as an alternate. */
+        const expectRefused = (url: string, names: { readonly toggle: boolean }) =>
+          Effect.gen(function* () {
+            for (const urls of [[url], [b.url, url]]) {
+              const refused = yield* linkVia(urls).pipe(Effect.flip);
+              expect(refused.message, urls.join(" ")).toContain(`${url} is plain http`);
+              expect(refused.message).toContain(TRUSTED_HTTP_HOSTS);
+              if (names.toggle) expect(refused.message).toContain(PRIVATE_NETWORK_HTTP);
+              else expect(refused.message).not.toContain(PRIVATE_NETWORK_HTTP);
+            }
+          });
+        const expectLinks = (url: string) =>
+          Effect.gen(function* () {
+            expect((yield* linkVia([url])).urls).toEqual([url]);
+            yield* probe(a);
+            expect((yield* linkVia([b.url, url])).urls).toEqual([b.url, url]);
+          });
+
+        // Both settings off: neither a private nor a public address.
+        yield* expectRefused(lan, { toggle: true });
+        yield* expectRefused(publicHost, { toggle: false });
+
+        // The toggle trusts private addresses; public ones stay refused.
+        yield* a.settings.updateSettings({ linkedEnvironmentsPrivateNetworkHttp: true });
+        yield* expectLinks(lan);
+        yield* expectRefused(publicHost, { toggle: false });
+
+        // Turning it off again stops the token going to the stored address.
+        yield* linkVia([lan]);
+        yield* a.settings.updateSettings({ linkedEnvironmentsPrivateNetworkHttp: false });
+        yield* Ref.set(b.bearers, []);
+        const stopped = yield* probe(a).pipe(Effect.flip);
+        expect(stopped.message).toContain(`${lan} is plain http`);
+        expect(yield* Ref.get(b.bearers)).toEqual([]);
+
+        // A listed range trusts its addresses with the toggle off, and only those.
+        yield* a.settings.updateSettings({ linkedEnvironmentsTrustedHttpHosts: ["10.100.0.0/16"] });
+        yield* probe(a);
+        yield* expectLinks(lan);
+        yield* a.settings.updateSettings({
+          linkedEnvironmentsTrustedHttpHosts: ["10.100.200.0/24", "192.168.1.20"],
+        });
+        yield* expectRefused(lan, { toggle: true });
+
+        // A public host only by name, as the user's explicit choice.
+        yield* a.settings.updateSettings({
+          linkedEnvironmentsTrustedHttpHosts: ["Box.Example.com."],
+        });
+        yield* expectLinks(publicHost);
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

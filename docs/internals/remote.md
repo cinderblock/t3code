@@ -97,6 +97,14 @@ Unlinking on the linking side only forgets the token.
 - **The token goes only to an address that proves it is the linked
   environment**: its descriptor must report the linked environment id. A LAN
   address that now belongs to another machine never receives it.
+- **Plain http carries the pairing code and token in clear**, so `peerOrigin`
+  accepts it only for loopback and tailnet hosts, every private-network host
+  when `linkedEnvironmentsPrivateNetworkHttp` is on, and hosts on
+  `linkedEnvironmentsTrustedHttpHosts`. The list matches the URL's literal host
+  and never resolves DNS, so a changed record cannot move trust to another
+  address. `resolve` checks stored addresses again, so turning either setting
+  off stops the token going over plain http on links made under it. Redirects
+  are never followed.
 - **All callers on one side share the link's single session on the other**,
   so idempotency keys are hashed with the caller's namespace before they
   leave. Without that, two agents reusing a key would collide on the far side.

@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
@@ -55,6 +56,9 @@ export const descriptorOf = (
   },
 });
 
+/** fetch cannot set Host, so a routed request carries the one it was sent to here. */
+const ROUTED_HOST_HEADER = "x-t3-test-routed-host";
+
 /**
  * The environment a link points at, as it runs: its descriptor, MCP OAuth,
  * and `/mcp` with `tools` behind the real client authenticator, on a real
@@ -87,7 +91,12 @@ export const servePeer = <E, R>(
     const layerRecordBearers = HttpRouter.middleware(
       (httpEffect) =>
         Effect.gen(function* () {
-          const request = yield* HttpServerRequest.HttpServerRequest;
+          const received = yield* HttpServerRequest.HttpServerRequest;
+          const routedHost = received.headers[ROUTED_HOST_HEADER];
+          const request =
+            routedHost === undefined
+              ? received
+              : received.modify({ headers: { ...received.headers, host: routedHost } });
           if (request.url.startsWith("/.well-known/t3/environment")) {
             yield* Ref.update(probes, (count) => count + 1);
           }
@@ -95,7 +104,11 @@ export const servePeer = <E, R>(
           if (authorization !== undefined) {
             yield* Ref.update(bearers, (seen) => [...seen, authorization]);
           }
-          return yield* httpEffect;
+          return yield* Effect.provideService(
+            httpEffect,
+            HttpServerRequest.HttpServerRequest,
+            request,
+          );
         }),
       { global: true },
     );
@@ -151,6 +164,34 @@ export const servePeer = <E, R>(
 export type ServedPeer = Effect.Success<ReturnType<typeof servePeer>>;
 
 /**
+ * Real fetch to loopback only. Requests for any of `from` (origins such as a
+ * LAN address no test can listen on) go to `to`, a served peer, which sees
+ * them as sent to their own host: it derives its OAuth resource from that.
+ * Anything else fails, so a test can never reach a real machine.
+ */
+export const layerHttpClientRoutedTo = (from: ReadonlyArray<string>, to: string) =>
+  Layer.effect(
+    HttpClient.HttpClient,
+    Effect.gen(function* () {
+      const client = yield* HttpClient.HttpClient;
+      const send = yield* FetchHttpClient.Fetch;
+      const routedFetch: typeof globalThis.fetch = (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : input);
+        if (from.includes(url.origin)) {
+          const headers = new Headers(init?.headers);
+          headers.set(ROUTED_HOST_HEADER, url.host);
+          return send(`${to}${url.pathname}${url.search}`, { ...init, headers });
+        }
+        if (url.hostname === "127.0.0.1") return send(input, init);
+        return Promise.reject(new Error(`The test client refuses to reach ${url.origin}.`));
+      };
+      return HttpClient.transform(client, (response) =>
+        Effect.provideService(response, FetchHttpClient.Fetch, routedFetch),
+      );
+    }),
+  ).pipe(Layer.provide(FetchHttpClient.layer));
+
+/**
  * The environment that links: its own database and secret store, reaching
  * peers over plain HTTP. Provide it to anything built on its links.
  */
@@ -161,12 +202,13 @@ export const layerLinkingEnvironment = <E = never>(
     SqlClient.SqlClient,
     E | Layer.Error<typeof Sqlite.layerMemory>
   > = Sqlite.layerMemory,
+  httpClient: Layer.Layer<HttpClient.HttpClient> = FetchHttpClient.layer,
 ) =>
   PeerMcpClient.layer.pipe(
     Layer.provideMerge(PeerLinks.layer),
     Layer.provideMerge(ServerSettings.layerTest({ linkedEnvironmentsEnabled: true })),
     Layer.provideMerge(database),
-    Layer.provide(Layer.mergeAll(secrets, FetchHttpClient.layer)),
+    Layer.provide(Layer.mergeAll(secrets, httpClient)),
     // Services that act for this environment, such as delegation, name it too.
     Layer.provideMerge(
       Layer.succeed(ServerEnvironment.ServerEnvironment, {
