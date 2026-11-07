@@ -4,6 +4,7 @@ import {
   hostMatchesTrustedEntry,
   isPublicFaviconHost,
   parseTrustedHostEntry,
+  reviewTrustedHostEntries,
   type TrustedHostEntry,
   trustedHostEntryCoversPublicAddresses,
 } from "./hostClassification.ts";
@@ -155,6 +156,13 @@ describe("trusted host entries", () => {
       ["quasar.lan", "quasar.lan.evil.com", false],
       ["quasar", "quasar", true],
       ["quasar", "10.100.122.213", false],
+      // Short and legacy IPv4 forms mean what a URL reads them as.
+      ["10.100.0", "10.100.0.0", true],
+      ["10.100.0", "10.100.0.1", false],
+      ["10.100.0/24", "10.100.0.255", true],
+      ["10.100", "10.0.0.100", true],
+      ["0x0a.100.0.0/16", "10.100.4.5", true],
+      ["10.100.0.0.", "10.100.0.0", true],
     ];
     for (const [entry, host, expected] of cases) {
       expect(hostMatchesTrustedEntry(host, trusted(entry)), `${entry} ~ ${host}`).toBe(expected);
@@ -170,8 +178,10 @@ describe("trusted host entries", () => {
       "10.100.0.0/-1",
       "10.100.0.0/16/2",
       "256.1.1.1",
-      "10.100",
-      "10.100/16",
+      "10.256.0.0",
+      "10.100.0.0.0",
+      "256.1.1.1/8",
+      "quasar.10",
       "fd00::/129",
       "fd00:::1",
       "::ffff:10.0.0.0/64",
@@ -183,6 +193,16 @@ describe("trusted host entries", () => {
     ]) {
       expect("error" in parseTrustedHostEntry(entry), JSON.stringify(entry)).toBe(true);
     }
+  });
+
+  it("say which address a short IPv4 entry stands for", () => {
+    const text = ["10.100.0", "10.100.0/24", "10.100.0.0/16", "quasar"].join("\n");
+    expect(reviewTrustedHostEntries(text)).toEqual({
+      entries: ["10.100.0", "10.100.0/24", "10.100.0.0/16", "quasar"],
+      errors: [],
+      publicEntries: [],
+      expanded: ["10.100.0 is read as 10.100.0.0.", "10.100.0/24 is read as 10.100.0.0/24."],
+    });
   });
 
   it("flag entries that reach public addresses", () => {

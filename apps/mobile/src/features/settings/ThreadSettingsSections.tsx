@@ -14,7 +14,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DEFAULT_SERVER_SETTINGS, DEFAULT_SIDEBAR_INBOX_SORT_DIRECTIONS } from "@t3tools/contracts";
 import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
-import { AppText as Text } from "../../components/ui/AppText";
+import { reviewTrustedHostEntries } from "@t3tools/shared/hostClassification";
+import { useState } from "react";
+import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { useEnvironments } from "../../state/environments";
 import { mobilePreferencesAtom, updateMobilePreferencesAtom } from "../../state/preferences";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
@@ -314,6 +316,90 @@ function BetaSettingsSection() {
       <Text className="px-2 text-sm text-foreground-muted">
         Let agents on a machine work on your other machines, and theirs on it. Turn it on for each
         machine. While it is off, nothing new starts over a link; tasks already running finish.
+      </Text>
+      {supported.map((environment) => (
+        <PlainHttpLinksSettings
+          key={environment.environmentId}
+          environment={environment}
+          writable={writable.has(environment.environmentId)}
+          update={(patch) =>
+            void updateSettings({ environmentId: environment.environmentId, input: { patch } })
+          }
+        />
+      ))}
+    </View>
+  );
+}
+
+/** Which plain-http addresses links from one machine may use; the linking side enforces it. */
+function PlainHttpLinksSettings(props: {
+  readonly environment: ReturnType<typeof useEnvironments>["environments"][number];
+  readonly writable: boolean;
+  readonly update: (patch: ServerSettingsPatch) => void;
+}) {
+  const settings = props.environment.serverConfig?.settings;
+  const policy = props.environment.serverConfig?.managedPolicy;
+  const switchManaged = isManagedSettingPath(policy, "linkedEnvironmentsPrivateNetworkHttp");
+  const listManaged = isManagedSettingPath(policy, "linkedEnvironmentsTrustedHttpHosts");
+  const saved = (settings?.linkedEnvironmentsTrustedHttpHosts ?? []).join("\n");
+  const [draft, setDraft] = useState<string | null>(null);
+  const review = reviewTrustedHostEntries(draft ?? saved);
+  return (
+    <View className="gap-3">
+      <SettingsSection title={`Plain-http links from ${props.environment.label}`}>
+        <SettingsSwitchRow
+          icon="wifi"
+          label="All private networks"
+          {...(switchManaged ? { subtitle: `Managed by ${policy?.organization}.` } : {})}
+          value={settings?.linkedEnvironmentsPrivateNetworkHttp === true}
+          disabled={switchManaged || !props.writable}
+          onValueChange={(value) => props.update({ linkedEnvironmentsPrivateNetworkHttp: value })}
+        />
+        <View className="gap-2 border-t border-border-subtle px-4 py-3">
+          <Text className="text-sm text-foreground-muted">Trusted plain-http addresses</Text>
+          <AppTextInput
+            key={saved}
+            accessibilityLabel="Trusted plain-http addresses"
+            defaultValue={saved}
+            placeholder="10.100.0.0/16"
+            editable={!listManaged && props.writable}
+            multiline
+            autoCapitalize="none"
+            autoCorrect={false}
+            className="min-h-20 rounded-xl px-3 py-2 text-base text-foreground"
+            onChangeText={setDraft}
+            onEndEditing={() => {
+              if (draft === null || review.errors.length > 0) return;
+              setDraft(null);
+              if (review.entries.join("\n") !== saved) {
+                props.update({ linkedEnvironmentsTrustedHttpHosts: review.entries });
+              }
+            }}
+          />
+          {review.errors.map((error) => (
+            <Text key={error} className="text-sm text-danger-foreground">
+              {error} Not saved.
+            </Text>
+          ))}
+          {review.expanded.map((note) => (
+            <Text key={note} className="text-sm text-foreground-muted">
+              {note}
+            </Text>
+          ))}
+          {review.publicEntries.length > 0 ? (
+            <Text className="text-sm text-warning-foreground">
+              {review.publicEntries.join(", ")}{" "}
+              {review.publicEntries.length === 1 ? "reaches" : "reach"} beyond private networks. A
+              link's credentials would cross the internet unencrypted.
+            </Text>
+          ) : null}
+        </View>
+      </SettingsSection>
+      <Text className="px-2 text-sm text-foreground-muted">
+        Links send their credentials unencrypted over plain http, so it is allowed only to loopback,
+        Tailscale, and what you allow here. One address per line: a range such as 10.100.0.0/16, a
+        single IP, or an exact hostname. Each matches the address as written in the link, never what
+        a name resolves to. Prefer https or Tailscale where you can.
       </Text>
     </View>
   );
