@@ -52,6 +52,13 @@ Requested 2026-11-06. Four asks in one message:
      waits in the Active section (in the inbox and not working).
    - The open thread's row always shows.
 7. Priority ordering is unchanged: the Active section already sorts high first.
+8. (2026-11-07) **No mobile work.** The user does not use the mobile app.
+9. (2026-11-07) **Focus silences notifications** (sounds, toasts, desktop) from threads focus
+   hides, and closes ones already showing when focus starts hiding them.
+10. (2026-11-07) **Per-thread labels, now.** They are upstream's thread tags (`thread.tag.set`,
+    one add or remove per command), so there is one label system per thread. A thread with any
+    labels of its own uses those **instead of** its project's labels, so a `personal` thread in a
+    `work` project leaves `work` focus. Agents add and remove them through `t3_thread_organize`.
 
 ## Plan / steps
 
@@ -61,6 +68,13 @@ All steps done on `feature/labels-focus`:
 2. [x] Client runtime focus rule: `20484b8300`
 3. [x] Web labels editor (Settings → project, Thread details) and Organize section: `fd65ba6f30`
 4. [x] Web focus bar, palette entries, `sidebar.focus` keybinding, settings rows, docs: `1c81635a83`
+
+### Follow-ups (branch `feature/focus-followups`, from `master` `9d96289b10`)
+
+5. [ ] Thread labels: shell carries `tags`; focus rule uses thread labels over project labels;
+       client command; Thread details "Thread" row; MCP `label` / `unlabel`; docs
+6. [ ] Notifications: focus check shared with the sidebar; gate `present`; close hidden pending
+7. [ ] Tests, typecheck, browser pass, merge, relaunch
 
 ## Findings / gotchas
 
@@ -94,16 +108,11 @@ All steps done on `feature/labels-focus`:
       project fixtures without `labels`; fixed in the merge commit. The running idle-restart watcher
       (pid 14976, `C:	emp	3runs
   estart-when-idle.log`) rebuilds and relaunches from `master`.
-- [ ] Mobile (not in v1)
+- [x] Mobile: dropped by the user (2026-11-07)
 
 ## Open questions for the user
 
-1. Mobile: v1 carries labels to mobile data but has no focus mode or label editor there.
-   Recommend a follow-up once the web behavior has been lived with.
-2. Should focus also silence desktop notifications from hidden threads? Recommend yes as a
-   follow-up; it needs the focus filter as a shared atom, not sidebar-local logic.
-3. Per-thread labels (a personal thread inside a work project)? Recommend waiting until it
-   comes up; priority low/high already overrides focus per thread.
+1. Evals for the `t3_project_update` and `t3_thread_organize` label text need an API key.
 
 ## Things not to do
 
