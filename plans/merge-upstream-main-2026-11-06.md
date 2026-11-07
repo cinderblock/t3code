@@ -68,7 +68,8 @@ fixed follow-ups.
       mobile 10, Claude replay fixtures 36/38 (the 2 known streaming failures in ISSUES.md).
 - [x] Merge commit `8c302f82dd`, then `dc51d44957` (fork type fix); `master` fast-forwarded
       2026-11-06 ~11:30 PM PST.
-- [ ] Idle restart watcher started ← current
+- [x] Idle restart watcher started 2026-11-06 11:33 PM PST (07:33Z), pid 14976, via WMI; log
+      `C:\temp\t3runs\restart-when-idle.log`. Waits for every thread to go idle.
 
 ## Findings / gotchas
 
