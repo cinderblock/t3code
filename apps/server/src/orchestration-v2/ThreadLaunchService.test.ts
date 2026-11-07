@@ -257,6 +257,7 @@ function makeHarness(options: HarnessOptions = {}) {
               faviconPath: null,
               projectIcon: null,
               scripts: project.scripts,
+              labels: [],
               pinnedAt: null,
               archivedAt: null,
               createdAt: project.createdAt,

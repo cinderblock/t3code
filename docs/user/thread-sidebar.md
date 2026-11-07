@@ -75,6 +75,28 @@ everything, the list says how many threads it is hiding and offers **Show all
 hosts**. Host filters are remembered per browser or device and do not affect
 the mobile app, which has its own environment filter.
 
+### Focus on one label
+
+Give projects labels, such as `work` and `personal`, in **Settings → project → Labels** or in
+the **Organize** section of a thread's details. Agents can label projects too. Once any project
+has a label, a row of label buttons appears above the thread list. Click a label to focus on it:
+the list then shows only threads from projects with that label, and the button shows how many
+threads it hides. Click **All** to stop. You can also search the command palette for **Focus on**
+a label, or bind keys to **Sidebar: Focus on Last Label** in [Keybindings](./keybindings.md) to
+turn focus on with the last label, or off.
+
+Focus bends for priority:
+
+- **High** priority threads from other projects still show. Turn this off in
+  **Settings → General → Focus: high priority shows through**.
+- **Low** priority marks a thread as a distraction. It stays hidden while you focus, whatever else
+  is going on.
+- When nothing in the focused label needs you, because its threads are working, blocked, snoozed
+  or settled, other threads show too and the button reads **clear**. Turn this off in
+  **Settings → General → Focus: show other threads when clear**.
+
+The thread you have open always stays in the list. Focus is remembered per browser or device.
+
 ## Pin and reorder threads
 
 Pin a thread from its menu to keep it above your active work.
@@ -228,7 +250,8 @@ context menu, pick the other thread, and choose whether to wait until it finishe
 Agents can do the same. The thread moves to **Blocked**, and returns to your inbox, marked unread,
 when the other thread is done. It also returns if the other thread fails or is archived, so
 nothing waits forever. To have it continue by itself, queue a message with **When another thread
-is done**. Choose **Stop waiting** to end a block early.
+is done**. Choose **Stop waiting** to end a block early. The **Organize** section of a thread's details
+shows what the thread waits on and which threads wait on it, with a **Blocked on a thread…** button.
 
 On mobile, blocked threads appear in **Snoozed**, and waking one ends the block.
 
@@ -237,7 +260,8 @@ On mobile, blocked threads appear in **Snoozed**, and waking one ends the block.
 Open a thread's menu and choose **Priority**, then **High**, **Normal**, or **Low**. On web and
 desktop you can also search the command palette for **Set priority to high** (or normal, low), or bind keys to the
 **Thread: Priority: Raise** and **Thread: Priority: Lower** commands in
-[Keybindings](./keybindings.md). Choose **Normal** to clear it.
+[Keybindings](./keybindings.md), or use the switch in the **Organize** section of the thread's
+details. Choose **Normal** to clear it.
 
 High and low priority threads show an up or down arrow in the list. With the Working section on,
 high priority threads sort above normal ones, and low priority threads sort below. Priority is

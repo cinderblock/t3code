@@ -572,6 +572,16 @@ export const ClientSettingsSchema = Schema.Struct({
   sidebarInboxSortDirections: SidebarInboxSortDirections.pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
+  /** Fork: focus mode lists only threads whose project carries `sidebarFocusLabel`. */
+  sidebarFocusEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Remembered while focus is off, so turning it back on returns to the same label. */
+  sidebarFocusLabel: Schema.NullOr(Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
+  /** High-priority threads outside the focus label still show. */
+  sidebarFocusPunchThrough: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** Other threads show while nothing in focus waits for the user; low priority stays hidden. */
+  sidebarFocusBleedThrough: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   sidebarProjectGroupingMode: SidebarProjectGroupingMode.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_PROJECT_GROUPING_MODE)),
   ),
@@ -1988,6 +1998,10 @@ export const ClientSettingsPatch = Schema.Struct({
   sidebarWorkingShelfEnabled: Schema.optionalKey(Schema.Boolean),
   sidebarScheduledShelfEnabled: Schema.optionalKey(Schema.Boolean),
   sidebarInboxSortDirections: Schema.optionalKey(SidebarInboxSortDirections),
+  sidebarFocusEnabled: Schema.optionalKey(Schema.Boolean),
+  sidebarFocusLabel: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  sidebarFocusPunchThrough: Schema.optionalKey(Schema.Boolean),
+  sidebarFocusBleedThrough: Schema.optionalKey(Schema.Boolean),
   sidebarProjectGroupingMode: Schema.optionalKey(SidebarProjectGroupingMode),
   sidebarProjectGroupingOverrides: Schema.optionalKey(
     Schema.Record(TrimmedNonEmptyString, SidebarProjectGroupingMode),

@@ -23,6 +23,7 @@ const row = (overrides: Partial<ProjectRow> = {}): ProjectRow => ({
   faviconPath: null,
   projectIcon: null,
   scripts: [],
+  labels: [],
   pinnedAt: null,
   archivedAt: null,
   createdAt: "2026-01-01T00:00:00.000Z",
@@ -109,6 +110,22 @@ describe("planProjectCommand", () => {
     const untouched = update(organized, {});
     assert.notProperty(untouched, "pinnedAt");
     assert.notProperty(untouched, "archivedAt");
+    assert.notProperty(untouched, "labels");
+  });
+
+  it("replaces labels, dropping repeats", () => {
+    const payload = payloadOf(
+      plan(
+        {
+          type: "project.meta.update",
+          commandId: CommandId.make("cmd-label"),
+          projectId,
+          labels: ["work", "client", "work"],
+        },
+        { project: row({ labels: ["personal"] }) },
+      ),
+    );
+    assert.deepEqual(payload.labels, ["work", "client"]);
   });
 
   it("rejects a workspace root held by another active project", () => {

@@ -58,6 +58,7 @@ import {
   ArrowUpDownIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
+  CrosshairIcon,
   CheckIcon,
   ChevronRightIcon,
   CornerLeftUpIcon,
@@ -105,7 +106,8 @@ import {
   copyPromptLink,
   promptLinkRepositoryOf,
 } from "./promptLinks/copyPromptLink";
-import { useClientSettings } from "../hooks/useSettings";
+import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
+import { projectLabelChoices } from "@t3tools/client-runtime/state/thread-focus";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { readLocalApi } from "../localApi";
 import { configuredHostedAppUrl } from "../hostedPairing";
@@ -1644,6 +1646,36 @@ function OpenCommandPaletteDialog(props: {
       await navigate({ to: "/usage" });
     },
   });
+
+  const focusedLabel = clientSettings.sidebarFocusEnabled ? clientSettings.sidebarFocusLabel : null;
+  if (focusedLabel !== null) {
+    actionItems.push({
+      kind: "action",
+      value: "action:sidebar-focus-off",
+      searchTerms: ["focus", "stop focusing", "show all", "label", focusedLabel],
+      title: "Stop focusing",
+      description: `Show every project, not only ${focusedLabel}`,
+      icon: <CrosshairIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "sidebar.focus",
+      run: async () => {
+        await updateClientSettings({ sidebarFocusEnabled: false });
+      },
+    });
+  }
+  for (const label of projectLabelChoices(projects)) {
+    if (label === focusedLabel) continue;
+    actionItems.push({
+      kind: "action",
+      value: `action:sidebar-focus:${label}`,
+      searchTerms: ["focus", "label", "only", label],
+      title: `Focus on ${label}`,
+      description: "Show only threads from projects with this label",
+      icon: <CrosshairIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await updateClientSettings({ sidebarFocusEnabled: true, sidebarFocusLabel: label });
+      },
+    });
+  }
 
   for (const direction of [1, -1] as const) {
     const title = direction === 1 ? "Focus Next Workspace Area" : "Focus Previous Workspace Area";

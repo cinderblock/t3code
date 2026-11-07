@@ -16,6 +16,7 @@ import ForkMigration0006 from "./Migrations/fork/006_AuthPasskeys.ts";
 import ForkMigration0007 from "./Migrations/fork/007_AdministrativePasskeys.ts";
 import ForkMigration0008 from "./Migrations/fork/008_QueuedMessageContent.ts";
 import ForkMigration0009 from "./Migrations/fork/009_QueuedMessageRestore.ts";
+import ForkMigration0010 from "./Migrations/fork/010_ProjectLabels.ts";
 
 /** Tracking table for fork migrations, kept apart from upstream's `effect_sql_migrations`. */
 export const FORK_MIGRATIONS_TABLE = "t3fork_migrations";
@@ -30,6 +31,7 @@ const forkMigrationEntries = [
   [7, "AdministrativePasskeys", ForkMigration0007],
   [8, "QueuedMessageContent", ForkMigration0008],
   [9, "QueuedMessageRestore", ForkMigration0009],
+  [10, "ProjectLabels", ForkMigration0010],
 ] as const;
 
 const makeForkMigrationLoader = (throughId?: number) =>
