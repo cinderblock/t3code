@@ -93,6 +93,14 @@ cost to the same card.
       for the main model and standard otherwise. Older turns without the split are counted in
       the Tokens total, unpriced, and make the Cost a "≥" floor.
 
+- [x] 2026-11-06 user: still saw "Weekly · Fable". Cause: the running app was built at
+      4:24 PM PST (00:24Z) from `4826fef2f7`, before `a9f250eae3`. Code was right; needs a rebuild.
+- [x] Limit rows mark even pace again (`60ad8bc8ae`): a tick at the share of the window's time
+      left (`paceRemainingPercent`), as the old composer strip had. Claude weekly windows report
+      a 7-day length; a window without `resetsAt` gets no tick.
+- [ ] Relaunch on a build with these, after the upstream merge
+      (`plans/merge-upstream-main-2026-11-06.md`), via the idle restart watcher.
+
 ## Open questions for the user
 
 None.
