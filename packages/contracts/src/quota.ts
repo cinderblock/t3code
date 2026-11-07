@@ -59,7 +59,11 @@ export const ThreadUsageModel = Schema.Struct({
   /** Includes reasoning tokens. */
   outputTokens: NonNegativeInt,
   reasoningTokens: NonNegativeInt,
+  /** Turns whose main agent ran on this model. Zero when only subagents used it. */
   turns: NonNegativeInt,
+  /** The part of the token counts above from native subagents and compaction. */
+  otherInputTokens: NonNegativeInt,
+  otherOutputTokens: NonNegativeInt,
   /** API-equivalent cost in USD; zero when `costSource` is `unpriced`. */
   costUsd: Schema.Number,
   costSource: UsageCostSource,
@@ -68,7 +72,7 @@ export type ThreadUsageModel = typeof ThreadUsageModel.Type;
 
 export const ThreadUsageResult = Schema.Struct({
   models: Schema.Array(ThreadUsageModel),
-  /** Subagent and compaction tokens the provider reports without a model; not priced. */
+  /** Subagent and compaction tokens reported without a model split; counted but not priced. */
   otherInputTokens: NonNegativeInt,
   otherOutputTokens: NonNegativeInt,
   /** Some turns reported partial or no usage, so the totals are a floor. */

@@ -66,6 +66,26 @@ export function assertClaudeNestedSubagentModelOutput(
     outputTokens: 236,
     reasoningTokens: 30,
     models: ["claude-sonnet-4-6"],
-    otherUsage: { inputTokens: 87_409, outputTokens: 335 },
+    otherUsage: {
+      inputTokens: 87_409,
+      outputTokens: 335,
+      // The root model's share is what the ledger holds beyond the root's own result.
+      models: [
+        {
+          model: "claude-sonnet-4-6",
+          inputTokens: 1_129,
+          cachedInputTokens: 0,
+          cacheCreationTokens: 1_126,
+          outputTokens: 14,
+        },
+        {
+          model: "claude-haiku-4-5-20251001",
+          inputTokens: 86_280,
+          cachedInputTokens: 51_077,
+          cacheCreationTokens: 35_175,
+          outputTokens: 321,
+        },
+      ],
+    },
   });
 }

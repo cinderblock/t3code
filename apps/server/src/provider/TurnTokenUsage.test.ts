@@ -216,10 +216,53 @@ describe("billable native turn usage", () => {
   it("measures Claude ledger growth only from a known, nondecreasing baseline", () => {
     const ledger = (output: number) =>
       claudeModelLedger({ "claude-sonnet-4-6": { inputTokens: 100, outputTokens: output } });
-    expect(claudeLedgerDelta(ledger(10), ledger(25))).toEqual({ inputTokens: 0, outputTokens: 15 });
+    expect(claudeLedgerDelta(ledger(10), ledger(25))).toMatchObject({
+      inputTokens: 0,
+      outputTokens: 15,
+    });
     expect(claudeLedgerDelta(ledger(25), ledger(10))).toBeUndefined();
     expect(claudeLedgerDelta(undefined, ledger(10))).toBeUndefined();
     expect(claudeModelLedger({})).toBeUndefined();
+  });
+
+  it("splits Claude ledger growth by model only when the main agent ran on one model", () => {
+    const before = claudeModelLedger({ a: { inputTokens: 0, outputTokens: 0 } });
+    const after = claudeModelLedger({
+      a: { inputTokens: 10, outputTokens: 5, cacheReadInputTokens: 90 },
+      b: { inputTokens: 20, outputTokens: 2 },
+    });
+    const usage = (rootModels: ReadonlySet<string>) =>
+      normalizeClaudeTurnTokenUsage(
+        {
+          subtype: "success",
+          usage: { input_tokens: 4, cache_read_input_tokens: 60, output_tokens: 3 },
+        },
+        true,
+        "completed",
+        [],
+        { rootModels, ledger: claudeLedgerDelta(before, after) },
+      ).otherUsage;
+    expect(usage(new Set(["a"]))).toEqual({
+      inputTokens: 56,
+      outputTokens: 4,
+      models: [
+        {
+          model: "a",
+          inputTokens: 36,
+          cachedInputTokens: 30,
+          cacheCreationTokens: 0,
+          outputTokens: 2,
+        },
+        {
+          model: "b",
+          inputTokens: 20,
+          cachedInputTokens: 0,
+          cacheCreationTokens: 0,
+          outputTokens: 2,
+        },
+      ],
+    });
+    expect(usage(new Set(["a", "b"]))).toEqual({ inputTokens: 56, outputTokens: 4 });
   });
 
   it("adds Claude steering segments to the final measured result once", () => {

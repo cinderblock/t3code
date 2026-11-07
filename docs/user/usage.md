@@ -159,9 +159,11 @@ rows to chart the weekly and model-specific windows together. To keep the charts
 **Usage history → Always shown**.
 
 The thread details card also shows what the current thread has used: its tokens and an estimated
-API-equivalent cost, priced like **Usage**. Hover the rows for a per-model breakdown. Subagent and
-compaction tokens that the provider reports without a model are counted but not priced. Turn the
-section off with **Thread tokens and cost** in the card's right-click menu.
+API-equivalent cost, priced like **Usage**. Hover the rows for a per-model breakdown. Work by
+subagents without a thread of their own, such as Claude's built-in subagents, and compaction count
+toward the thread at the model that did it. Subagents with their own thread show their cost there.
+Claude turns from older versions report that work without a model, so it is counted but not priced
+and the cost shows as a minimum. Turn the section off with **Thread tokens and cost** in the card's right-click menu.
 
 OpenCode Go reports its session, weekly, and monthly allowance when OpenCode runs locally in
 the environment. T3 cannot report limits for external OpenCode servers because their credentials

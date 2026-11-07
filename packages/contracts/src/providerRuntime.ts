@@ -65,8 +65,23 @@ const TurnTokenUsageCommonFields = {
   // The provider ran a local command; its counters describe that result, not model work.
   localCommand: Schema.optional(Schema.Boolean),
   // Provider-ledger counts beyond the main agent, such as native subagents and compaction.
+  // `models` splits them by model when the ledger allows; input again includes cache reads/writes.
   otherUsage: Schema.optional(
-    Schema.Struct({ inputTokens: NonNegativeInt, outputTokens: NonNegativeInt }),
+    Schema.Struct({
+      inputTokens: NonNegativeInt,
+      outputTokens: NonNegativeInt,
+      models: Schema.optional(
+        Schema.Array(
+          Schema.Struct({
+            model: TrimmedNonEmptyStringSchema,
+            inputTokens: NonNegativeInt,
+            cachedInputTokens: NonNegativeInt,
+            cacheCreationTokens: NonNegativeInt,
+            outputTokens: NonNegativeInt,
+          }),
+        ),
+      ),
+    }),
   ),
 };
 export const TurnTokenUsage = Schema.Union([

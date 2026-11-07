@@ -215,7 +215,9 @@ export function ThreadDetailsThreadUsage({
   if (usage === null || usage.models.length === 0) return null;
   const totals = threadUsageTotals(usage);
   const priced = usage.models.some((model) => model.costSource !== "unpriced");
-  const estimate = usage.partial || usage.models.some((model) => model.costSource === "unpriced");
+  const unattributed = usage.otherInputTokens + usage.otherOutputTokens > 0;
+  const estimate =
+    usage.partial || unattributed || usage.models.some((model) => model.costSource === "unpriced");
   const breakdown = (
     <>
       {usage.models.map((model) => (
@@ -223,13 +225,18 @@ export function ThreadDetailsThreadUsage({
           <span className="text-foreground">{model.model}</span>:{" "}
           {model.costSource === "unpriced" ? "no price" : formatUsd(model.costUsd)} ·{" "}
           {formatTokens(model.inputTokens)} in ({formatTokens(model.cachedInputTokens)} cached) ·{" "}
-          {formatTokens(model.outputTokens)} out · {model.turns} turn{model.turns === 1 ? "" : "s"}
+          {formatTokens(model.outputTokens)} out
+          {model.turns > 0 ? ` · ${model.turns} turn${model.turns === 1 ? "" : "s"}` : ""}
+          {model.otherInputTokens + model.otherOutputTokens > 0
+            ? ` · subagents and compaction ${formatTokens(model.otherInputTokens)} in`
+            : ""}
         </span>
       ))}
-      {usage.otherInputTokens + usage.otherOutputTokens > 0 ? (
+      {unattributed ? (
         <span className="text-muted-foreground">
-          Subagents and compaction: {formatTokens(usage.otherInputTokens)} in ·{" "}
-          {formatTokens(usage.otherOutputTokens)} out, not priced
+          Older subagent and compaction usage without a model:{" "}
+          {formatTokens(usage.otherInputTokens)} in · {formatTokens(usage.otherOutputTokens)} out,
+          counted but not priced
         </span>
       ) : null}
       {usage.partial ? (
@@ -288,9 +295,9 @@ export function ThreadDetailsThreadUsage({
 }
 
 function threadUsageTotals(usage: ThreadUsageResult) {
-  let inputTokens = 0;
+  let inputTokens = usage.otherInputTokens;
   let cachedInputTokens = 0;
-  let outputTokens = 0;
+  let outputTokens = usage.otherOutputTokens;
   let costUsd = 0;
   for (const model of usage.models) {
     inputTokens += model.inputTokens;

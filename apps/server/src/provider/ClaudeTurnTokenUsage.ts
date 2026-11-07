@@ -49,30 +49,41 @@ function withEarlierSegmentUsage(
   return total;
 }
 
+/** One model's counters in the SDK's `modelUsage`; `input` excludes cache reads and writes. */
+export interface ClaudeModelUsage {
+  readonly input: number;
+  readonly cacheRead: number;
+  readonly cacheWrite: number;
+  readonly output: number;
+}
+
 /** Per-model totals from the SDK's `modelUsage`, which grows for the life of one CLI process. */
-export type ClaudeModelLedger = ReadonlyMap<
-  string,
-  { readonly input: number; readonly output: number }
->;
+export type ClaudeModelLedger = ReadonlyMap<string, ClaudeModelUsage>;
 
 export interface ClaudeLedgerUsage {
   readonly inputTokens: number;
   readonly outputTokens: number;
+  readonly byModel: ClaudeModelLedger;
 }
+
+const MODEL_USAGE_FIELDS = ["input", "cacheRead", "cacheWrite", "output"] as const;
 
 /** Unknown when absent or empty: a process that did model work never reports an empty ledger. */
 export function claudeModelLedger(modelUsage: unknown): ClaudeModelLedger | undefined {
   if (typeof modelUsage !== "object" || modelUsage === null) return undefined;
   if (Object.keys(modelUsage).length === 0) return undefined;
-  const ledger = new Map<string, { readonly input: number; readonly output: number }>();
+  const ledger = new Map<string, ClaudeModelUsage>();
   for (const [model, entry] of Object.entries(modelUsage as Record<string, unknown>)) {
     const fields = (entry ?? {}) as Record<string, unknown>;
     const input = finiteNonNegativeInteger(fields.inputTokens);
     const output = finiteNonNegativeInteger(fields.outputTokens);
     if (input === undefined || output === undefined) return undefined;
-    const cacheRead = finiteNonNegativeInteger(fields.cacheReadInputTokens) ?? 0;
-    const cacheWrite = finiteNonNegativeInteger(fields.cacheCreationInputTokens) ?? 0;
-    ledger.set(model, { input: input + cacheRead + cacheWrite, output });
+    ledger.set(model, {
+      input,
+      cacheRead: finiteNonNegativeInteger(fields.cacheReadInputTokens) ?? 0,
+      cacheWrite: finiteNonNegativeInteger(fields.cacheCreationInputTokens) ?? 0,
+      output,
+    });
   }
   return ledger;
 }
@@ -90,38 +101,82 @@ export function claudeReportedContextWindows(modelUsage: unknown): ReadonlyMap<s
   return windows;
 }
 
+function ledgerUsage(byModel: ClaudeModelLedger): ClaudeLedgerUsage {
+  let inputTokens = 0;
+  let outputTokens = 0;
+  for (const usage of byModel.values()) {
+    inputTokens += usage.input + usage.cacheRead + usage.cacheWrite;
+    outputTokens += usage.output;
+  }
+  return { inputTokens, outputTokens, byModel };
+}
+
+function addModelUsage(left: ClaudeModelUsage | undefined, right: ClaudeModelUsage, sign: 1 | -1) {
+  return {
+    input: (left?.input ?? 0) + sign * right.input,
+    cacheRead: (left?.cacheRead ?? 0) + sign * right.cacheRead,
+    cacheWrite: (left?.cacheWrite ?? 0) + sign * right.cacheWrite,
+    output: (left?.output ?? 0) + sign * right.output,
+  };
+}
+
 /** Ledger growth since `previous`. Unknown without a baseline or when a counter goes backwards. */
 export function claudeLedgerDelta(
   previous: ClaudeModelLedger | undefined,
   current: ClaudeModelLedger | undefined,
 ): ClaudeLedgerUsage | undefined {
   if (previous === undefined || current === undefined) return undefined;
-  let inputTokens = 0;
-  let outputTokens = 0;
   for (const [model, before] of previous) {
     const after = current.get(model);
-    if (after === undefined || after.input < before.input || after.output < before.output) {
+    if (after === undefined || MODEL_USAGE_FIELDS.some((field) => after[field] < before[field])) {
       return undefined;
     }
   }
+  const growth = new Map<string, ClaudeModelUsage>();
   for (const [model, after] of current) {
     const before = previous.get(model);
-    inputTokens += after.input - (before?.input ?? 0);
-    outputTokens += after.output - (before?.output ?? 0);
+    growth.set(model, before === undefined ? after : addModelUsage(after, before, -1));
   }
-  return { inputTokens, outputTokens };
+  return ledgerUsage(growth);
 }
 
 export function addClaudeLedgerUsage(
   left: ClaudeLedgerUsage | undefined,
   right: ClaudeLedgerUsage | undefined,
 ): ClaudeLedgerUsage | undefined {
-  return left === undefined || right === undefined
-    ? undefined
-    : {
-        inputTokens: left.inputTokens + right.inputTokens,
-        outputTokens: left.outputTokens + right.outputTokens,
-      };
+  if (left === undefined || right === undefined) return undefined;
+  const byModel = new Map(left.byModel);
+  for (const [model, usage] of right.byModel) {
+    byModel.set(model, addModelUsage(byModel.get(model), usage, 1));
+  }
+  return ledgerUsage(byModel);
+}
+
+/**
+ * Ledger growth per model minus the main agent's own counts, which all belong to its one model.
+ * Unknown when the main agent's model or counters are unknown, or the subtraction goes negative.
+ */
+function otherUsageByModel(
+  ledger: ClaudeLedgerUsage,
+  rootModels: ReadonlySet<string> | undefined,
+  main: ClaudeModelUsage | undefined,
+) {
+  if (main === undefined || rootModels === undefined || rootModels.size !== 1) return undefined;
+  const [rootModel] = rootModels;
+  const models = [];
+  for (const [model, growth] of ledger.byModel) {
+    const other = model === rootModel ? addModelUsage(growth, main, -1) : growth;
+    if (MODEL_USAGE_FIELDS.some((field) => other[field] < 0)) return undefined;
+    if (MODEL_USAGE_FIELDS.every((field) => other[field] === 0)) continue;
+    models.push({
+      model,
+      inputTokens: other.input + other.cacheRead + other.cacheWrite,
+      cachedInputTokens: other.cacheRead,
+      cacheCreationTokens: other.cacheWrite,
+      outputTokens: other.output,
+    });
+  }
+  return models;
 }
 
 export interface ClaudeTurnObservations {
@@ -191,6 +246,24 @@ export function normalizeClaudeTurnTokenUsage(
   }
 
   // The result omits subagent and compaction work that the process-wide ledger records.
+  const otherModels =
+    observed.ledger === undefined
+      ? undefined
+      : otherUsageByModel(
+          observed.ledger,
+          observed.rootModels,
+          uncachedInputTokens !== undefined &&
+            cachedInputContribution !== undefined &&
+            cacheCreationContribution !== undefined &&
+            rawOutputTokens !== undefined
+            ? {
+                input: uncachedInputTokens,
+                cacheRead: cachedInputContribution,
+                cacheWrite: cacheCreationContribution,
+                output: rawOutputTokens,
+              }
+            : undefined,
+        );
   const otherUsage =
     observed.ledger !== undefined &&
     inputTokens !== undefined &&
@@ -200,6 +273,7 @@ export function normalizeClaudeTurnTokenUsage(
       ? {
           inputTokens: observed.ledger.inputTokens - inputTokens,
           outputTokens: observed.ledger.outputTokens - rawOutputTokens,
+          ...(otherModels === undefined || otherModels.length === 0 ? {} : { models: otherModels }),
         }
       : undefined;
   const commonUsage = {

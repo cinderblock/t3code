@@ -59,7 +59,19 @@ export function assertClaudeCompactAfterPeerTurnOutput(
   );
   assert.deepInclude(usage[0], {
     outputTokens: 7,
-    otherUsage: { inputTokens: 1015, outputTokens: 12 },
+    otherUsage: {
+      inputTokens: 1015,
+      outputTokens: 12,
+      models: [
+        {
+          model: "claude-sonnet-4-6",
+          inputTokens: 1015,
+          cachedInputTokens: 0,
+          cacheCreationTokens: 0,
+          outputTokens: 12,
+        },
+      ],
+    },
   });
   // /compact reports zero tokens as a local command.
   assert.deepInclude(usage[1], {

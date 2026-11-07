@@ -42,6 +42,9 @@ cost to the same card.
 
 ## Findings / gotchas
 
+- `ClaudeReplayFixtures.integration.test.ts` has 2 known failures ("must stream its output"),
+  already logged in `ISSUES.md`; they are unrelated to usage.
+
 - Explorer report (2026-11-06): `turnTokenUsage` is filled by Claude, Codex, OpenCode, ACP and
   Muse adapters; `ThreadTokenUsageSnapshot.cost` only by ACP; nothing server-side sets
   `totalProcessedTokens`. Pricing: `apps/server/src/usage/UsageService.ts` (LiteLLM rates,
@@ -80,10 +83,19 @@ cost to the same card.
       rows, bars 142px and aligned. No 5-hour window was reported in the sandbox, so that
       group's toggle is untested live.
 
+- [x] 2026-11-06 user answer: subagents without their own T3 thread count in the parent.
+      Live DB check: Claude `provider_native` subagents (285) get a child thread row but no
+      provider turns or usage; their work is only in the parent turn's `otherUsage`.
+      `app_owned` (T3-delegated, 143) children carry their own usage, so they stay separate.
+      Claude's `modelUsage` ledger now keeps cache splits per model, and `otherUsage.models`
+      records the per-model growth minus the main agent's own result (root model must be
+      unique, else no split). `ThreadUsage` prices those under each model, at the turn's speed
+      for the main model and standard otherwise. Older turns without the split are counted in
+      the Tokens total, unpriced, and make the Cost a "≥" floor.
+
 ## Open questions for the user
 
-1. Should a thread's cost include its Codex subagent child threads? Today it is the thread's own
-   turns only. Recommendation: leave as is until it matters; children show their own cost.
+None.
 
 ## Things not to do
 

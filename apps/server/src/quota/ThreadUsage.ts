@@ -42,6 +42,8 @@ export interface ThreadUsageGroup {
   outputTokens: number;
   reasoningTokens: number;
   turns: number;
+  otherInputTokens: number;
+  otherOutputTokens: number;
 }
 
 export interface ThreadUsageSummary {
@@ -61,6 +63,27 @@ function selectionSpeed(selection: ModelSelection | null): UsageSpeed {
   return "standard";
 }
 
+function groupFor(groups: Map<string, ThreadUsageGroup>, model: string, speed: UsageSpeed) {
+  const key = `${speed}|${model}`;
+  let group = groups.get(key);
+  if (group === undefined) {
+    group = {
+      model,
+      speed,
+      inputTokens: 0,
+      cachedInputTokens: 0,
+      cacheCreationTokens: 0,
+      outputTokens: 0,
+      reasoningTokens: 0,
+      turns: 0,
+      otherInputTokens: 0,
+      otherOutputTokens: 0,
+    };
+    groups.set(key, group);
+  }
+  return group;
+}
+
 /** Groups turns by model and speed. Pure, exported for tests. */
 export function summarizeThreadUsage(rows: ReadonlyArray<ThreadUsageRow>): ThreadUsageSummary {
   const groups = new Map<string, ThreadUsageGroup>();
@@ -72,33 +95,33 @@ export function summarizeThreadUsage(rows: ReadonlyArray<ThreadUsageRow>): Threa
     // A local command's counters describe that command, not model work.
     if (usage === null || usage.localCommand === true) continue;
     if (usage.usageStatus !== "complete") partial = true;
-    otherInputTokens += usage.otherUsage?.inputTokens ?? 0;
-    otherOutputTokens += usage.otherUsage?.outputTokens ?? 0;
     const selection = Option.getOrNull(decodeSelection(row.selection_json));
     const model = usage.models?.[0] ?? selection?.model ?? UNKNOWN_MODEL;
     const speed =
       row.driver !== null && SPEED_DRIVERS.has(row.driver) ? selectionSpeed(selection) : "standard";
-    const key = `${speed}\u0000${model}`;
-    let group = groups.get(key);
-    if (group === undefined) {
-      group = {
-        model,
-        speed,
-        inputTokens: 0,
-        cachedInputTokens: 0,
-        cacheCreationTokens: 0,
-        outputTokens: 0,
-        reasoningTokens: 0,
-        turns: 0,
-      };
-      groups.set(key, group);
-    }
+    const group = groupFor(groups, model, speed);
     group.inputTokens += usage.inputTokens ?? 0;
     group.cachedInputTokens += usage.cachedInputTokens ?? 0;
     group.cacheCreationTokens += usage.cacheCreationTokens ?? 0;
     group.outputTokens += usage.outputTokens ?? 0;
     group.reasoningTokens += usage.reasoningTokens ?? 0;
     group.turns += 1;
+    // Native subagents without a thread of their own count here; the main model keeps its speed.
+    const otherModels = usage.otherUsage?.models;
+    if (otherModels === undefined) {
+      otherInputTokens += usage.otherUsage?.inputTokens ?? 0;
+      otherOutputTokens += usage.otherUsage?.outputTokens ?? 0;
+      continue;
+    }
+    for (const other of otherModels) {
+      const target = groupFor(groups, other.model, other.model === model ? speed : "standard");
+      target.inputTokens += other.inputTokens;
+      target.cachedInputTokens += other.cachedInputTokens;
+      target.cacheCreationTokens += other.cacheCreationTokens;
+      target.outputTokens += other.outputTokens;
+      target.otherInputTokens += other.inputTokens;
+      target.otherOutputTokens += other.outputTokens;
+    }
   }
   return { groups: [...groups.values()], otherInputTokens, otherOutputTokens, partial };
 }
@@ -142,6 +165,8 @@ export function mergePricedGroups(
       outputTokens: (previous?.outputTokens ?? 0) + group.outputTokens,
       reasoningTokens: (previous?.reasoningTokens ?? 0) + group.reasoningTokens,
       turns: (previous?.turns ?? 0) + group.turns,
+      otherInputTokens: (previous?.otherInputTokens ?? 0) + group.otherInputTokens,
+      otherOutputTokens: (previous?.otherOutputTokens ?? 0) + group.otherOutputTokens,
       costUsd: (previous?.costUsd ?? 0) + price.costUsd,
       // Unpriced only when no tier of the model could be priced.
       costSource:

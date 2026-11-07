@@ -84,6 +84,53 @@ describe("summarizeThreadUsage", () => {
       expect.objectContaining({ model: "m", inputTokens: 10, outputTokens: 8, turns: 2 }),
     ]);
   });
+
+  it("prices split subagent usage under its own model, at the main model's speed when shared", () => {
+    const fast = {
+      instanceId: "claudeAgent",
+      model: "opus",
+      options: [{ id: "fastMode", value: true }],
+    };
+    const split = (model: string, inputTokens: number, outputTokens: number) => ({
+      model,
+      inputTokens,
+      cachedInputTokens: inputTokens / 2,
+      cacheCreationTokens: 0,
+      outputTokens,
+    });
+    const summary = summarizeThreadUsage([
+      row(
+        complete(10, 1, {
+          models: ["opus"],
+          otherUsage: {
+            inputTokens: 300,
+            outputTokens: 30,
+            models: [split("opus", 100, 10), split("haiku", 200, 20)],
+          },
+        }),
+        { selection: fast },
+      ),
+    ]);
+    expect(summary.otherInputTokens).toBe(0);
+    expect(summary.groups).toEqual([
+      expect.objectContaining({
+        model: "opus",
+        speed: "fast",
+        inputTokens: 110,
+        cachedInputTokens: 50,
+        outputTokens: 11,
+        otherInputTokens: 100,
+        turns: 1,
+      }),
+      expect.objectContaining({
+        model: "haiku",
+        speed: "standard",
+        inputTokens: 200,
+        otherOutputTokens: 20,
+        turns: 0,
+      }),
+    ]);
+  });
 });
 
 describe("toPricedRecord", () => {
