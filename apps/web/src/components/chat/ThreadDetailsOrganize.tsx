@@ -14,7 +14,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { useServerConfigs, useThreadShell, useThreadShells } from "../../state/entities";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { requestThreadBlock } from "../BlockThreadDialog";
-import { ProjectLabelsEditor, useProjectGroupLabels } from "../ProjectLabelsEditor";
+import { LabelsEditor, useProjectGroupLabels } from "../LabelsEditor";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -91,7 +91,7 @@ function RelatedThreadRow(props: {
   );
 }
 
-/** Priority, what this thread waits on and blocks, and its project's labels. */
+/** Priority, what this thread waits on and blocks, and its own and its project's labels. */
 export function ThreadDetailsOrganize(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
@@ -107,7 +107,7 @@ export function ThreadDetailsOrganize(props: {
     [{ environmentId: props.environmentId }],
     AuthOrchestrationOperateScope,
   ).has(props.environmentId);
-  const { setThreadPriority, blockThread, unblockThread } = useThreadActions();
+  const { setThreadPriority, setThreadLabel, blockThread, unblockThread } = useThreadActions();
   const projectLabels = useProjectGroupLabels(
     thread ? scopeProjectRef(props.environmentId, thread.projectId) : null,
   );
@@ -125,6 +125,7 @@ export function ThreadDetailsOrganize(props: {
       )
     : [];
   const priorityGroup = inboxPriorityGroup(thread.priority);
+  const threadLabels = thread.tags ?? [];
 
   return (
     <ThreadDetailsSection
@@ -157,18 +158,48 @@ export function ThreadDetailsOrganize(props: {
         ) : null}
 
         {showLabels ? (
-          <div
-            className={`flex min-h-8 items-center py-0.5 ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS}`}
-          >
-            <RowLabel>Project</RowLabel>
-            <div className="min-w-0 flex-1">
-              <ProjectLabelsEditor
-                labels={projectLabels.labels}
-                disabled={!projectLabels.canEdit}
-                onChange={(labels) => void projectLabels.setLabels(labels)}
-              />
+          <>
+            <div
+              className={`flex min-h-8 items-center py-0.5 ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS}`}
+            >
+              <RowLabel>Project</RowLabel>
+              <div className="min-w-0 flex-1">
+                <LabelsEditor
+                  owner="project"
+                  labels={projectLabels.labels}
+                  disabled={!projectLabels.canEdit}
+                  onChange={(labels) => void projectLabels.setLabels(labels)}
+                />
+              </div>
             </div>
-          </div>
+            <div
+              className={`flex min-h-8 items-center py-0.5 ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS}`}
+            >
+              <RowLabel>Thread</RowLabel>
+              <div className="min-w-0 flex-1">
+                <LabelsEditor
+                  owner="thread"
+                  labels={threadLabels}
+                  emptyPlaceholder="Same as project"
+                  disabled={!canOperate}
+                  onChange={(labels) => {
+                    for (const label of threadLabels) {
+                      if (labels.includes(label)) continue;
+                      void setThreadLabel(ref, label, false).then((result) =>
+                        reportFailure("Failed to remove thread label", result),
+                      );
+                    }
+                    for (const label of labels) {
+                      if (threadLabels.includes(label)) continue;
+                      void setThreadLabel(ref, label, true).then((result) =>
+                        reportFailure("Failed to add thread label", result),
+                      );
+                    }
+                  }}
+                />
+              </div>
+            </div>
+          </>
         ) : null}
 
         {showDependencies ? (

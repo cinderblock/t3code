@@ -11,6 +11,7 @@ import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./CustomSnoozeDialog";
 import { requestThreadBlock } from "./BlockThreadDialog";
 import { SidebarFocusBar } from "./sidebar/SidebarFocusBar";
+import { resolveListedThreadFocus, threadFocusFromSettings } from "../threadFocus";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
@@ -52,7 +53,7 @@ import {
   type EnvironmentProject,
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
-import { resolveThreadFocus, type ThreadFocus } from "@t3tools/client-runtime/state/thread-focus";
+import type { ThreadFocus } from "@t3tools/client-runtime/state/thread-focus";
 import {
   parseScopedThreadKey,
   scopeProjectRef,
@@ -550,6 +551,8 @@ function useSidebarThreads(input: {
     }),
     focus,
     projects,
+    threads,
+    delegatedUnderParent,
     routeRowThreadKey,
   );
 
@@ -705,11 +708,16 @@ function useSidebarThreads(input: {
 }
 
 function useSidebarFocus(): ThreadFocus | null {
-  const enabled = useClientSettings((s) => s.sidebarFocusEnabled);
-  const label = useClientSettings((s) => s.sidebarFocusLabel);
-  const punchThrough = useClientSettings((s) => s.sidebarFocusPunchThrough);
-  const bleedThrough = useClientSettings((s) => s.sidebarFocusBleedThrough);
-  return enabled && label !== null ? { label, punchThrough, bleedThrough } : null;
+  const sidebarFocusEnabled = useClientSettings((s) => s.sidebarFocusEnabled);
+  const sidebarFocusLabel = useClientSettings((s) => s.sidebarFocusLabel);
+  const sidebarFocusPunchThrough = useClientSettings((s) => s.sidebarFocusPunchThrough);
+  const sidebarFocusBleedThrough = useClientSettings((s) => s.sidebarFocusBleedThrough);
+  return threadFocusFromSettings({
+    sidebarFocusEnabled,
+    sidebarFocusLabel,
+    sidebarFocusPunchThrough,
+    sidebarFocusBleedThrough,
+  });
 }
 
 /** Drops the threads focus hides from every section; the open thread's row always stays. */
@@ -717,16 +725,14 @@ function applySidebarFocus(
   partition: ReturnType<typeof partitionSidebarThreads>,
   focus: ThreadFocus | null,
   projects: ReadonlyArray<EnvironmentProject>,
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+  delegatedUnderParent: ReadonlySet<string>,
   routeRowThreadKey: string | null,
 ) {
   const resolved =
     focus === null
       ? null
-      : resolveThreadFocus({
-          focus,
-          projects,
-          waiting: partition.activeThreads.filter((thread) => !isSidebarThreadWorking(thread)),
-        });
+      : resolveListedThreadFocus(focus, projects, threads, delegatedUnderParent);
   if (focus === null || resolved === null) return { partition, focusState: null };
   let hiddenCount = 0;
   const keep = (list: EnvironmentThreadShell[]) => {

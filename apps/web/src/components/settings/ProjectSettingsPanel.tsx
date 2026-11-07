@@ -31,7 +31,7 @@ import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environmen
 import { useServerConfigs, useThreadShells, waitForProjectRemoval } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { ProjectFavicon } from "../ProjectFavicon";
-import { ProjectLabelsEditor, projectGroupLabels } from "../ProjectLabelsEditor";
+import { LabelsEditor, projectGroupLabels } from "../LabelsEditor";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -618,7 +618,8 @@ function ProjectDetail({
               description="Group projects, such as work and personal. Focus mode in the sidebar shows one label at a time."
               control={
                 <div className="w-full sm:w-64">
-                  <ProjectLabelsEditor
+                  <LabelsEditor
+                    owner="project"
                     labels={projectGroupLabels(group)}
                     disabled={!canEditGroup}
                     onChange={(labels) =>

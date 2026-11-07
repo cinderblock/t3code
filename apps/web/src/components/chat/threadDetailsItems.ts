@@ -12,7 +12,7 @@ export const THREAD_DETAILS_ITEMS = [
   { id: "automations", label: "Automations", defaultVisible: true },
   { id: "priority", label: "Priority", defaultVisible: true },
   { id: "dependencies", label: "Blocked on and blocking", defaultVisible: true },
-  { id: "projectLabels", label: "Project labels", defaultVisible: true },
+  { id: "projectLabels", label: "Labels", defaultVisible: true },
   { id: "lineage", label: "Lineage", defaultVisible: true },
   { id: "sideChats", label: "Side chats", defaultVisible: true },
   { id: "usage", label: "Usage limits", defaultVisible: false },

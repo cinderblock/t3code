@@ -21,6 +21,7 @@ import {
   type InterruptThreadTurnInput,
   type BlockThreadInput,
   type SetThreadPriorityInput,
+  type SetThreadTagInput,
   type ThreadCommandInput,
   archiveThread,
   closeGuestShare,
@@ -50,6 +51,7 @@ import {
   setThreadAutoSettle,
   blockThread,
   setThreadPriority,
+  setThreadTag,
   settleThread,
   unblockThread,
   snoozeThread,
@@ -224,6 +226,12 @@ export function createThreadEnvironmentAtoms<R, E>(
     setPriority: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:set-priority",
       execute: (input: SetThreadPriorityInput) => setThreadPriority(input),
+      scheduler,
+      concurrency,
+    }),
+    setTag: createEnvironmentCommand(runtime, {
+      label: "environment-data:commands:thread:set-tag",
+      execute: (input: SetThreadTagInput) => setThreadTag(input),
       scheduler,
       concurrency,
     }),
@@ -476,6 +484,17 @@ export function createThreadEnvironmentAtoms<R, E>(
       ...thread,
       priority: input.priority === 0 ? null : input.priority,
     })),
+    setTag: optimistic.wrap(commands.setTag, (thread, input) => {
+      const current = thread.tags ?? [];
+      return {
+        ...thread,
+        tags: input.tagged
+          ? current.includes(input.tag)
+            ? current
+            : [...current, input.tag]
+          : current.filter((tag) => tag !== input.tag),
+      };
+    }),
     reorderActive: optimistic.wrap(commands.reorderActive, (thread, input) => ({
       ...thread,
       activeOrderKey: input.orderKey,
