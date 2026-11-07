@@ -154,8 +154,8 @@ row to see when it resets and your pace. Turn on **Context window** to also show
 context use against the model's limit. A tick on the bar marks where the provider compacts
 automatically, when it reports that point.
 
-Click a limit row in the thread details card to see that account's usage history: one chart for the
-5-hour window and one for the weekly windows. To keep the charts open, right-click the card and choose
+Click the 5-hour row in the thread details card to see that window's usage history, or the weekly
+rows to chart the weekly and model-specific windows together. To keep the charts open, right-click the card and choose
 **Usage history → Always shown**.
 
 The thread details card also shows what the current thread has used: its tokens and an estimated

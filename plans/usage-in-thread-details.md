@@ -65,7 +65,7 @@ cost to the same card.
 ## Progress log
 
 - [x] 2026-11-06 `b060c0b620` — panel in the left sidebar (wrong place, being moved).
-- [ ] Charts in Thread details.
+- [x] Charts in Thread details (`0f563ac77c`).
 - [x] Per-thread tokens and cost: `ThreadUsage` service + `UsageService.priceRecords`; query refetches when
       the thread's latest run changes state. SQL checked read-only on the live DB: 135-turn
       thread in 35 ms, every turn matched its run selection.
@@ -73,6 +73,12 @@ cost to the same card.
       135-turn Opus thread shows Cost $82.71, Tokens 289M in · 472K out; limit rows toggle the
       weekly chart (2 series drawn at 279px card width); "Always shown" removes the toggles and
       keeps the charts open.
+
+- [x] 2026-11-06 user feedback: weekly and model-scoped rows (Weekly, Fable) are one toggle
+      with one chart; the 5-hour rows toggle their own chart. Model-scoped rows show just the
+      model ("Fable"); the tooltip keeps "Weekly · Fable". Checked live: one button over both
+      rows, bars 142px and aligned. No 5-hour window was reported in the sandbox, so that
+      group's toggle is untested live.
 
 ## Open questions for the user
 

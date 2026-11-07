@@ -31,8 +31,12 @@ import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { formatContextWindowCompactionMessage } from "./ContextWindowMeter.logic";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
+import { windowScopeName } from "../quota/usagePresentation";
 import {
-  ThreadDetailsUsageHistory,
+  limitGroupOf,
+  type LimitGroup,
+  ThreadDetailsUsageCharts,
+  ThreadDetailsUsageFooter,
   useThreadDetailsUsageRefresh,
   useUsageAccount,
 } from "./ThreadDetailsUsageHistory";
@@ -54,8 +58,8 @@ export interface ThreadDetailsUsageInput {
 type UsageTone = "error" | "warning" | null;
 
 /**
- * The selected provider's limit windows. Each row reads as room left; the
- * account's history charts open on click or stay open, per settings.
+ * The selected provider's limit windows. Each row reads as room left; the 5-hour rows and the
+ * longer windows each open their history charts on click, or stay open, per settings.
  */
 export function ThreadDetailsUsage({
   environmentId,
@@ -66,7 +70,7 @@ export function ThreadDetailsUsage({
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
   const chartsMode = useClientSettings((settings) => settings.threadDetailsUsageCharts);
-  const [chartsOpenedOnClick, setChartsOpenedOnClick] = useState(false);
+  const [openedGroups, setOpenedGroups] = useState<ReadonlySet<LimitGroup>>(() => new Set());
   const account = useUsageAccount(environmentId, providerInstanceId);
   const { checkedMs, stale } = useThreadDetailsUsageRefresh({ environmentId, account, nowMs: now });
   const report =
@@ -80,12 +84,25 @@ export function ThreadDetailsUsage({
     providers.find((provider) => provider.instanceId === providerInstanceId)?.usageLimits;
   if (!limits) return null;
   const notice = limitsNotice(limits);
-  const hasHistory = account !== null;
-  const chartsOpen = hasHistory && (chartsMode === "always" || chartsOpenedOnClick);
-  const toggleCharts =
-    hasHistory && chartsMode === "on-click"
-      ? { expanded: chartsOpen, onToggle: () => setChartsOpenedOnClick((open) => !open) }
+  const groups = LIMIT_GROUPS.map((group) => ({
+    group,
+    windows: limits.windows.filter((window) => limitGroupOf(window) === group),
+  })).filter((entry) => entry.windows.length > 0);
+  const isOpen = (group: LimitGroup) =>
+    account !== null && (chartsMode === "always" || openedGroups.has(group));
+  const toggleFor = (group: LimitGroup): UsageRowToggle | undefined =>
+    account !== null && chartsMode === "on-click"
+      ? {
+          expanded: isOpen(group),
+          onToggle: () =>
+            setOpenedGroups((open) => {
+              const next = new Set(open);
+              if (!next.delete(group)) next.add(group);
+              return next;
+            }),
+        }
       : undefined;
+  const anyOpen = notice === null && groups.some((entry) => isOpen(entry.group));
 
   return (
     <ThreadDetailsSection
@@ -101,16 +118,24 @@ export function ThreadDetailsUsage({
             tone={null}
             value="Unavailable"
             tooltip={<span className="text-foreground">{notice}</span>}
-            toggle={toggleCharts}
           />
         ) : (
-          limits.windows.map((window) => (
-            <LimitRow key={window.id} window={window} now={now} toggle={toggleCharts} />
+          groups.map(({ group, windows }) => (
+            <LimitGroupRows key={group} windows={windows} toggle={toggleFor(group)} now={now}>
+              {isOpen(group) && account ? (
+                <ThreadDetailsUsageCharts
+                  environmentId={environmentId}
+                  account={account}
+                  group={group}
+                  nowMs={now}
+                />
+              ) : null}
+            </LimitGroupRows>
           ))
         )}
       </div>
-      {chartsOpen && account ? (
-        <ThreadDetailsUsageHistory
+      {anyOpen && account ? (
+        <ThreadDetailsUsageFooter
           environmentId={environmentId}
           account={account}
           nowMs={now}
@@ -119,6 +144,61 @@ export function ThreadDetailsUsage({
         />
       ) : null}
     </ThreadDetailsSection>
+  );
+}
+
+const LIMIT_GROUPS: ReadonlyArray<LimitGroup> = ["session", "long"];
+
+/** One group's rows, then its charts. With a toggle, one button covers all the group's rows. */
+function LimitGroupRows({
+  windows,
+  toggle,
+  now,
+  children,
+}: {
+  readonly windows: ReadonlyArray<ServerProviderUsageWindow>;
+  readonly toggle: UsageRowToggle | undefined;
+  readonly now: number;
+  readonly children: ReactNode;
+}) {
+  const rows = windows.map((window) => (
+    <LimitRow
+      key={window.id}
+      window={window}
+      now={now}
+      expanded={toggle?.expanded}
+      grouped={toggle !== undefined}
+    />
+  ));
+  if (!toggle) {
+    return (
+      <>
+        {rows}
+        {children}
+      </>
+    );
+  }
+  return (
+    <>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={toggle.expanded}
+        aria-label={`Usage history: ${windows
+          .map((window) => `${window.label} ${remainingPercent(window)}% left`)
+          .join(", ")}`}
+        onClick={toggle.onToggle}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          toggle.onToggle();
+        }}
+        className="col-span-3 grid cursor-pointer grid-cols-subgrid rounded-lg outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring dark:hover:bg-white/[0.08]"
+      >
+        {rows}
+      </div>
+      {children}
+    </>
   );
 }
 
@@ -285,11 +365,14 @@ interface UsageRowToggle {
 function LimitRow({
   window,
   now,
-  toggle,
+  expanded,
+  grouped,
 }: {
   readonly window: ServerProviderUsageWindow;
   readonly now: number;
-  readonly toggle: UsageRowToggle | undefined;
+  /** Whether the group's history is open, when the group toggles it. */
+  readonly expanded: boolean | undefined;
+  readonly grouped: boolean;
 }) {
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const left = remainingPercent(window);
@@ -297,7 +380,8 @@ function LimitRow({
   const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
   return (
     <UsageRow
-      label={window.label}
+      // A model-scoped window reads as just the model; the tooltip keeps the full label.
+      label={windowScopeName(window) ?? window.label}
       fill={left}
       tone={left <= 10 ? "error" : left <= 20 ? "warning" : null}
       value={`${left}%`}
@@ -314,14 +398,14 @@ function LimitRow({
             </span>
           ) : null}
           {pace ? <span className="text-muted-foreground">{PACE_LABEL[pace]}</span> : null}
-          {toggle ? (
+          {expanded !== undefined ? (
             <span className="text-muted-foreground">
-              Click to {toggle.expanded ? "hide" : "show"} history
+              Click to {expanded ? "hide" : "show"} history
             </span>
           ) : null}
         </>
       }
-      toggle={toggle}
+      grouped={grouped}
     />
   );
 }
@@ -336,7 +420,7 @@ function UsageRow({
   ariaValue = value,
   tooltip,
   muted = false,
-  toggle,
+  grouped = false,
 }: {
   readonly label: string;
   /** Bar fill from 0 to 100. Null hides the bar. */
@@ -348,31 +432,21 @@ function UsageRow({
   readonly ariaValue?: string;
   readonly tooltip: ReactNode;
   readonly muted?: boolean;
-  /** Makes the row a button that shows or hides the usage history. */
-  readonly toggle?: UsageRowToggle | undefined;
+  /** Inside a group button, which takes the focus, hover and clicks. */
+  readonly grouped?: boolean;
 }) {
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <div
-            tabIndex={0}
+            tabIndex={grouped ? undefined : 0}
             aria-label={`${label}: ${ariaValue}`}
-            {...(toggle
-              ? {
-                  role: "button",
-                  "aria-expanded": toggle.expanded,
-                  onClick: toggle.onToggle,
-                  onKeyDown: (event: React.KeyboardEvent) => {
-                    if (event.key !== "Enter" && event.key !== " ") return;
-                    event.preventDefault();
-                    toggle.onToggle();
-                  },
-                }
-              : {})}
             className={cn(
-              "col-span-3 grid h-6 grid-cols-subgrid items-center rounded-lg px-2.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
-              toggle ? "cursor-pointer" : "cursor-default",
+              "col-span-3 grid h-6 grid-cols-subgrid items-center rounded-lg px-2.5 outline-none",
+              grouped
+                ? "cursor-pointer"
+                : "cursor-default hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
             )}
           />
         }

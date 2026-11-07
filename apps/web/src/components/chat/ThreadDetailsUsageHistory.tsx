@@ -50,8 +50,69 @@ function formatClockTime(ms: number): string {
   return new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
-/** History charts for one account's limit windows, grouped by session, weekly and the rest. */
-export function ThreadDetailsUsageHistory(props: {
+export type LimitGroup = "session" | "long";
+
+/** 5-hour rows chart on their own; weekly, model-scoped and longer windows share one toggle. */
+export function limitGroupOf(window: { readonly kind: string }): LimitGroup {
+  return window.kind === "session" ? "session" : "long";
+}
+
+/** History charts for one group of an account's limit windows. */
+export function ThreadDetailsUsageCharts(props: {
+  readonly environmentId: EnvironmentId;
+  readonly account: UsageAccountView;
+  readonly group: LimitGroup;
+  readonly nowMs: number;
+}) {
+  const { environmentId, account, group, nowMs } = props;
+  const color = normalizeProviderAccentColor(account.accentColor) ?? barColor(account.driver);
+  // The rows above already say why there are no charts.
+  const windows =
+    unavailableLabel(account.limits) === null
+      ? sortWindowsForDisplay(account.limits.windows).filter(
+          (window) => limitGroupOf(window) === group,
+        )
+      : [];
+  const chart = (key: string, charted: typeof windows, title: string) => (
+    <UsageHistoryChart
+      key={key}
+      environmentId={environmentId}
+      instanceId={account.instanceId}
+      windows={charted}
+      nowMs={nowMs}
+      color={color}
+      title={title}
+    />
+  );
+  const eta = (window: (typeof windows)[number] | undefined) =>
+    window ? formatResetsIn(window, nowMs) : null;
+  const titled = (title: string, suffix: string | null) =>
+    suffix ? `${title} · ${suffix}` : title;
+
+  if (windows.length === 0) return null;
+  if (group === "session") {
+    return (
+      <div className="col-span-3 px-2.5 pt-1 pb-2">
+        {chart("session", windows, titled("5-hour window", eta(windows[0])))}
+      </div>
+    );
+  }
+  const weeklyWindows = windows.filter((window) => window.kind === "weekly");
+  const otherWindows = windows.filter((window) => window.kind !== "weekly");
+  const weeklyReference =
+    weeklyWindows.find((window) => windowScopeName(window) === null) ?? weeklyWindows[0];
+  return (
+    <div className="col-span-3 flex flex-col gap-3 px-2.5 pt-1 pb-2">
+      {weeklyWindows.length > 0
+        ? chart("weekly", weeklyWindows, titled("Weekly windows", eta(weeklyReference)))
+        : null}
+      {otherWindows.map((window) => chart(window.id, [window], windowLongLabel(window)))}
+    </div>
+  );
+}
+
+/** Plan, freshness, the provider's usage page and reset credits, under any open chart. */
+export function ThreadDetailsUsageFooter(props: {
   readonly environmentId: EnvironmentId;
   readonly account: UsageAccountView;
   readonly nowMs: number;
@@ -60,40 +121,8 @@ export function ThreadDetailsUsageHistory(props: {
 }) {
   const { environmentId, account, nowMs, checkedMs, stale } = props;
   const externalUsage = account.limits.externalUsage;
-  const color = normalizeProviderAccentColor(account.accentColor) ?? barColor(account.driver);
-  // The rows above already say why there are no charts.
-  const windows =
-    unavailableLabel(account.limits) === null ? sortWindowsForDisplay(account.limits.windows) : [];
-  const sessionWindows = windows.filter((window) => window.kind === "session");
-  const weeklyWindows = windows.filter((window) => window.kind === "weekly");
-  const otherWindows = windows.filter(
-    (window) => window.kind !== "session" && window.kind !== "weekly",
-  );
-  const sessionEta = sessionWindows[0] ? formatResetsIn(sessionWindows[0], nowMs) : null;
-  const weeklyReference =
-    weeklyWindows.find((window) => windowScopeName(window) === null) ?? weeklyWindows[0];
-  const weeklyEta = weeklyReference ? formatResetsIn(weeklyReference, nowMs) : null;
-  const chart = (key: string, group: typeof windows, title: string) => (
-    <UsageHistoryChart
-      key={key}
-      environmentId={environmentId}
-      instanceId={account.instanceId}
-      windows={group}
-      nowMs={nowMs}
-      color={color}
-      title={title}
-    />
-  );
-
   return (
-    <div className="flex flex-col gap-3 px-2.5 pt-1 pb-1.5">
-      {sessionWindows.length > 0
-        ? chart("session", sessionWindows, `5-hour window${sessionEta ? ` · ${sessionEta}` : ""}`)
-        : null}
-      {weeklyWindows.length > 0
-        ? chart("weekly", weeklyWindows, `Weekly windows${weeklyEta ? ` · ${weeklyEta}` : ""}`)
-        : null}
-      {otherWindows.map((window) => chart(window.id, [window], windowLongLabel(window)))}
+    <div className="flex flex-col gap-2 px-2.5 pb-1.5">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         {checkedMs !== null ? (
           <span className={cn("text-3xs", stale ? "text-warning" : "text-muted-foreground")}>
