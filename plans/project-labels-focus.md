@@ -71,10 +71,9 @@ All steps done on `feature/labels-focus`:
 
 ### Follow-ups (branch `feature/focus-followups`, from `master` `9d96289b10`)
 
-5. [ ] Thread labels: shell carries `tags`; focus rule uses thread labels over project labels;
-       client command; Thread details "Thread" row; MCP `label` / `unlabel`; docs
-6. [ ] Notifications: focus check shared with the sidebar; gate `present`; close hidden pending
-7. [ ] Tests, typecheck, browser pass, merge, relaunch
+5. [x] Thread labels: `6901c92474`
+6. [x] Notifications: `f3a0cd3a9d`
+7. [x] Tests, typecheck, browser pass (2026-11-07 ~12:55 AM PST); merge and relaunch below
 
 ## Findings / gotchas
 
@@ -113,6 +112,17 @@ All steps done on `feature/labels-focus`:
 ## Open questions for the user
 
 1. Evals for the `t3_project_update` and `t3_thread_organize` label text need an API key.
+
+- Focus "waiting" is now global (every listed thread, ignoring the sidebar's project and host
+  filters), so the sidebar and notifications agree. Before, it was the sidebar's Active section.
+- Browser pass for the follow-ups: a `work` thread label on a waiting thread in an unlabelled
+  project ended bleed-through ("2 hidden"); a hidden `garden` Replay turn finished with no toast
+  while a `work` one toasted "Thread completed" (in-app toasts are off by default in the dev
+  profile; turned on for the test, then back off); a `personal` thread label on a `work-api`
+  thread took it out of `work` focus.
+- In the Browser panel, a second Enter in the labels input did not reach React while the field
+  showed a datalist suggestion; calling the handler directly worked, and blur also adds. Not
+  reproduced by hand; watch for it in real use.
 
 ## Things not to do
 
