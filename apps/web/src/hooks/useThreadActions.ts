@@ -334,6 +334,9 @@ export function useThreadActions() {
   const setThreadPriorityMutation = useOrchestrationCommand(threadEnvironment.setPriority, {
     reportFailure: false,
   });
+  const setThreadTagMutation = useOrchestrationCommand(threadEnvironment.setTag, {
+    reportFailure: false,
+  });
   const reorderPinnedThreadMutation = useOrchestrationCommand(threadEnvironment.reorderPin, {
     reportFailure: false,
   });
@@ -767,6 +770,13 @@ export function useThreadActions() {
     });
   };
 
+  /** Adds or removes one of the thread's own labels. */
+  const setThreadLabel = (target: ScopedThreadRef, label: string, labelled: boolean) =>
+    setThreadTagMutation({
+      environmentId: target.environmentId,
+      input: { threadId: target.threadId, tag: label, tagged: labelled },
+    });
+
   const pinThread = async (target: ScopedThreadRef, opts: { orderKey?: string } = {}) => {
     if (!readEnvironmentServerConfigLoaded(target.environmentId)) {
       return AsyncResult.failure(
@@ -1046,6 +1056,7 @@ export function useThreadActions() {
     markThreadUnread,
     setThreadAutoSettle,
     setThreadPriority,
+    setThreadLabel,
     blockThread,
     unblockThread,
     turnThreadIntoProject: (target: ScopedThreadRef) =>

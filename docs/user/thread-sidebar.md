@@ -78,10 +78,11 @@ the mobile app, which has its own environment filter.
 ### Focus on one label
 
 Give projects labels, such as `work` and `personal`, in **Settings → project → Labels** or in
-the **Organize** section of a thread's details. Agents can label projects too. Once any project
-has a label, a row of label buttons appears above the thread list. Click a label to focus on it:
-the list then shows only threads from projects with that label, and the button shows how many
-threads it hides. Click **All** to stop. You can also search the command palette for **Focus on**
+the **Organize** section of a thread's details. A thread can have labels of its own, set in the
+same section; they replace its project's labels, so a `personal` thread can sit in a `work`
+project. Agents can label projects and threads too. Once anything has a label, a row of label
+buttons appears above the thread list. Click a label to focus on it: the list then shows only
+threads with that label, and the button shows how many threads it hides. Click **All** to stop. You can also search the command palette for **Focus on**
 a label, or bind keys to **Sidebar: Focus on Last Label** in [Keybindings](./keybindings.md) to
 turn focus on with the last label, or off.
 
@@ -95,7 +96,8 @@ Focus bends for priority:
   or settled, other threads show too and the button reads **clear**. Turn this off in
   **Settings → General → Focus: show other threads when clear**.
 
-The thread you have open always stays in the list. Focus is remembered per browser or device.
+The thread you have open always stays in the list. Threads focus hides make no sound, toast or
+desktop notification. Focus is remembered per browser or device.
 
 ## Pin and reorder threads
 

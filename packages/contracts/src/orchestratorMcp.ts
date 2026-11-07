@@ -377,6 +377,8 @@ export const OrchestratorMcpThreadListItem = Schema.Struct({
   priority: Schema.optional(Schema.NullOr(ThreadPriority)),
   /** The thread this one waits on, and for what. Missing on older servers. */
   blockedOn: Schema.optional(Schema.NullOr(OrchestrationV2ThreadBlock)),
+  /** The thread's own labels; when any, they replace its project's for focus. Missing on older servers. */
+  labels: Schema.optional(Schema.Array(Schema.String)),
   parentThreadId: Schema.NullOr(ThreadId),
   relationshipToParent: Schema.NullOr(Schema.Literals(["fork", "subagent"])),
   itemCount: NonNegativeInt,
@@ -461,6 +463,8 @@ export const OrchestratorMcpThreadDetail = Schema.Struct({
   priority: Schema.optional(Schema.NullOr(ThreadPriority)),
   /** The thread this one waits on, and for what. Missing on older servers. */
   blockedOn: Schema.optional(Schema.NullOr(OrchestrationV2ThreadBlock)),
+  /** The thread's own labels; when any, they replace its project's for focus. Missing on older servers. */
+  labels: Schema.optional(Schema.Array(Schema.String)),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });

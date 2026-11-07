@@ -383,6 +383,21 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
           }
           command = { ...common, type: "thread.priority.set", priority: input.priority };
           break;
+        case "label":
+        case "unlabel":
+          if (input.label === undefined) {
+            return yield* new OrchestratorMcpFailure({
+              code: "invalid_request",
+              message: `${input.action} requires label.`,
+            });
+          }
+          command = {
+            ...common,
+            type: "thread.tag.set",
+            tag: input.label,
+            tagged: input.action === "label",
+          };
+          break;
         default:
           command = { ...common, type: `thread.${input.action}` };
       }

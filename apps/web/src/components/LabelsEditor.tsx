@@ -3,15 +3,15 @@ import {
   ProjectLabel,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
-import { projectLabelChoices } from "@t3tools/client-runtime/state/thread-focus";
 import * as Schema from "effect/Schema";
 import { XIcon } from "lucide-react";
 import { useId, useState } from "react";
 
 import { useProjectGroupUpdate } from "../hooks/useProjectGroupUpdate";
 import type { SidebarProjectSnapshot } from "../sidebarProjectGrouping";
-import { useProjects, useServerConfigs } from "../state/entities";
+import { useServerConfigs } from "../state/entities";
 import { useEnvironmentsWithScope } from "../state/session";
+import { useLabelChoices } from "../threadFocus";
 import { useSettingsProjectGroups } from "./settings/useSettingsProjectGroups";
 import { Badge } from "./ui/badge";
 import { Input } from "./ui/input";
@@ -58,17 +58,17 @@ export function useProjectGroupLabels(projectRef: ScopedProjectRef | null) {
   };
 }
 
-export function ProjectLabelsEditor(props: {
+export function LabelsEditor(props: {
   readonly labels: ReadonlyArray<string>;
   readonly disabled?: boolean;
+  /** Names what the labels belong to, for screen readers: "project" or "thread". */
+  readonly owner: string;
+  readonly emptyPlaceholder?: string;
   readonly onChange: (labels: ReadonlyArray<string>) => void;
 }) {
-  const projects = useProjects();
   const listId = useId();
   const [draft, setDraft] = useState("");
-  const suggestions = projectLabelChoices(projects).filter(
-    (label) => !props.labels.includes(label),
-  );
+  const suggestions = useLabelChoices().filter((label) => !props.labels.includes(label));
   const add = () => {
     const label = draft.trim();
     if (!isProjectLabel(label)) return;
@@ -94,8 +94,12 @@ export function ProjectLabelsEditor(props: {
       <Input
         size="sm"
         className="w-28 min-w-0 flex-1"
-        aria-label="Add a project label"
-        placeholder={props.labels.length === 0 ? "Add a label, e.g. work" : "Add label"}
+        aria-label={`Add a ${props.owner} label`}
+        placeholder={
+          props.labels.length === 0
+            ? (props.emptyPlaceholder ?? "Add a label, e.g. work")
+            : "Add label"
+        }
         disabled={props.disabled}
         list={listId}
         value={draft}

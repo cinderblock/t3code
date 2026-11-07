@@ -186,6 +186,8 @@ export interface EnvironmentThreadShell {
   readonly activeOrderKey: string | null;
   /** null is normal priority; higher sorts first. */
   readonly priority: number | null;
+  /** The thread's own labels; when present they replace its project's labels for focus. */
+  readonly tags?: ReadonlyArray<string>;
   readonly blockedOn: OrchestrationV2ThreadBlock | null;
   readonly pullRequests: ReadonlyArray<import("@t3tools/contracts").ThreadPullRequestLink>;
   readonly linkedPullRequest?: ThreadLinkedPullRequest | null;
@@ -347,6 +349,7 @@ export function presentThreadShell(
     pinOrderKey: thread.pinOrderKey ?? null,
     activeOrderKey: thread.activeOrderKey ?? null,
     priority: thread.priority ?? null,
+    ...(thread.tags === undefined || thread.tags.length === 0 ? {} : { tags: thread.tags }),
     blockedOn: thread.blockedOn ?? null,
     ...(thread.lastVisitedAt === undefined
       ? {}

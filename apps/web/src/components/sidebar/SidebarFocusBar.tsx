@@ -1,8 +1,7 @@
-import { projectLabelChoices } from "@t3tools/client-runtime/state/thread-focus";
 import { CrosshairIcon } from "lucide-react";
 
 import { getClientSettings, updateClientSettings } from "../../hooks/useSettings";
-import { useProjects } from "../../state/entities";
+import { useLabelChoices } from "../../threadFocus";
 import { Badge } from "../ui/badge";
 import { toastManager } from "../ui/toast";
 import { Toggle } from "../ui/toggle";
@@ -18,7 +17,7 @@ export function toggleSidebarFocus() {
     toastManager.add({
       type: "info",
       title: "Pick a label to focus on",
-      description: "Give a project a label in its settings, then pick it above the thread list.",
+      description: "Give a project or thread a label, then pick it above the thread list.",
     });
     return;
   }
@@ -37,15 +36,15 @@ export interface SidebarFocusState {
   readonly hiddenCount: number;
 }
 
-/** Focus the thread list on one project label. Shown once any project has a label. */
+/** Focus the thread list on one label. Shown once any project or thread has a label. */
 export function SidebarFocusBar(props: { readonly focusState: SidebarFocusState | null }) {
-  const labels = projectLabelChoices(useProjects());
+  const labels = useLabelChoices();
   if (labels.length === 0) return null;
   const focused = props.focusState?.label ?? null;
   return (
     <div
       role="group"
-      aria-label="Focus on a project label"
+      aria-label="Focus on a label"
       className="flex flex-wrap items-center gap-0.5 rounded-lg bg-sidebar-control-surface p-0.5"
     >
       <Toggle

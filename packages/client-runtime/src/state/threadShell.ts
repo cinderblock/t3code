@@ -632,6 +632,22 @@ export function createEnvironmentThreadShellAtoms(input: {
     ),
   ).pipe(Atom.withLabel("environment-any-hiding-thread-tags"));
 
+  /** Every label a thread carries, sorted; changes only when that set does. */
+  let previousThreadLabels: ReadonlyArray<string> = [];
+  const threadLabelsAtom = Atom.make((get) => {
+    const labels = new Set<string>();
+    for (const environmentId of enabledEnvironmentIds(get(input.catalogValueAtom))) {
+      for (const thread of get(environmentThreadsAtom(environmentId))) {
+        if (thread.archivedAt !== null) continue;
+        for (const tag of thread.tags ?? []) labels.add(tag);
+      }
+    }
+    const next = [...labels].sort((a, b) => a.localeCompare(b));
+    if (arrayElementsEqual(previousThreadLabels, next)) return previousThreadLabels;
+    previousThreadLabels = next;
+    return next;
+  }).pipe(Atom.withLabel("environment-thread-labels"));
+
   /** threadShellsAtom without the threads the tag filter hides, for pickers and palettes. */
   let previousVisibleThreadShells: ReadonlyArray<EnvironmentThreadShell> = [];
   const visibleThreadShellsAtom = Atom.make((get) => {
@@ -724,6 +740,7 @@ export function createEnvironmentThreadShellAtoms(input: {
     visibleThreadShellsAtom,
     hiddenThreadKeysAtom,
     anyEnvironmentHidingAtom,
+    threadLabelsAtom,
     quietThreadShellsAtom,
     navigationThreadShellsAtom,
     delegatedUnderParentAtom,

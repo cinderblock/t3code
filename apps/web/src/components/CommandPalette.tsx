@@ -95,6 +95,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
+import { useLabelChoices } from "../threadFocus";
 import { useOpenPanelPullRequestUrl } from "../hooks/useOpenPanelPullRequestUrl";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import {
@@ -107,7 +108,6 @@ import {
   promptLinkRepositoryOf,
 } from "./promptLinks/copyPromptLink";
 import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
-import { projectLabelChoices } from "@t3tools/client-runtime/state/thread-focus";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { readLocalApi } from "../localApi";
 import { configuredHostedAppUrl } from "../hostedPairing";
@@ -476,6 +476,7 @@ function OpenCommandPaletteDialog(props: {
     useHandleNewThread();
   const paletteRouteTarget = useThreadRouteTarget();
   const projects = useProjects();
+  const focusLabels = useLabelChoices();
   const referenceThreadRef =
     pathname === "/pull-requests"
       ? environments.some((environment) => environment.serverConfig !== null)
@@ -1654,7 +1655,7 @@ function OpenCommandPaletteDialog(props: {
       value: "action:sidebar-focus-off",
       searchTerms: ["focus", "stop focusing", "show all", "label", focusedLabel],
       title: "Stop focusing",
-      description: `Show every project, not only ${focusedLabel}`,
+      description: `Show every thread, not only ${focusedLabel}`,
       icon: <CrosshairIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "sidebar.focus",
       run: async () => {
@@ -1662,14 +1663,14 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
-  for (const label of projectLabelChoices(projects)) {
+  for (const label of focusLabels) {
     if (label === focusedLabel) continue;
     actionItems.push({
       kind: "action",
       value: `action:sidebar-focus:${label}`,
       searchTerms: ["focus", "label", "only", label],
       title: `Focus on ${label}`,
-      description: "Show only threads from projects with this label",
+      description: "Show only threads with this label, or in projects with it",
       icon: <CrosshairIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         await updateClientSettings({ sidebarFocusEnabled: true, sidebarFocusLabel: label });
