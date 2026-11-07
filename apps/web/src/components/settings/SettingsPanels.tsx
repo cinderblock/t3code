@@ -733,7 +733,7 @@ export function useSettingsRestore(onRestored?: () => void) {
   };
 }
 
-const AUTO_SETTLE_DEFAULT_DAYS = DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays ?? 3;
+const AUTO_SETTLE_DEFAULT_DAYS = DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays ?? 7;
 
 function AutoSettleDaysInput({
   value,
@@ -939,7 +939,7 @@ export function GeneralSettingsPanel() {
         {settings.sidebarWorkingShelfEnabled ? (
           <SettingsRow
             {...searchableSetting("scheduled-section")}
-            description="Idle threads with a send-later message move into a Scheduled section. Threads that are working stay in Working. In the boring sidebar they stay in their folders and read Scheduled. A send-later message never holds off a restart or update."
+            description="Idle threads with a send-later message get a Scheduled section; working ones stay in Working. The boring sidebar keeps them in folders. A send-later message never holds off a restart or update."
             resetAction={
               settings.sidebarScheduledShelfEnabled !==
               DEFAULT_UNIFIED_SETTINGS.sidebarScheduledShelfEnabled ? (
@@ -1140,7 +1140,7 @@ export function GeneralSettingsPanel() {
       <SettingsSection id="display" title="Display">
         <SettingsRow
           {...searchableSetting("preview-external-links")}
-          description="In the preview browser, hand links that leave the current site to your system browser instead of following them in the panel. Links within the site, the address bar, and agent navigation always stay in the preview. Individual tabs can override this from the preview's ⋮ menu."
+          description="Open links that leave the current site in your system browser. Same-site links, the address bar and agent navigation stay in the preview. A tab can override this from its ⋮ menu."
           resetAction={
             settings.previewExternalLinkBehavior !==
             DEFAULT_UNIFIED_SETTINGS.previewExternalLinkBehavior ? (

@@ -27,7 +27,8 @@ import { newMessageId, randomUUID } from "~/lib/utils";
 import { assetEnvironment } from "~/state/assets";
 import { readPreparedConnection } from "~/state/session";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
-import { collapseExpandedComposerCursor, parseSideChatCommand } from "../../composer-logic";
+import { isClearComposerCommand, parseSideChatCommand } from "@t3tools/shared/composerTrigger";
+import { collapseExpandedComposerCursor } from "../../composer-logic";
 import {
   composerTargetKey,
   finalizePromotedDraftThreadByRef,
@@ -210,6 +211,7 @@ export function useQueuedMessageComposer(input: {
     }
     if (
       parseSideChatCommand(contents.prompt) !== null ||
+      isClearComposerCommand(contents.prompt) ||
       composerLocalCommand({ ...sendContext, usageLimitsOffered }) !== null
     ) {
       warn(

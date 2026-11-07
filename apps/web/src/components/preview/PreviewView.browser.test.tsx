@@ -54,6 +54,7 @@ vi.mock(import("./previewBridge"), async (original) => ({
   previewBridge: {
     navigate: mocks.navigate,
     pickElement: mocks.pickElement,
+    annotationVoice: { onEvent: () => () => {}, update: async () => {} },
     setAnnotationSendEnabled: mocks.setAnnotationSendEnabled,
     // Fork-only: PreviewView pushes the resolved external-link policy down on mount.
     setExternalLinkBehavior: vi.fn(async () => undefined),
