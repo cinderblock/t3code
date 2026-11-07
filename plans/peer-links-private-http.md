@@ -75,8 +75,11 @@ Projects\ops\plans\t3-linked-env-quasar.md` (option A2, extended with a trusted 
 13. [x] Mobile: Settings → Labs gets a "Plain-http links from <machine>" section per machine
         with the switch and the trusted list (shared `reviewTrustedHostEntries` checks it, same
         as web). Asked by Cameron 2026-11-06.
-14. [ ] Checks on sentinel, commit, report for review. ← current
-15. [ ] After approval: land on `master`, restart via the idle watcher (same install plan).
+14. [x] Checks on sentinel: typecheck 39/40 (only the logged `UsageLimitRecoveryWorker.test.ts`
+        `new Date()`), server peer + settings tests 81, shared 14. Approved by Cameron.
+15. [x] Merged to `master` (`147137b7be`). Second idle watcher: pid **42840**, started
+        2026-11-06 4:17:19 PM PST (2026-11-07 00:17:19Z) through WMI; none was running before.
+16. [ ] Confirm the watcher relaunched the app on `147137b7be` or later. ← current
 
 ## Install plan (after Cameron's approval, not before)
 
