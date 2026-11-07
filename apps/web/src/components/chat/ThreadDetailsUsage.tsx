@@ -13,6 +13,7 @@ import {
   type LimitPace,
   limitsNotice,
   paceOf,
+  paceRemainingPercent,
   remainingPercent,
 } from "@t3tools/shared/usageLimits";
 import { useAtomValue } from "@effect/atom-react";
@@ -391,6 +392,8 @@ function LimitRow({
       label={windowScopeName(window) ?? window.label}
       fill={left}
       tone={left <= 10 ? "error" : left <= 20 ? "warning" : null}
+      // Even pace: the share of the window's time still left, against the quota left.
+      tick={paceRemainingPercent(window, now)}
       value={`${left}%`}
       ariaValue={`${left}% left`}
       tooltip={
