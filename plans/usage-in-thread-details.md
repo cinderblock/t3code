@@ -62,6 +62,10 @@ cost to the same card.
   could not be read from the sandbox anyway.
 - Claude turns do not report `models`, so the model comes from the run's selection; Claude's
   `fastMode` maps to the "fast" price tier the same way the Usage page's transcripts do.
+- The shared pace line is a grid item overlapping the group's rows. Rows need both `gridRow`
+  and `gridColumn: 1 / -1` set explicitly; with only the row set, auto-placement avoids the
+  line's cells and squeezes each row into the last column.
+- The sandbox thread with Weekly/Fable rows: `/7b51a9cf-d0ad-4619-aec8-8757beb3d7aa/mcp%3Aa1559714-668d-45c2-ae70-005ba7423a0e`.
 - `TaskStop` on a backgrounded `vp run dev` left the server child alive once (pid 14008, it
   exited later on its own); check ports before restarting.
 
@@ -98,6 +102,9 @@ cost to the same card.
 - [x] Limit rows mark even pace again (`60ad8bc8ae`): a tick at the share of the window's time
       left (`paceRemainingPercent`), as the old composer strip had. Claude weekly windows report
       a 7-day length; a window without `resetsAt` gets no tick.
+- [x] 2026-11-07 user: Weekly and Fable share the week, so one pace line runs through both bars
+      when their ticks are within 1 point; otherwise each row keeps its own tick. Checked live
+      (sandbox, Weekly 81% / Fable 100%, line at 79%) in both on-click and always-shown modes.
 - [ ] Relaunch on a build with these, after the upstream merge
       (`plans/merge-upstream-main-2026-11-06.md`), via the idle restart watcher.
 

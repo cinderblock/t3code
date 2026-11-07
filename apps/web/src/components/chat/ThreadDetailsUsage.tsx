@@ -162,19 +162,40 @@ function LimitGroupRows({
   readonly now: number;
   readonly children: ReactNode;
 }) {
-  const rows = windows.map((window) => (
-    <LimitRow
-      key={window.id}
-      window={window}
-      now={now}
-      expanded={toggle?.expanded}
-      grouped={toggle !== undefined}
-    />
-  ));
+  const ticks = windows.map((window) => paceRemainingPercent(window, now));
+  const sharedTick = sharedPaceTick(ticks);
+  const rows = (
+    <>
+      {windows.map((window, index) => (
+        <LimitRow
+          key={window.id}
+          window={window}
+          now={now}
+          tick={sharedTick === null ? ticks[index]! : null}
+          gridRow={index + 1}
+          expanded={toggle?.expanded}
+          grouped={toggle !== undefined}
+        />
+      ))}
+      {sharedTick !== null ? (
+        // One line through every bar; rows are placed explicitly so it can overlap them.
+        <span
+          aria-hidden
+          className="pointer-events-none relative col-start-2"
+          style={{ gridRow: `1 / span ${windows.length}` }}
+        >
+          <span
+            className="absolute inset-y-[7.5px] w-px -translate-x-1/2 bg-foreground/60"
+            style={{ left: `${sharedTick}%` }}
+          />
+        </span>
+      ) : null}
+    </>
+  );
   if (!toggle) {
     return (
       <>
-        {rows}
+        <div className="col-span-3 grid grid-cols-subgrid">{rows}</div>
         {children}
       </>
     );
@@ -201,6 +222,15 @@ function LimitGroupRows({
       {children}
     </>
   );
+}
+
+/** Windows on the same clock (Weekly and its model-scoped siblings) share one pace line. */
+function sharedPaceTick(ticks: ReadonlyArray<number | null>): number | null {
+  if (ticks.length < 2) return null;
+  const known = ticks.filter((tick): tick is number => tick !== null);
+  if (known.length !== ticks.length) return null;
+  const min = Math.min(...known);
+  return Math.max(...known) - min <= 1 ? min : null;
 }
 
 /** What this thread's turns spent: tokens, and the API-equivalent cost the Usage page would show. */
@@ -373,11 +403,16 @@ interface UsageRowToggle {
 function LimitRow({
   window,
   now,
+  tick,
+  gridRow,
   expanded,
   grouped,
 }: {
   readonly window: ServerProviderUsageWindow;
   readonly now: number;
+  /** Even pace: the share of the window's time still left, against the quota left. */
+  readonly tick: number | null;
+  readonly gridRow: number;
   /** Whether the group's history is open, when the group toggles it. */
   readonly expanded: boolean | undefined;
   readonly grouped: boolean;
@@ -392,8 +427,8 @@ function LimitRow({
       label={windowScopeName(window) ?? window.label}
       fill={left}
       tone={left <= 10 ? "error" : left <= 20 ? "warning" : null}
-      // Even pace: the share of the window's time still left, against the quota left.
-      tick={paceRemainingPercent(window, now)}
+      tick={tick}
+      gridRow={gridRow}
       value={`${left}%`}
       ariaValue={`${left}% left`}
       tooltip={
@@ -431,6 +466,7 @@ function UsageRow({
   tooltip,
   muted = false,
   grouped = false,
+  gridRow,
 }: {
   readonly label: string;
   /** Bar fill from 0 to 100. Null hides the bar. */
@@ -444,12 +480,14 @@ function UsageRow({
   readonly muted?: boolean;
   /** Inside a group button, which takes the focus, hover and clicks. */
   readonly grouped?: boolean;
+  readonly gridRow?: number;
 }) {
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <div
+            style={gridRow !== undefined ? { gridRow, gridColumn: "1 / -1" } : undefined}
             tabIndex={grouped ? undefined : 0}
             aria-label={`${label}: ${ariaValue}`}
             className={cn(
