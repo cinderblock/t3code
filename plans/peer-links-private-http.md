@@ -79,7 +79,9 @@ Projects\ops\plans\t3-linked-env-quasar.md` (option A2, extended with a trusted 
         `new Date()`), server peer + settings tests 81, shared 14. Approved by Cameron.
 15. [x] Merged to `master` (`147137b7be`). Second idle watcher: pid **42840**, started
         2026-11-06 4:17:19 PM PST (2026-11-07 00:17:19Z) through WMI; none was running before.
-16. [ ] Confirm the watcher relaunched the app on `147137b7be` or later. ← current
+16. [x] Confirmed: idle at 4:22 PM PST, launcher at 4:24 PM, backend answered 4:26 PM PST
+        (2026-11-07 00:26Z), built from `master` @ `4826fef2f7`, run
+        `C:\temp\t3runs\20261106-162404`. The watcher then exited.
 
 ## Install plan (after Cameron's approval, not before)
 
