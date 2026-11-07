@@ -20,6 +20,7 @@ import {
 import { getClientSettings, subscribeClientSettings } from "../hooks/useSettings";
 import { isWindowsPlatform } from "../lib/utils";
 import { environmentSummaries } from "../state/presentation";
+import { environmentProjects } from "../state/projects";
 import { environmentShell } from "../state/shell";
 import { environmentThreadShells } from "../state/threads";
 import {
@@ -36,6 +37,7 @@ import {
   type ThreadNotificationKind,
   type ThreadNotificationObservation,
 } from "./ThreadNotificationCoordinator.logic";
+import { resolveListedThreadFocus, threadFocusFromSettings } from "../threadFocus";
 import { toastManager } from "./ui/toast";
 
 interface NotificationState extends ThreadNotificationObservation {
@@ -46,6 +48,8 @@ interface NotificationState extends ThreadNotificationObservation {
 }
 
 type ToastId = ReturnType<typeof toastManager.add>;
+
+const NO_KEYS: ReadonlySet<string> = new Set();
 
 interface WatchedEnvironment {
   unsubscribe: () => void;
@@ -84,14 +88,50 @@ export function startThreadNotifications(
     if (remaining.length === 0) openToasts.delete(key);
     else openToasts.set(key, remaining);
   };
-  // A notification shown before the tag filter turned on must not stay on screen. While hiding,
-  // one whose thread left the live list (archived) cannot be judged, so it closes too.
+  // Focus silences the threads it hides from the sidebar, except the open one.
+  const focusHiddenKeys = (): ReadonlySet<string> => {
+    const focus = threadFocusFromSettings(getClientSettings());
+    if (focus === null) return NO_KEYS;
+    const threads = registry.get(environmentThreadShells.quietThreadShellsAtom);
+    const resolved = resolveListedThreadFocus(
+      focus,
+      registry.get(environmentProjects.projectsAtom),
+      threads,
+      registry.get(environmentThreadShells.delegatedUnderParentAtom),
+    );
+    if (resolved === null) return NO_KEYS;
+    const active = activeRouteKey();
+    const hidden = new Set<string>();
+    for (const thread of threads) {
+      const key = threadKey({ environmentId: thread.environmentId, threadId: thread.id });
+      if (key !== active && !resolved.isVisible(thread)) hidden.add(key);
+    }
+    return hidden;
+  };
+  const activeRouteKey = () => {
+    const params = (router.state.matches.at(-1)?.params ?? {}) as {
+      environmentId?: string;
+      threadId?: string;
+    };
+    return params.environmentId && params.threadId
+      ? threadKey({
+          environmentId: params.environmentId as EnvironmentId,
+          threadId: params.threadId as ThreadId,
+        })
+      : null;
+  };
+  // A notification shown before the tag filter or focus hid its thread must not stay on screen.
+  // While hiding tags, one whose thread left the live list (archived) cannot be judged, so it
+  // closes too.
   const closeHiddenPending = () => {
+    if (openToasts.size === 0 && pending.size === 0) return;
     const hidden = registry.get(environmentThreadShells.hiddenThreadKeysAtom);
+    const focusHidden = focusHiddenKeys();
     const live = registry.get(environmentThreadShells.anyEnvironmentHidingAtom)
       ? new Set(registry.get(environmentThreadShells.threadRefsAtom).map(threadKey))
       : null;
-    const shouldClose = (key: string) => hidden.has(key) || (live !== null && !live.has(key));
+    const shouldClose = (key: string) =>
+      hidden.has(key) || focusHidden.has(key) || (live !== null && !live.has(key));
     for (const [key, toastIds] of openToasts) {
       if (!shouldClose(key)) continue;
       for (const toastId of toastIds) toastManager.close(toastId);
@@ -117,12 +157,9 @@ export function startThreadNotifications(
     kind: ThreadNotificationKind,
   ) => {
     const { thread, status } = state;
-    if (
-      registry
-        .get(environmentThreadShells.hiddenThreadKeysAtom)
-        .has(threadKey({ environmentId, threadId: thread.id }))
-    )
-      return;
+    const key = threadKey({ environmentId, threadId: thread.id });
+    if (registry.get(environmentThreadShells.hiddenThreadKeysAtom).has(key)) return;
+    if (focusHiddenKeys().has(key)) return;
     const { notificationMode: mode, inAppNotificationsEnabled } = getClientSettings();
     const active = (router.state.matches.at(-1)?.params ?? {}) as {
       environmentId?: string;
@@ -392,6 +429,7 @@ export function startThreadNotifications(
   const onSettings = () => {
     applyMode();
     syncEnvironments();
+    closeHiddenPending();
   };
   const unsubscribeSettings = subscribeClientSettings(onSettings);
   const unsubscribeEnvironmentIds = registry.subscribe(
@@ -405,6 +443,9 @@ export function startThreadNotifications(
     registry.subscribe(environmentThreadShells.hiddenThreadKeysAtom, closeHiddenPending),
     registry.subscribe(environmentThreadShells.anyEnvironmentHidingAtom, closeHiddenPending),
     registry.subscribe(environmentThreadShells.threadRefsAtom, closeHiddenPending),
+    // Focus hides more threads when its labels change or a focus thread starts waiting.
+    registry.subscribe(environmentProjects.projectsAtom, closeHiddenPending),
+    registry.subscribe(environmentThreadShells.quietThreadShellsAtom, closeHiddenPending),
   ];
   onSettings();
 
