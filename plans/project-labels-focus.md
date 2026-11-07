@@ -82,14 +82,18 @@ All steps done on `feature/labels-focus`:
 - [x] Client runtime rule and tests (13 cases)
 - [x] Web labels editor, Organize section, focus bar, palette, keybinding, settings rows
 - [x] Docs (`docs/user/thread-sidebar.md`)
-- [x] Typecheck: contracts, client-runtime, server, web, mobile, desktop
+- [x] Typecheck: contracts, client-runtime, server, web, mobile, desktop (re-run on the merged tree;
+      only the known `UsageLimitRecoveryWorker.test.ts` `new Date()` error from `ISSUES.md` remains)
 - [x] Browser pass (2026-11-06 ~2:25 PM PST): labels added from Thread details; focusing on `work`
       hid 2 threads and kept the open one; settling both work threads switched it to "clear" and
       the rest came back; Blocked on a thread… set a block, both threads show the link; a cycle
       shows "Failed to block thread".
 - [ ] Evals for the `labels` field text on `t3_project_update` (no API key on this machine)
 - [ ] Not exercised in the browser: Settings → project Labels row, palette entries
-- [ ] Merge into `master` (waiting on the user)
+- [x] Merged into `master` as `88f5282771` (2026-11-07 ~12:10 AM PST). Upstream's 11-06 merge added three
+      project fixtures without `labels`; fixed in the merge commit. The running idle-restart watcher
+      (pid 14976, `C:	emp	3runs
+  estart-when-idle.log`) rebuilds and relaunches from `master`.
 - [ ] Mobile (not in v1)
 
 ## Open questions for the user
