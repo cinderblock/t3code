@@ -101,8 +101,14 @@ All steps done on `feature/labels-focus`:
       hid 2 threads and kept the open one; settling both work threads switched it to "clear" and
       the rest came back; Blocked on a thread… set a block, both threads show the link; a cycle
       shows "Failed to block thread".
-- [ ] Evals for the `labels` field text on `t3_project_update` (no API key on this machine)
-- [ ] Not exercised in the browser: Settings → project Labels row, palette entries
+- [ ] Run the label evals. Cases are written and build (`evals/mcp-tool-use/cases/labels.ndjson`,
+      `bc959fcd66`); running them needs `ANTHROPIC_API_KEY` (no `.env`, no Codex proxy here). From
+      `evals/`: `node --env-file-if-exists=../.env mcp-tool-use/run.ts --case
+      label-thread-not-project,unlabel-thread,project-label-keeps-existing --out runs/labels`
+- [x] Browser pass (2026-11-09 ~11:30 AM PST): Settings → project Labels row adds and removes a
+      label (`garden`), and the focus bar follows; palette "Focus on personal" and "Focus on work"
+      switch focus, and "Stop focusing" is listed. Settings copy said "project label" and "other
+      projects"; fixed in `a227c5f933`.
 - [x] Merged into `master` as `88f5282771` (2026-11-07 ~12:10 AM PST). Upstream's 11-06 merge added three
       project fixtures without `labels`; fixed in the merge commit. The running idle-restart watcher
       (pid 14976, `C:	emp	3runs
@@ -111,7 +117,8 @@ All steps done on `feature/labels-focus`:
 
 ## Open questions for the user
 
-1. Evals for the `t3_project_update` and `t3_thread_organize` label text need an API key.
+1. Evals for the label text need an Anthropic API key. Asked through the secret card on
+   2026-11-09; no answer yet.
 
 - Focus "waiting" is now global (every listed thread, ignoring the sidebar's project and host
   filters), so the sidebar and notifications agree. Before, it was the sidebar's Active section.
@@ -120,9 +127,15 @@ All steps done on `feature/labels-focus`:
   while a `work` one toasted "Thread completed" (in-app toasts are off by default in the dev
   profile; turned on for the test, then back off); a `personal` thread label on a `work-api`
   thread took it out of `work` focus.
-- In the Browser panel, a second Enter in the labels input did not reach React while the field
-  showed a datalist suggestion; calling the handler directly worked, and blur also adds. Not
-  reproduced by hand; watch for it in real use.
+- The "Enter does nothing in the labels field" quirk is the test tool, not the app: in a hidden
+  Browser-panel tab, `preview_act press` delivers no keydown at all (Enter, Comma and Tab all left a
+  capture-phase document listener empty), while `type` still inserts text. A dispatched Enter
+  keydown adds the label.
+- A project group with a checkout on an offline machine refuses label edits with "Connect <machine>
+  and try again", like renaming. The dev data's `server` group has one on Noook.
+- The dev server restarted about 40 times in its first five minutes on "Change detected" for files
+  whose mtimes were a day old (watch noise on a fresh start), so wait for the log to go quiet
+  before testing.
 
 ## Things not to do
 
