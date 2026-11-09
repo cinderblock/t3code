@@ -88,7 +88,7 @@ turn focus on with the last label, or off.
 
 Focus bends for priority:
 
-- **High** priority threads from other projects still show. Turn this off in
+- **High** priority threads without the label still show. Turn this off in
   **Settings → General → Focus: high priority shows through**.
 - **Low** priority marks a thread as a distraction. It stays hidden while you focus, whatever else
   is going on.

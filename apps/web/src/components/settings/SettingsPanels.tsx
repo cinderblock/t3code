@@ -976,7 +976,7 @@ export function GeneralSettingsPanel() {
 
         <SettingsRow
           {...searchableSetting("focus-punch-through")}
-          description="While the sidebar focuses on one project label, high-priority threads from other projects still show. Low priority marks a thread as a distraction: it stays hidden."
+          description="While the sidebar focuses on one label, high-priority threads without it still show. Low priority marks a thread as a distraction: it stays hidden."
           resetAction={
             settings.sidebarFocusPunchThrough !==
             DEFAULT_UNIFIED_SETTINGS.sidebarFocusPunchThrough ? (
@@ -1003,7 +1003,7 @@ export function GeneralSettingsPanel() {
 
         <SettingsRow
           {...searchableSetting("focus-bleed-through")}
-          description="While nothing in the focused label needs you, because its threads are working, parked or settled, threads from other projects show too. Low priority threads stay hidden."
+          description="While nothing in the focused label needs you, because its threads are working, parked or settled, threads without it show too. Low priority threads stay hidden."
           resetAction={
             settings.sidebarFocusBleedThrough !==
             DEFAULT_UNIFIED_SETTINGS.sidebarFocusBleedThrough ? (
