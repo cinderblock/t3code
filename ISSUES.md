@@ -177,3 +177,15 @@ not this fork's.
 `checkedAt: new Date(failedAtMs + minutesAfterFailure * 60_000).toISOString()`.
 It arrived with `e09c852ed9` (resume usage-limited threads early), probably that thread's work
 in progress. It doesn't block the desktop build, but every typecheck reports it until it's fixed.
+
+## Two device-manager tests in the MCP tool-use eval fail on `master`
+
+`vp test run evals/mcp-tool-use/run.test.ts` fails 2 of 472 on `master` (`053c81fdfd`, Windows):
+
+- "fleet case worlds survive decoding and reach the product-backed runner":
+  `expected '' to include 'SESSION_NOT_FOUND'` (`run.test.ts:3824`)
+- "R12 OWN-01 protects occupied panel sessions from selected and wildcard shutdowns":
+  `the given combination of arguments (undefined and string) is invalid` (`run.test.ts:3965`)
+
+Found while adding the label cases; they fail the same without them. CI runs these grader tests,
+so it either fails there too or this is Windows-only.
