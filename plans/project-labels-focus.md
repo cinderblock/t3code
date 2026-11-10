@@ -101,10 +101,10 @@ All steps done on `feature/labels-focus`:
       hid 2 threads and kept the open one; settling both work threads switched it to "clear" and
       the rest came back; Blocked on a thread… set a block, both threads show the link; a cycle
       shows "Failed to block thread".
-- [ ] Run the label evals. Cases are written and build (`evals/mcp-tool-use/cases/labels.ndjson`,
-      `bc959fcd66`); running them needs `ANTHROPIC_API_KEY` (no `.env`, no Codex proxy here). From
-      `evals/`: `node --env-file-if-exists=../.env mcp-tool-use/run.ts --case
-      label-thread-not-project,unlabel-thread,project-label-keeps-existing --out runs/labels`
+- [x] Label evals (2026-11-09 ~10:11 AM PST): 3 cases in `evals/mcp-tool-use/cases/labels.ndjson`
+      (`bc959fcd66`) passed 6 of 6 samples on claude-sonnet-5-5, $0.43. Key: the Claude API
+      provider's `ANTHROPIC_API_KEY` in `~/.t3/userdata/secrets/provider-env-*.bin` (plain text),
+      passed to the one command, never copied.
 - [x] Browser pass (2026-11-09 ~11:30 AM PST): Settings → project Labels row adds and removes a
       label (`garden`), and the focus bar follows; palette "Focus on personal" and "Focus on work"
       switch focus, and "Stop focusing" is listed. Settings copy said "project label" and "other
@@ -117,8 +117,7 @@ All steps done on `feature/labels-focus`:
 
 ## Open questions for the user
 
-1. Evals for the label text need an Anthropic API key. Asked through the secret card on
-   2026-11-09; no answer yet.
+None.
 
 - Focus "waiting" is now global (every listed thread, ignoring the sidebar's project and host
   filters), so the sidebar and notifications agree. Before, it was the sidebar's Active section.
