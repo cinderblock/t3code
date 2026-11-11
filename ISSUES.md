@@ -189,3 +189,12 @@ in progress. It doesn't block the desktop build, but every typecheck reports it 
 
 Found while adding the label cases; they fail the same without them. CI runs these grader tests,
 so it either fails there too or this is Windows-only.
+
+## `AgentContextBudget.test.ts` fails on `master`: MCP tool list over budget
+
+`apps/server/src/provider/AgentContextBudget.test.ts` ("agent context matches the committed
+budget") fails on `master` at `a02385b17a` (2026-11-10 ~4:15 PM PST (00:15Z)):
+`mcpToolListJsonBytes` measures 50315 against 49917 in `agentContextBudget.json`. Some recent MCP
+tool description or schema change (likely the labels work) grew the list without updating the
+budget. Per the test message, run the evals that cover the changed text before either trimming it
+or raising the budget.
