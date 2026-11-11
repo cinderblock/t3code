@@ -96,7 +96,13 @@ agent's question.
 
 - [x] Scoping, codebase survey (2026-11-10)
 - [x] Steps 1–5: unit tests pass (4), web typecheck passes, format and lint clean
-- [ ] Step 6: browser pass at phone width, then user docs
+- [x] Merged into `master` as `677cf5af91` (2026-11-10 ~4:46 PM PST (00:46Z)); worktree dev server
+      stopped.
+- [x] Idle restart watcher started 2026-11-10 4:47 PM PST (00:47Z), pid 53336, via WMI; log
+      `C:	emp	3runs
+  estart-when-idle.log`. It waits for every thread to go idle, then
+      rebuilds `master` and relaunches the app.
+- [ ] Step 6: check `/now` in the relaunched app (phone width), then user docs
 
 ## Open questions for the user
 
