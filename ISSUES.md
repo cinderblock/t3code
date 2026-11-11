@@ -198,3 +198,18 @@ budget") fails on `master` at `a02385b17a` (2026-11-10 ~4:15 PM PST (00:15Z)):
 tool description or schema change (likely the labels work) grew the list without updating the
 budget. Per the test message, run the evals that cover the changed text before either trimming it
 or raising the budget.
+
+## macOS: quitting with every window closed skips the active-threads warning
+
+Not planned on this fork (we don't ship macOS); noted for anyone who picks it up.
+
+On macOS, closing the last window leaves T3 running in the Dock with its backend up, so threads
+keep working (including ones started from mobile or another client). Cmd-Q from the Dock or menu
+bar then quits without the "threads are still working" warning added in `f905056df2`, because the
+active-work list comes from the main window's renderer and is dropped when that window closes
+(`apps/desktop/src/ipc/methods/quitGuard.ts` → `DesktopQuitGuard.forgetSender`).
+
+Suggested fix: when no window is open, show a dedicated small pop-up window for the warning
+instead of reopening the main window, so the app doesn't reload every thread just to ask. The
+main process needs the active list without a renderer for that, e.g. by calling the server's
+`orchestration.listActiveWork` itself. Design notes: `plans/quit-warning-active-threads.md`.

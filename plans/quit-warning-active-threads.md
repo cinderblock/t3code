@@ -106,8 +106,9 @@ Source: Cameron's idea-du-jour capture (re-sent after an idj outage), 2026-11-10
 1. Threads waiting on an **approval** lose that pending approval when the backend shuts down
    (questions survive). Recommendation: still don't block on them, as asked, but list them in
    the dialog under a "waiting for you" note. Not yet asked.
-2. macOS with every window closed: no renderer, so no cached list → Cmd-Q quits without warning.
-   Recommendation: accept for now (Windows is the main platform).
+2. ~~macOS with every window closed~~ Resolved (Cameron, 2026-11-10): the right fix is a
+   dedicated mini pop-up window, but we don't use macOS, so it's not implemented here. Logged in
+   `ISSUES.md` for anyone picking up the fork.
 
 ## Things not to do
 
