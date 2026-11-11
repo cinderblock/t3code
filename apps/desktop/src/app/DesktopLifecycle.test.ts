@@ -2,6 +2,8 @@ import { assert, describe, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -14,6 +16,7 @@ import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopLifecycle from "./DesktopLifecycle.ts";
+import * as DesktopQuitGuard from "./DesktopQuitGuard.ts";
 import * as DesktopShutdown from "./DesktopShutdown.ts";
 import * as DesktopState from "./DesktopState.ts";
 import * as DesktopWindow from "../window/DesktopWindow.ts";
@@ -67,10 +70,15 @@ const layerElectronTheme = Layer.succeed(ElectronTheme.ElectronTheme, {
   onUpdated: () => Effect.void,
 });
 
-function layerElectronWindow(destroyAll: Effect.Effect<void> = Effect.void) {
+function layerElectronWindow(
+  destroyAll: Effect.Effect<void> = Effect.void,
+  main: Effect.Effect<Option.Option<Electron.BrowserWindow>> = Effect.die(
+    "unexpected main window read",
+  ),
+) {
   return Layer.succeed(ElectronWindow.ElectronWindow, {
     create: () => Effect.die("unexpected window creation"),
-    main: Effect.die("unexpected main window read"),
+    main,
     currentMainOrFirst: Effect.die("unexpected current window read"),
     focusedMainOrFirst: Effect.die("unexpected focused window read"),
     setMain: () => Effect.void,
@@ -133,6 +141,7 @@ describe("DesktopLifecycle", () => {
         Layer.provideMerge(layerEnvironment),
         Layer.provideMerge(DesktopShutdown.layer),
         Layer.provideMerge(DesktopState.layer),
+        Layer.provideMerge(DesktopQuitGuard.layer),
       );
 
       return Effect.scoped(
@@ -205,6 +214,7 @@ describe("DesktopLifecycle", () => {
         Layer.provideMerge(layerEnvironment),
         Layer.provideMerge(layerDesktopShutdown),
         Layer.provideMerge(DesktopState.layer),
+        Layer.provideMerge(DesktopQuitGuard.layer),
       );
 
       yield* Effect.scoped(
@@ -249,6 +259,7 @@ describe("DesktopLifecycle", () => {
         Layer.provideMerge(layerEnvironment),
         Layer.provideMerge(DesktopShutdown.layer),
         Layer.provideMerge(DesktopState.layer),
+        Layer.provideMerge(DesktopQuitGuard.layer),
       );
 
       const options = yield* Effect.gen(function* () {
@@ -292,6 +303,7 @@ describe("DesktopLifecycle", () => {
         // Nothing marks this shutdown complete, so it stays pending.
         Layer.provideMerge(DesktopShutdown.layer),
         Layer.provideMerge(DesktopState.layer),
+        Layer.provideMerge(DesktopQuitGuard.layer),
       );
 
       yield* Effect.scoped(
@@ -344,6 +356,7 @@ describe("DesktopLifecycle", () => {
         Layer.provideMerge(layerEnvironment),
         Layer.provideMerge(DesktopShutdown.layer),
         Layer.provideMerge(DesktopState.layer),
+        Layer.provideMerge(DesktopQuitGuard.layer),
       );
 
       yield* Effect.scoped(
@@ -356,6 +369,69 @@ describe("DesktopLifecycle", () => {
           appListeners.get("activate")?.();
 
           assert.equal(activationCount, 0);
+        }),
+      ).pipe(Effect.provide(layer));
+    }),
+  );
+  it.effect("asks before quitting while threads work, and quits once they finish", () =>
+    Effect.gen(function* () {
+      const appListeners = new Map<string, (...args: readonly unknown[]) => void>();
+      const dialog = yield* Queue.unbounded<boolean>();
+      const shutdownRequested = yield* Deferred.make<void>();
+      const window = {
+        isDestroyed: () => false,
+        webContents: { send: (_channel: string, open: boolean) => Queue.offerUnsafe(dialog, open) },
+      } as unknown as Electron.BrowserWindow;
+      const layerDesktopShutdown = Layer.succeed(DesktopShutdown.DesktopShutdown, {
+        request: Deferred.succeed(shutdownRequested, undefined).pipe(Effect.asVoid),
+        awaitRequest: Deferred.await(shutdownRequested),
+        markComplete: Effect.void,
+        awaitComplete: Effect.void,
+        isComplete: Effect.succeed(true),
+      });
+      const layer = DesktopLifecycle.layer.pipe(
+        Layer.provideMerge(layerElectronApp(appListeners)),
+        Layer.provideMerge(layerElectronTheme),
+        Layer.provideMerge(layerElectronWindow(Effect.void, Effect.succeedSome(window))),
+        Layer.provideMerge(layerDesktopWindow()),
+        Layer.provideMerge(
+          Layer.succeed(DesktopEnvironment.DesktopEnvironment, {
+            platform: "win32",
+            isDevelopment: false,
+          } as DesktopEnvironment.DesktopEnvironment["Service"]),
+        ),
+        Layer.provideMerge(layerDesktopShutdown),
+        Layer.provideMerge(DesktopState.layer),
+        Layer.provideMerge(DesktopQuitGuard.layer),
+      );
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const lifecycle = yield* DesktopLifecycle.DesktopLifecycle;
+          const guard = yield* DesktopQuitGuard.DesktopQuitGuard;
+          const state = yield* DesktopState.DesktopState;
+          yield* lifecycle.register;
+          yield* guard.setActiveWork(1, [
+            { environmentId: "local", threadId: "thread-1", title: "Refactor", kind: "run" },
+          ]);
+          const quit = () =>
+            appListeners.get("before-quit")?.({
+              preventDefault: () => undefined,
+            } as Electron.Event);
+
+          quit();
+          assert.isTrue(yield* Queue.take(dialog));
+          yield* guard.resolve("keep");
+          assert.isFalse(yield* Queue.take(dialog));
+          assert.isFalse(yield* Deferred.isDone(shutdownRequested));
+          assert.isFalse(yield* Ref.get(state.quitting));
+
+          quit();
+          assert.isTrue(yield* Queue.take(dialog));
+          yield* guard.setActiveWork(1, []);
+          assert.isFalse(yield* Queue.take(dialog));
+          yield* Deferred.await(shutdownRequested);
+          assert.isTrue(yield* Ref.get(state.quitting));
         }),
       ).pipe(Effect.provide(layer));
     }),

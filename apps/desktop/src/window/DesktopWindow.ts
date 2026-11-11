@@ -16,6 +16,7 @@ import * as DesktopAssets from "../app/DesktopAssets.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import { makeComponentLogger } from "../app/DesktopObservability.ts";
 import * as DesktopState from "../app/DesktopState.ts";
+import * as DesktopQuitGuard from "../app/DesktopQuitGuard.ts";
 import * as ElectronMenu from "../electron/ElectronMenu.ts";
 import { getDesktopUrl } from "../electron/ElectronProtocol.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
@@ -82,6 +83,7 @@ type WindowTitleBarOptions = Pick<
 type DesktopWindowRuntimeServices =
   | DesktopEnvironment.DesktopEnvironment
   | DesktopState.DesktopState
+  | DesktopQuitGuard.DesktopQuitGuard
   | DesktopAssets.DesktopAssets
   | DesktopAppSettings.DesktopAppSettings
   | DesktopClientSettings.DesktopClientSettings
@@ -305,6 +307,7 @@ function bindFirstRevealTrigger(
 export const make = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const desktopState = yield* DesktopState.DesktopState;
+  const quitGuard = yield* DesktopQuitGuard.DesktopQuitGuard;
   const assets = yield* DesktopAssets.DesktopAssets;
   const electronMenu = yield* ElectronMenu.ElectronMenu;
   const electronShell = yield* ElectronShell.ElectronShell;
@@ -700,9 +703,30 @@ export const make = Effect.gen(function* () {
     window.on("move", scheduleBoundsPersist);
     window.on("maximize", scheduleBoundsPersist);
     window.on("unmaximize", scheduleBoundsPersist);
-    window.on("close", () => {
+    window.on("close", (event) => {
+      // On Windows and Linux closing the main window quits; while threads work, ask first.
+      if (
+        environment.platform !== "darwin" &&
+        quitGuard.hasActiveWorkNow() &&
+        !Effect.runSyncWith(context)(Ref.get(desktopState.quitting))
+      ) {
+        event.preventDefault();
+        void runPromise(electronApp.quit);
+        return;
+      }
       runFork(flushBoundsPersist);
     });
+    if (environment.platform === "win32") {
+      // Blocking here puts T3 Code on Windows' "preventing shutdown" screen while the quit dialog asks.
+      window.on("query-session-end", (event) => {
+        if (!quitGuard.hasActiveWorkNow()) return;
+        event.preventDefault();
+        void runPromise(electronApp.quit);
+      });
+      window.on("session-end", () => {
+        void runPromise(quitGuard.endSession.pipe(Effect.andThen(electronApp.quit)));
+      });
+    }
 
     if (environment.platform === "darwin") {
       // Mouse drivers can deliver Back/Forward as macOS swipe gestures instead of buttons.

@@ -1,5 +1,6 @@
 import {
   ORCHESTRATION_V2_WS_METHODS,
+  orchestrationV2ActiveWorkKind,
   type EnvironmentId,
   type ThreadId,
   type OrchestrationGetTurnDiffResult,
@@ -28,13 +29,25 @@ import { EnvironmentRpcUnavailableError } from "../rpc/client.ts";
 import type { EnvironmentShellState } from "./shell.ts";
 import { fetchEnvironmentThreadTranscript } from "./threadTranscriptHttp.ts";
 
+/** Changes only when a shell may start or stop holding active work. */
+function activeWorkSignature(snapshot: EnvironmentShellState["snapshot"]): string {
+  if (Option.isNone(snapshot)) return "";
+  const keys: Array<string> = [];
+  for (const thread of snapshot.value.threads) {
+    const kind = orchestrationV2ActiveWorkKind(thread);
+    if (kind !== null)
+      keys.push(`${thread.id}:${kind}:${thread.activeRunId ?? thread.latestRunId}`);
+  }
+  return keys.sort().join(",");
+}
+
 export function createOrchestrationEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | HttpClient.HttpClient | R, E>,
   options: {
     /** Re-checks `threadTitles` when one of their threads leaves the shell. */
     readonly shellState?: (
       environmentId: EnvironmentId,
-    ) => Atom.Atom<Pick<EnvironmentShellState, "removedAt">>;
+    ) => Atom.Atom<Pick<EnvironmentShellState, "removedAt" | "snapshot">>;
     /** Runs on each turn-range and full-thread diff the server answers. */
     readonly onCheckpointDiffAnswer?: QueryAnswerHandler<
       { readonly ignoreWhitespace?: boolean },
@@ -62,6 +75,18 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
           const { removedAt } = get(state);
           return Math.max(-1, ...input.threadIds.map((threadId) => removedAt.get(threadId) ?? -1));
         });
+      },
+    }),
+    activeWork: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:orchestration:active-work",
+      tag: ORCHESTRATION_V2_WS_METHODS.listActiveWork,
+      staleTimeMs: 0,
+      idleTtlMs: 0,
+      // Shell updates stream constantly during a run; only a change in what may be active re-asks.
+      refreshTrigger: ({ environmentId }) => {
+        if (shellState === undefined) return undefined;
+        const state = shellState(environmentId);
+        return Atom.make((get) => activeWorkSignature(get(state).snapshot));
       },
     }),
     threadTranscript: createEnvironmentCommand(runtime, {

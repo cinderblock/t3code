@@ -1,8 +1,10 @@
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
@@ -13,6 +15,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import { makeComponentLogger } from "./DesktopObservability.ts";
+import * as DesktopQuitGuard from "./DesktopQuitGuard.ts";
 import * as DesktopShutdown from "./DesktopShutdown.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
@@ -20,6 +23,7 @@ import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopState from "./DesktopState.ts";
 import * as DesktopWindow from "../window/DesktopWindow.ts";
+import { QUIT_CONFIRM_CHANNEL } from "../ipc/channels.ts";
 
 export class DesktopLifecycleRelaunchError extends Schema.TaggedError<DesktopLifecycleRelaunchError>()(
   "DesktopLifecycleRelaunchError",
@@ -43,10 +47,11 @@ export type DesktopLifecycleRuntimeServices =
 
 type DesktopLifecycleRegistrationServices =
   | DesktopLifecycleRuntimeServices
+  | DesktopQuitGuard.DesktopQuitGuard
   | ElectronWindow.ElectronWindow;
 
 /**
- * @effect-expect-leaking DesktopEnvironment | DesktopShutdown | DesktopState | DesktopWindow | ElectronApp | ElectronTheme | ElectronWindow
+ * @effect-expect-leaking DesktopEnvironment | DesktopQuitGuard | DesktopShutdown | DesktopState | DesktopWindow | ElectronApp | ElectronTheme | ElectronWindow
  */
 export class DesktopLifecycle extends Context.Service<
   DesktopLifecycle,
@@ -100,7 +105,7 @@ const requestDesktopShutdownAndWait = Effect.fn("desktop.lifecycle.requestShutdo
 );
 
 interface QuitState {
-  phase: "running" | "waiting" | "allowed";
+  phase: "running" | "confirming" | "waiting" | "allowed";
   waitingSinceNanos: bigint;
 }
 
@@ -135,6 +140,36 @@ const exitIfShutdownStalled = Effect.fn("desktop.lifecycle.exitIfShutdownStalled
   yield* electronApp.exit(0);
 });
 
+const sendQuitConfirm = (window: Electron.BrowserWindow, open: boolean) => {
+  if (!window.isDestroyed()) window.webContents.send(QUIT_CONFIRM_CHANNEL, open);
+};
+
+const revealQuitConfirm = Effect.fn("desktop.lifecycle.revealQuitConfirm")(function* () {
+  const electronWindow = yield* ElectronWindow.ElectronWindow;
+  const window = yield* electronWindow.main;
+  if (Option.isNone(window) || window.value.isDestroyed()) return Option.none();
+  yield* electronWindow.reveal(window.value);
+  sendQuitConfirm(window.value, true);
+  return window;
+});
+
+// Quitting stops every thread working on a backend this app hosts, so ask first while any are.
+const confirmQuit = Effect.fn("desktop.lifecycle.confirmQuit")(function* () {
+  const guard = yield* DesktopQuitGuard.DesktopQuitGuard;
+  const pending = yield* guard.beginConfirm;
+  if (yield* Deferred.isDone(pending)) return yield* Deferred.await(pending);
+  const window = yield* revealQuitConfirm();
+  if (Option.isNone(window)) {
+    yield* guard.resolve("quit");
+    return yield* Deferred.await(pending);
+  }
+  yield* logLifecycleInfo("quit waits on the user while threads are working");
+  const decision = yield* Deferred.await(pending);
+  sendQuitConfirm(window.value, false);
+  yield* logLifecycleInfo("quit confirmation settled", { decision });
+  return decision;
+});
+
 function handleBeforeQuit(
   event: Electron.Event,
   runEffect: <A, E>(
@@ -158,10 +193,21 @@ function handleBeforeQuit(
     void runEffect(exitIfShutdownStalled(quit, "before-quit"));
     return;
   }
+  if (quit.phase === "confirming") {
+    void runEffect(revealQuitConfirm().pipe(Effect.asVoid));
+    return;
+  }
+  quit.phase = "confirming";
+  let kept = false;
   void runEffect(
     Effect.gen(function* () {
       const state = yield* DesktopState.DesktopState;
       const electronWindow = yield* ElectronWindow.ElectronWindow;
+      if ((yield* confirmQuit()) === "keep") {
+        kept = true;
+        quit.phase = "running";
+        return;
+      }
       yield* startWaitingForShutdown(quit);
       yield* Ref.set(state.quitting, true);
       yield* logLifecycleInfo("before-quit received");
@@ -174,6 +220,7 @@ function handleBeforeQuit(
       );
     }).pipe(Effect.withSpan("desktop.lifecycle.beforeQuit")),
   ).finally(() => {
+    if (kept) return;
     quit.phase = "allowed";
     void runEffect(
       Effect.gen(function* () {
@@ -193,6 +240,16 @@ function quitFromSignal(
 ): void {
   if (quit.phase === "waiting") {
     void runEffect(exitIfShutdownStalled(quit, signal));
+    return;
+  }
+  // A signal cannot answer a dialog; it settles a pending one as quit.
+  if (quit.phase === "confirming") {
+    void runEffect(
+      Effect.gen(function* () {
+        const guard = yield* DesktopQuitGuard.DesktopQuitGuard;
+        yield* guard.resolve("quit");
+      }),
+    );
     return;
   }
   void runEffect(

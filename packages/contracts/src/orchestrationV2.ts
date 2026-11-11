@@ -3683,6 +3683,7 @@ export const ORCHESTRATION_V2_WS_METHODS = {
   getArchivedShellSnapshot: "orchestration.getArchivedShellSnapshot",
   getThreadFamily: "orchestration.getThreadFamily",
   getThreadTitles: "orchestration.getThreadTitles",
+  listActiveWork: "orchestration.listActiveWork",
   getWorktreeThreadIds: "orchestration.getWorktreeThreadIds",
   getOlderSettledThreads: "orchestration.getOlderSettledThreads",
   getThreadProjection: "orchestration.getThreadProjection",
@@ -3813,6 +3814,35 @@ export const OrchestrationV2GetThreadTitlesInput = Schema.Struct({
 
 /** Titles of the requested threads that exist, archived ones included. Deleted and unknown ids are absent. */
 export const OrchestrationV2ThreadTitles = Schema.Record(ThreadId, Schema.String);
+
+/**
+ * A thread whose work stops when this server shuts down: a run that is not waiting on the user,
+ * or background tasks still running. Runs started by scheduled tasks are left out.
+ */
+export const OrchestrationV2ActiveWorkThread = Schema.Struct({
+  threadId: ThreadId,
+  projectId: ProjectId,
+  title: Schema.String,
+  kind: Schema.Literals(["run", "background"]),
+});
+export type OrchestrationV2ActiveWorkThread = typeof OrchestrationV2ActiveWorkThread.Type;
+
+export const OrchestrationV2ActiveWork = Schema.Struct({
+  threads: Schema.Array(OrchestrationV2ActiveWorkThread),
+});
+export type OrchestrationV2ActiveWork = typeof OrchestrationV2ActiveWork.Type;
+
+/** Waiting on the user is not active: a shutdown keeps the question for the next start. */
+export function orchestrationV2ActiveWorkKind(
+  shell: Pick<
+    OrchestrationV2ThreadShell,
+    "activityRunStatus" | "pendingRuntimeRequest" | "pendingBackgroundTasks"
+  >,
+): OrchestrationV2ActiveWorkThread["kind"] | null {
+  if (shell.activityRunStatus != null && shell.pendingRuntimeRequest === null) return "run";
+  if ((shell.pendingBackgroundTasks?.length ?? 0) > 0) return "background";
+  return null;
+}
 
 export const OrchestrationV2GetWorktreeThreadIdsInput = Schema.Struct({
   worktreePath: TrimmedNonEmptyString,
@@ -4339,6 +4369,10 @@ export const OrchestrationV2RpcSchemas = {
   getThreadTitles: {
     input: OrchestrationV2GetThreadTitlesInput,
     output: OrchestrationV2ThreadTitles,
+  },
+  listActiveWork: {
+    input: Schema.Struct({}),
+    output: OrchestrationV2ActiveWork,
   },
   getWorktreeThreadIds: {
     input: OrchestrationV2GetWorktreeThreadIdsInput,

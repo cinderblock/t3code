@@ -42,6 +42,16 @@ export type QuitShortcutHintEvent =
   | { readonly state: "down"; readonly mode: Exclude<QuitConfirmationMode, "direct"> }
   | { readonly state: "up" };
 
+/** A thread on an environment this desktop app hosts, whose work stops if the app quits. */
+export interface DesktopActiveWorkThread {
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly title: string;
+  readonly kind: "run" | "background";
+}
+
+export type DesktopQuitDecision = "keep" | "quit";
+
 export interface ContextMenuItemSchemaType {
   readonly id: string;
   readonly label: string;
@@ -1132,6 +1142,11 @@ export interface DesktopBridge {
   onMenuAction: (listener: (action: string) => void) => () => void;
   onSnapShotEvent: (listener: (event: DesktopSnapShotEvent) => void) => () => void;
   onQuitShortcut: (listener: (event: QuitShortcutHintEvent) => void) => () => void;
+  /** Replaces this window's report of active work on desktop-hosted environments. */
+  setActiveWork: (threads: ReadonlyArray<DesktopActiveWorkThread>) => Promise<void>;
+  /** Fires with true when a quit waits on the user because threads are working, false when it is settled. */
+  onQuitConfirm: (listener: (open: boolean) => void) => () => void;
+  resolveQuitConfirm: (decision: DesktopQuitDecision) => Promise<void>;
   getWindowFullscreenState: () => boolean;
   onWindowFullscreenStateChange: (listener: (fullscreen: boolean) => void) => () => void;
   getWindowZoomFactor: () => number;

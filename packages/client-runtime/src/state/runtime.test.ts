@@ -1039,10 +1039,12 @@ describe("environment query lifecycle", () => {
             },
           } as unknown as RpcSession.RpcSession,
         });
-        const shellState = Atom.make<Pick<EnvironmentShellState, "removedAt">>({
+        const shellState = Atom.make<Pick<EnvironmentShellState, "removedAt" | "snapshot">>({
           removedAt: new Map(),
+          snapshot: Option.none(),
         }).pipe(Atom.keepAlive);
         const removed = (entries: ReadonlyArray<readonly [string, number]>) => ({
+          snapshot: Option.none(),
           removedAt: new Map(entries.map(([id, sequence]) => [ThreadId.make(id), sequence])),
         });
         // Thread titles never use the HTTP client.

@@ -259,6 +259,18 @@ contextBridge.exposeInMainWorld("desktopBridge", {
       ipcRenderer.removeListener(IpcChannels.QUIT_SHORTCUT_CHANNEL, wrappedListener);
     };
   },
+  setActiveWork: (threads) => ipcRenderer.invoke(IpcChannels.SET_ACTIVE_WORK_CHANNEL, threads),
+  onQuitConfirm: (listener) => {
+    const wrappedListener = (_event: Electron.IpcRendererEvent, open: unknown) => {
+      if (typeof open === "boolean") listener(open);
+    };
+    ipcRenderer.on(IpcChannels.QUIT_CONFIRM_CHANNEL, wrappedListener);
+    return () => {
+      ipcRenderer.removeListener(IpcChannels.QUIT_CONFIRM_CHANNEL, wrappedListener);
+    };
+  },
+  resolveQuitConfirm: (decision) =>
+    ipcRenderer.invoke(IpcChannels.RESOLVE_QUIT_CONFIRM_CHANNEL, decision),
   getWindowFullscreenState: () =>
     ipcRenderer.sendSync(IpcChannels.GET_WINDOW_FULLSCREEN_STATE_CHANNEL) === true,
   getWindowZoomFactor: () => webFrame.getZoomFactor(),

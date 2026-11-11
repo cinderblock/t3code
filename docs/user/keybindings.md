@@ -208,4 +208,9 @@ keyboard repeat; if repeat is disabled, use two presses or the application menu.
 
 Change **Settings → General → Confirmations → Quit shortcut** to **Direct** for a
 single press or **Double press** for two presses only. Choosing **Quit** from the
-application menu always quits immediately.
+application menu skips the shortcut confirmation.
+
+However you quit, including closing the window on Windows and Linux, T3 Code asks first while
+threads on this computer are still working. The list updates as they finish, and the app quits
+on its own once none are left. Threads waiting for your answer and scheduled task runs don't
+hold the quit.

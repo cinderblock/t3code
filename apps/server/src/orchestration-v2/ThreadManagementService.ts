@@ -19,6 +19,8 @@ import {
   type OrchestrationV2ForceStopThreadInput,
   type OrchestrationV2ForceStopThreadResult,
   type ModelSelection,
+  type OrchestrationV2ActiveWorkThread,
+  orchestrationV2ActiveWorkKind,
   type OrchestrationV2Actor,
   type OrchestrationV2Command,
   type OrchestrationV2GetTurnItemResult,
@@ -424,6 +426,11 @@ export interface ThreadManagementServiceShape {
   readonly getThreadShell: Orchestrator.OrchestratorV2["Service"]["getThreadShell"];
   readonly listAppOwnedChildThreadIds: Orchestrator.OrchestratorV2["Service"]["listAppOwnedChildThreadIds"];
   readonly getThreadTitles: Orchestrator.OrchestratorV2["Service"]["getThreadTitles"];
+  /** Threads whose work a server shutdown would cut short. */
+  readonly listActiveWork: () => Effect.Effect<
+    ReadonlyArray<OrchestrationV2ActiveWorkThread>,
+    Orchestrator.OrchestratorV2Error
+  >;
   /** Omit `projectId` to list every project's threads. Side chats are never listed. */
   readonly listProjectThreads: (input: {
     readonly projectId?: ProjectId | undefined;
@@ -511,6 +518,9 @@ export function isActiveRun(run: OrchestrationV2Run): boolean {
     run.status === "waiting"
   );
 }
+
+// Restart and usage-limit continuations carry their own message, so follow them to the original.
+const MAX_CONTINUATION_HOPS = 8;
 
 export function isTerminalRunStatus(
   status: OrchestrationV2Run["status"],
@@ -811,6 +821,49 @@ const make = Effect.gen(function* () {
             ),
         ),
       );
+
+  const startedByScheduledTask = Effect.fn("ThreadManagementService.startedByScheduledTask")(
+    function* (threadId: ThreadId, runId: RunId) {
+      let current = runId;
+      for (let hop = 0; hop < MAX_CONTINUATION_HOPS; hop++) {
+        const { runs } = yield* orchestrator.getThreadRecords(threadId, ["runs"], {
+          runIds: [current],
+        });
+        const run = runs.find((candidate) => candidate.id === current);
+        if (run === undefined) return false;
+        const source = run.restartContinuationOfRunId ?? run.usageLimitContinuationOfRunId;
+        if (source !== undefined) {
+          current = source;
+          continue;
+        }
+        const { messages } = yield* orchestrator.getThreadRecords(threadId, ["messages"], {
+          messageIds: [run.userMessageId],
+        });
+        return messages.some(
+          (message) => message.id === run.userMessageId && message.scheduledTaskId !== undefined,
+        );
+      }
+      return false;
+    },
+  );
+
+  const listActiveWork: ThreadManagementServiceShape["listActiveWork"] = Effect.fn(
+    "ThreadManagementService.listActiveWork",
+  )(function* () {
+    const index = yield* orchestrator.listActiveShellIndex();
+    const threadIds = index.filter((entry) => entry.mayBeLive).map((entry) => entry.id);
+    if (threadIds.length === 0) return [];
+    const snapshot = yield* orchestrator.getShellSnapshot({ location: "active", threadIds });
+    const work: Array<OrchestrationV2ActiveWorkThread> = [];
+    for (const shell of snapshot.threads) {
+      const kind = orchestrationV2ActiveWorkKind(shell);
+      if (kind === null) continue;
+      const runId = shell.activeRunId ?? shell.latestRunId;
+      if (runId !== null && (yield* startedByScheduledTask(shell.id, runId))) continue;
+      work.push({ threadId: shell.id, projectId: shell.projectId, title: shell.title, kind });
+    }
+    return work;
+  });
 
   const sendToThread: ThreadManagementServiceShape["sendToThread"] = Effect.fn(
     "ThreadManagementService.sendToThread",
@@ -1609,6 +1662,7 @@ const make = Effect.gen(function* () {
       },
     ),
     getThreadTitles: orchestrator.getThreadTitles,
+    listActiveWork,
     listProjectThreads,
     sendToThread,
     assertProviderInstanceEnabled,

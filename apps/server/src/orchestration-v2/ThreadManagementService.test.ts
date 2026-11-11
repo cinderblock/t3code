@@ -873,3 +873,105 @@ it.effect("Force stop refuses once a newer run has started, before killing anyth
     expect(killed).toBe(false);
   }),
 );
+
+it.effect("listActiveWork lists work a shutdown would cut, but not scheduled runs", () => {
+  const projectId = ProjectId.make("project:thread-management:active-work");
+  const thread = (name: string) => ThreadId.make(`thread:active-work:${name}`);
+  const run = (name: string) => RunId.make(`run:active-work:${name}`);
+  const shell = (
+    name: string,
+    fields: {
+      readonly activityRunStatus?: "running" | "waiting" | null;
+      readonly pendingRuntimeRequest?: object | null;
+      readonly pendingBackgroundTasks?: ReadonlyArray<object>;
+      readonly runId?: RunId | null;
+    },
+  ) => ({
+    id: thread(name),
+    projectId,
+    title: name,
+    activityRunStatus: fields.activityRunStatus ?? null,
+    pendingRuntimeRequest: fields.pendingRuntimeRequest ?? null,
+    pendingBackgroundTasks: fields.pendingBackgroundTasks ?? [],
+    activeRunId: fields.activityRunStatus == null ? null : (fields.runId ?? null),
+    latestRunId: fields.runId ?? null,
+  });
+  const shells = [
+    shell("working", { activityRunStatus: "running", runId: run("working") }),
+    shell("approval", {
+      activityRunStatus: "waiting",
+      pendingRuntimeRequest: { kind: "approval" },
+      runId: run("approval"),
+    }),
+    shell("background", {
+      pendingBackgroundTasks: [{ taskId: "task", kind: "command" }],
+      runId: run("background"),
+    }),
+    shell("scheduled", { activityRunStatus: "running", runId: run("scheduled") }),
+    shell("scheduled-resumed", {
+      activityRunStatus: "running",
+      runId: run("scheduled-resumed"),
+    }),
+    shell("idle", { runId: run("idle") }),
+  ];
+  const runs: Record<
+    string,
+    { id: RunId; userMessageId: MessageId; restartContinuationOfRunId?: RunId }
+  > = {
+    [run("working")]: { id: run("working"), userMessageId: MessageId.make("message:working") },
+    [run("background")]: {
+      id: run("background"),
+      userMessageId: MessageId.make("message:background"),
+    },
+    [run("scheduled")]: {
+      id: run("scheduled"),
+      userMessageId: MessageId.make("message:scheduled"),
+    },
+    [run("scheduled-resumed")]: {
+      id: run("scheduled-resumed"),
+      userMessageId: MessageId.make("message:resumed"),
+      restartContinuationOfRunId: run("scheduled"),
+    },
+  };
+  const layerTest = ThreadManagementService.layer.pipe(
+    Layer.provide(Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({})),
+    Layer.provide(
+      Layer.mock(Orchestrator.OrchestratorV2)({
+        listActiveShellIndex: () =>
+          Effect.succeed([
+            ...shells.map((entry) => ({ id: entry.id, mayBeLive: true })),
+            {
+              id: thread("settled"),
+              mayBeLive: false,
+            },
+          ] as never),
+        getShellSnapshot: (options) =>
+          Effect.succeed({
+            threads: shells.filter((entry) => options?.threadIds?.includes(entry.id)),
+          } as never),
+        getThreadRecords: (_threadId, _fields, filter) =>
+          Effect.succeed({
+            runs: (filter?.runIds ?? []).flatMap((id) => runs[id] ?? []),
+            messages: (filter?.messageIds ?? []).map((id) => ({
+              id,
+              ...(id === MessageId.make("message:scheduled")
+                ? { scheduledTaskId: "scheduled-task:nightly" }
+                : {}),
+            })),
+          } as never),
+      }),
+    ),
+    Layer.provide(ServerSettings.layerTest()),
+    Layer.provide(layerReceiptsTest),
+  );
+
+  return Effect.gen(function* () {
+    const service = yield* ThreadManagementService.ThreadManagementService;
+    const work = yield* service.listActiveWork();
+
+    expect(work).toEqual([
+      { threadId: thread("working"), projectId, title: "working", kind: "run" },
+      { threadId: thread("background"), projectId, title: "background", kind: "background" },
+    ]);
+  }).pipe(Effect.provide(layerTest));
+});
