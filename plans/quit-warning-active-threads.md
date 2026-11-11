@@ -92,7 +92,14 @@ Source: Cameron's idea-du-jour capture (re-sent after an idj outage), 2026-11-10
       (`UsageLimitRecoveryWorker.test.ts` `new Date()`)
 - [x] User doc: `docs/user/keybindings.md` quit section
 - [x] Commit implementation
-- [ ] Isolated desktop test run (separate userdata, hidden desktop, never the live instance) ← current
+- [x] Isolated desktop test run (2026-11-10, 4:55–5:09 PM PST (00:55–01:09Z)), built from
+      `f905056df2` in a throwaway worktree, on a hidden Windows desktop:
+  1. Quit with one thread working: dialog listed it, app stayed up.
+  2. Keep open: dialog closed, window and thread kept running.
+  3. Window close (X / Alt+F4 path): intercepted, dialog shown, window not closed.
+  4. Quit anyway: app, backend and mock agent all exited cleanly, no orphans.
+  5. Live update + auto-quit: dialog went 3 → 1 as two threads finished, then the app quit on
+     its own when the last run ended (`quit confirmation settled`, `decision: quit`).
 
 ## Open questions for the user
 
@@ -105,4 +112,28 @@ Source: Cameron's idea-du-jour capture (re-sent after an idj outage), 2026-11-10
 ## Things not to do
 
 - Don't quit/restart the live T3 instance to test; use an isolated instance.
+- Don't build in the main checkout: the live T3 runs from its `dist-electron/main.cjs` and
+  `apps/server/dist/bin.mjs` (`vp run start:desktop`). Build in the test worktree.
+- Don't use `apps/desktop/scripts/start-electron.mjs` for tests: it pins `--user-data-dir` to the
+  real `%APPDATA%\t3code` profile.
+
+## Isolated test setup
+
+- Worktree `C:\Users\camer\git\t3code-quit-test` (detached at `f905056df2`), built with
+  `vp run build:desktop`. Remove with `git worktree remove` when done.
+- Harness in the session scratchpad `e2e/`: `HiddenLaunch.ps1` starts Electron on a separate
+  Windows desktop (`CreateDesktop` + `STARTUPINFO.lpDesktop`), so nothing appears on screen;
+  `driver.mjs` evaluates in the main process (`--inspect=9334`) or renderer
+  (`--remote-debugging-port=9333`); `agent-slow.mjs` / `agent-long.mjs` wrap the mock ACP agent
+  with a 40 s / 10 min `T3_ACP_PROMPT_DELAY_MS`.
+- State: scratch `T3CODE_HOME`, `--user-data-dir` **and `APPDATA`**. The app sets its userData
+  path from `APPDATA` (`DesktopUserData.resolveUserDataPath`), ignoring `--user-data-dir`; without
+  the `APPDATA` override the test instance hit the live app's single-instance lock and exited
+  (`process_singleton_win … Lock file can not be created`). The app-control pipe name derives
+  from `T3CODE_HOME`.
+- The launcher must keep running until Electron exits (`-Hold`); a launch whose PowerShell exited
+  right away died within seconds.
+- After a quit, restart continuation resumes interrupted runs on the next start (seen with the
+  10-minute mock run). The mock agent's `T3_ACP_PROMPT_DELAY_MS` ignores Stop, so that run had to
+  finish on its own.
 - Don't `git stash`, `checkout --`, or `reset --hard` in this shared tree.
