@@ -66,6 +66,7 @@ import {
   FolderGit2Icon,
   FolderIcon,
   FolderPlusIcon,
+  InboxIcon,
   MessageSquareDashedIcon,
   LinkIcon,
   MessageSquareIcon,
@@ -1635,6 +1636,18 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
+
+  actionItems.push({
+    kind: "action",
+    value: "action:now",
+    searchTerms: ["now", "summary", "overview", "waiting", "attention", "approvals", "questions"],
+    title: "Open Now",
+    description: "What needs you, what finished, and what is running",
+    icon: <InboxIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/now" });
+    },
+  });
 
   actionItems.push({
     kind: "action",
