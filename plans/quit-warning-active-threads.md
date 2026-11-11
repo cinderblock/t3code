@@ -103,9 +103,9 @@ Source: Cameron's idea-du-jour capture (re-sent after an idj outage), 2026-11-10
 
 ## Open questions for the user
 
-1. Threads waiting on an **approval** lose that pending approval when the backend shuts down
-   (questions survive). Recommendation: still don't block on them, as asked, but list them in
-   the dialog under a "waiting for you" note. Not yet asked.
+1. ~~Threads waiting on an approval~~ Resolved (Cameron, 2026-11-10): no, don't list them in the
+   warning. They neither hold the quit nor appear in it, even though quitting cancels the pending
+   approval.
 2. ~~macOS with every window closed~~ Resolved (Cameron, 2026-11-10): the right fix is a
    dedicated mini pop-up window, but we don't use macOS, so it's not implemented here. Logged in
    `ISSUES.md` for anyone picking up the fork.
