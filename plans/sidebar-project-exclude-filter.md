@@ -51,7 +51,8 @@ Requested 2026-11-11. Two asks:
        menu tests (28 pass). Browser pass done (see findings).
 6. [x] Committed `4dde46b5c1` (hide projects) and `72963137bf` (restyle), merged into
        `master` as `d261c6090c` (2026-11-11 ~10:15 PM PST).
-7. [ ] Relaunch the live app from `master` to pick it up (user's call).
+7. [x] Relaunch: `restart-t3-when-idle.ps1` started 2026-11-12 (watcher pid 39500); it
+       relaunches once every thread is idle. Log: `C:\temp\t3runs\restart-when-idle.log`.
 
 ## Findings / gotchas
 
@@ -80,12 +81,11 @@ Requested 2026-11-11. Two asks:
 - [x] Restyled host and label rows
 - [x] Docs
 - [x] Merged into `master`
-- [ ] Live app relaunched (waiting on the user)
+- [x] Idle relaunch queued (the user says this is always safe to run without asking)
 
 ## Open questions for the user
 
-1. Relaunch the live app now to pick this up? Recommendation: yes, through
-   `scripts/restart-t3-when-idle.ps1`, so it waits until every thread is idle.
+None.
 
 ## Things not to do
 
