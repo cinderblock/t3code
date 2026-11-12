@@ -10,6 +10,7 @@ import {
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./CustomSnoozeDialog";
 import { requestThreadBlock } from "./BlockThreadDialog";
+import { SidebarFilterRow } from "./sidebar/SidebarFilterRow";
 import { SidebarFocusBar } from "./sidebar/SidebarFocusBar";
 import { resolveListedThreadFocus, threadFocusFromSettings } from "../threadFocus";
 import { useAtomValue } from "@effect/atom-react";
@@ -76,6 +77,7 @@ import {
   FolderIcon,
   ListFilterIcon,
   PlusIcon,
+  ServerIcon,
   SettingsIcon,
 } from "lucide-react";
 import {
@@ -262,7 +264,6 @@ import {
   useActiveRowReveal,
 } from "./sidebar/routeReveal";
 import { stackedThreadToast, toastManager } from "./ui/toast";
-import { Badge } from "./ui/badge";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { Button } from "./ui/button";
@@ -3755,16 +3756,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             />
             {projectGroups.length > 0 && hostFilter.entries.length > 1 ? (
               // Host toggles: pressed means shown. "All" is a reset, pressed
-              // while nothing is hidden, and carries the hidden total so a
-              // filtered-away host is never silent.
-              <div
-                role="group"
-                aria-label="Filter threads by host"
-                className="flex flex-wrap gap-0.5 rounded-lg bg-sidebar-control-surface p-0.5"
+              // while nothing is hidden; the row's status carries the hidden
+              // total so a filtered-away host is never silent.
+              <SidebarFilterRow
+                label="Filter threads by host"
+                icon={<ServerIcon />}
+                status={
+                  hostFilter.hiddenThreadCount > 0 ? (
+                    <span className="text-warning-foreground">
+                      {hostFilter.hiddenThreadCount} hidden
+                    </span>
+                  ) : null
+                }
               >
                 <Toggle
-                  variant="segmented"
-                  size="segmented"
+                  variant="chip"
+                  size="chip"
                   pressed={hiddenEnvironmentIds.size === 0}
                   onPressedChange={(pressed) => {
                     if (pressed) showAllEnvironments();
@@ -3776,18 +3783,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   }
                 >
                   All
-                  {hostFilter.hiddenThreadCount > 0 ? (
-                    <Badge size="sm" variant="warning">
-                      <span className="tabular-nums">{hostFilter.hiddenThreadCount}</span> hidden
-                    </Badge>
-                  ) : null}
                 </Toggle>
                 {hostFilter.entries.map(({ environment, threadCount, hidden }) => (
                   <Toggle
                     key={environment.environmentId}
-                    variant="segmented"
-                    size="segmented"
-                    className="min-w-0 max-w-full"
+                    variant="chip"
+                    size="chip"
                     pressed={!hidden}
                     onPressedChange={(pressed, eventDetails) => {
                       // Alt-click solos the host (the DAW convention); a second
@@ -3814,7 +3815,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     }${hidden ? ", hidden" : ""}`}
                   >
                     {hidden ? (
-                      <EyeOffIcon className="size-3.5" />
+                      <EyeOffIcon />
                     ) : (
                       <EnvironmentMachineIcon
                         kind={environmentMachineById.get(environment.environmentId) ?? "server"}
@@ -3825,7 +3826,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     <span className="tabular-nums opacity-70">{threadCount}</span>
                   </Toggle>
                 ))}
-              </div>
+              </SidebarFilterRow>
             ) : null}
             {projectGroups.length > 0 ? <SidebarFocusBar focusState={focusState} /> : null}
           </SidebarGroup>

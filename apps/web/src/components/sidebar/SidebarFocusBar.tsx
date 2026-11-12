@@ -1,10 +1,10 @@
-import { CrosshairIcon } from "lucide-react";
+import { TagIcon } from "lucide-react";
 
 import { getClientSettings, updateClientSettings } from "../../hooks/useSettings";
 import { useLabelChoices } from "../../threadFocus";
-import { Badge } from "../ui/badge";
 import { toastManager } from "../ui/toast";
 import { Toggle } from "../ui/toggle";
+import { SidebarFilterRow } from "./SidebarFilterRow";
 
 /** Turns focus on with the last label, or off. */
 export function toggleSidebarFocus() {
@@ -40,37 +40,41 @@ export interface SidebarFocusState {
 export function SidebarFocusBar(props: { readonly focusState: SidebarFocusState | null }) {
   const labels = useLabelChoices();
   if (labels.length === 0) return null;
-  const focused = props.focusState?.label ?? null;
+  const state = props.focusState;
+  const focused = state?.label ?? null;
   return (
-    <div
-      role="group"
-      aria-label="Focus on a label"
-      className="flex flex-wrap items-center gap-0.5 rounded-lg bg-sidebar-control-surface p-0.5"
+    <SidebarFilterRow
+      label="Focus on a label"
+      icon={<TagIcon />}
+      status={
+        state === null ? null : state.bleeding ? (
+          <span className="text-info-foreground">clear</span>
+        ) : state.hiddenCount > 0 ? (
+          <span className="text-warning-foreground">{state.hiddenCount} hidden</span>
+        ) : null
+      }
     >
       <Toggle
-        variant="segmented"
-        size="segmented"
+        variant="chip"
+        size="chip"
         pressed={focused === null}
         aria-label="Show every project"
         onPressedChange={(pressed) => {
           if (pressed) void updateClientSettings({ sidebarFocusEnabled: false });
         }}
       >
-        <CrosshairIcon className="size-3.5" aria-hidden />
         All
       </Toggle>
       {labels.map((label) => {
         const active = focused === label;
-        const state = active ? props.focusState : null;
         return (
           <Toggle
             key={label}
-            variant="segmented"
-            size="segmented"
-            className="min-w-0 max-w-full"
+            variant="chip"
+            size="chip"
             pressed={active}
             aria-label={
-              state === null
+              !active || state === null
                 ? `Focus on ${label}`
                 : state.bleeding
                   ? `Focused on ${label}; nothing there needs you, so other threads show`
@@ -85,18 +89,9 @@ export function SidebarFocusBar(props: { readonly focusState: SidebarFocusState 
             }
           >
             <span className="min-w-0 truncate">{label}</span>
-            {state !== null && state.bleeding ? (
-              <Badge size="sm" variant="info">
-                clear
-              </Badge>
-            ) : state !== null && state.hiddenCount > 0 ? (
-              <Badge size="sm" variant="warning">
-                <span className="tabular-nums">{state.hiddenCount}</span> hidden
-              </Badge>
-            ) : null}
           </Toggle>
         );
       })}
-    </div>
+    </SidebarFilterRow>
   );
 }

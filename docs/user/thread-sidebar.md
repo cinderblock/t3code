@@ -61,18 +61,22 @@ and worktree while you stay in the new thread composer. This requires a Git proj
 ## Filter the list
 
 On web and desktop, the picker above the thread list scopes the sidebar to one
-project. Choose **All projects** to clear it. The scope is remembered across
-restarts.
+project. Shift-click to add more projects. To hide a project instead and keep
+the rest, Alt-click it (Option-click on macOS), press Alt+Enter on it, click its
+eye button, or right-click one of its threads and choose **Hide**. Hidden
+projects stay in the picker, struck through, so you can bring them back the same
+way, and the picker's button shows an eye while any are hidden. Choose **All
+projects** to clear both. The scope is remembered across restarts.
 
 When you are connected to more than one environment, a row of host buttons
 appears below the project picker. Each button shows the host and how many of
 its threads match the current project scope. Click a host to hide its threads;
 click it again to bring them back. To see one host by itself, Alt-click it
 (Option-click on macOS), or right-click it and choose **Show only**. Repeating
-the gesture on that host restores the others. **All** shows every host and,
-while any are hidden, displays the total number of hidden threads. If a filter hides
-everything, the list says how many threads it is hiding and offers **Show all
-hosts**. Host filters are remembered per browser or device and do not affect
+the gesture on that host restores the others. **All** shows every host; while
+any are hidden, the end of the row shows how many threads they hold. If a host or project
+filter hides everything, the list says how many threads it is hiding and offers
+a way to show them all. Host filters are remembered per browser or device and do not affect
 the mobile app, which has its own environment filter.
 
 ### Focus on one label
@@ -82,7 +86,7 @@ the **Organize** section of a thread's details. A thread can have labels of its 
 same section; they replace its project's labels, so a `personal` thread can sit in a `work`
 project. Agents can label projects and threads too. Once anything has a label, a row of label
 buttons appears above the thread list. Click a label to focus on it: the list then shows only
-threads with that label, and the button shows how many threads it hides. Click **All** to stop. You can also search the command palette for **Focus on**
+threads with that label, and the end of the row shows how many threads it hides. Click **All** to stop. You can also search the command palette for **Focus on**
 a label, or bind keys to **Sidebar: Focus on Last Label** in [Keybindings](./keybindings.md) to
 turn focus on with the last label, or off.
 
@@ -93,7 +97,7 @@ Focus bends for priority:
 - **Low** priority marks a thread as a distraction. It stays hidden while you focus, whatever else
   is going on.
 - When nothing in the focused label needs you, because its threads are working, blocked, snoozed
-  or settled, other threads show too and the button reads **clear**. Turn this off in
+  or settled, other threads show too and the row reads **clear**. Turn this off in
   **Settings → General → Focus: show other threads when clear**.
 
 The thread you have open always stays in the list. Threads focus hides make no sound, toast or
