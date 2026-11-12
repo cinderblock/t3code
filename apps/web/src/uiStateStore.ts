@@ -29,6 +29,7 @@ export interface PersistedUiState {
   sidebarProjectScopeKey?: string | null;
   sidebarHiddenEnvironmentIds?: string[];
   sidebarProjectScopeKeys?: string[];
+  sidebarHiddenProjectScopeKeys?: string[];
   threadChangedFilesExpansionVersion?: number;
   threadChangedFilesExpandedById?: Record<string, Record<string, boolean>>;
   pullRequestMergeMethod?: string;
@@ -38,6 +39,9 @@ export interface UiProjectState {
   projectExpandedById: Record<string, boolean>;
   projectOrder: string[];
   sidebarProjectScopeKeys: string[];
+  // Project scope keys the sidebar hides. Never overlaps sidebarProjectScopeKeys:
+  // choosing a project unhides it, and hiding one drops it from the choice.
+  sidebarHiddenProjectScopeKeys: string[];
   // Environments whose threads the sidebar list hides. A hide-list rather
   // than a show-list so a newly connected host is visible by default and
   // "All" is a plain reset. Ids that leave the catalog are ignored, not
@@ -65,6 +69,7 @@ const initialState: UiState = {
   projectExpandedById: {},
   projectOrder: [],
   sidebarProjectScopeKeys: [],
+  sidebarHiddenProjectScopeKeys: [],
   sidebarHiddenEnvironmentIds: [],
   threadLastVisitedAtById: {},
   threadChangedFilesExpandedById: {},
@@ -161,6 +166,7 @@ export function parsePersistedState(parsed: PersistedUiState): UiState {
     sidebarProjectScopeKeys: sanitizeStringArray(
       parsed.sidebarProjectScopeKeys ?? [parsed.sidebarProjectScopeKey],
     ),
+    sidebarHiddenProjectScopeKeys: sanitizeStringArray(parsed.sidebarHiddenProjectScopeKeys),
     sidebarHiddenEnvironmentIds: sanitizeStringArray(parsed.sidebarHiddenEnvironmentIds),
     pullRequestMergeMethod: isPullRequestMergeMethod(parsed.pullRequestMergeMethod)
       ? parsed.pullRequestMergeMethod
@@ -241,6 +247,7 @@ export function persistState(state: UiState): void {
           state.sidebarProjectScopeKeys.length === 1
             ? (state.sidebarProjectScopeKeys[0] ?? null)
             : null,
+        sidebarHiddenProjectScopeKeys: state.sidebarHiddenProjectScopeKeys,
         sidebarHiddenEnvironmentIds: state.sidebarHiddenEnvironmentIds,
         threadChangedFilesExpansionVersion: THREAD_CHANGED_FILES_EXPANSION_VERSION,
         threadChangedFilesExpandedById: state.threadChangedFilesExpandedById,
@@ -340,18 +347,57 @@ function setDefaultAdvertisedEndpointKey(state: UiState, key: string | null): Ui
   };
 }
 
-function setSidebarProjectScopeKeys(state: UiState, projectKeys: readonly string[]): UiState {
+function sameKeys(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((key, index) => key === b[index]);
+}
+
+export function setSidebarProjectScopeKeys(
+  state: UiState,
+  projectKeys: readonly string[],
+): UiState {
   const nextKeys = sanitizeStringArray(projectKeys);
+  const nextHidden = state.sidebarHiddenProjectScopeKeys.filter((key) => !nextKeys.includes(key));
   if (
-    nextKeys.length === state.sidebarProjectScopeKeys.length &&
-    nextKeys.every((key, index) => key === state.sidebarProjectScopeKeys[index])
+    sameKeys(nextKeys, state.sidebarProjectScopeKeys) &&
+    nextHidden.length === state.sidebarHiddenProjectScopeKeys.length
   ) {
     return state;
   }
   return {
     ...state,
     sidebarProjectScopeKeys: nextKeys,
+    sidebarHiddenProjectScopeKeys: nextHidden,
   };
+}
+
+export function setSidebarProjectHidden(
+  state: UiState,
+  projectKey: string,
+  hidden: boolean,
+): UiState {
+  if (projectKey.length === 0) {
+    return state;
+  }
+  if (state.sidebarHiddenProjectScopeKeys.includes(projectKey) === hidden) {
+    return state;
+  }
+  return {
+    ...state,
+    sidebarProjectScopeKeys: hidden
+      ? state.sidebarProjectScopeKeys.filter((key) => key !== projectKey)
+      : state.sidebarProjectScopeKeys,
+    sidebarHiddenProjectScopeKeys: hidden
+      ? [...state.sidebarHiddenProjectScopeKeys, projectKey]
+      : state.sidebarHiddenProjectScopeKeys.filter((key) => key !== projectKey),
+  };
+}
+
+/** "All projects": clears both the chosen projects and the hidden ones. */
+export function showAllSidebarProjects(state: UiState): UiState {
+  return state.sidebarProjectScopeKeys.length === 0 &&
+    state.sidebarHiddenProjectScopeKeys.length === 0
+    ? state
+    : { ...state, sidebarProjectScopeKeys: [], sidebarHiddenProjectScopeKeys: [] };
 }
 
 export function setSidebarEnvironmentHidden(
@@ -490,6 +536,8 @@ interface UiStateStore extends UiState {
   setThreadChangedFilesExpanded: (threadId: string, turnId: string, expanded: boolean) => void;
   setDefaultAdvertisedEndpointKey: (key: string | null) => void;
   setSidebarProjectScopeKeys: (projectKeys: readonly string[]) => void;
+  setSidebarProjectHidden: (projectKey: string, hidden: boolean) => void;
+  showAllSidebarProjects: () => void;
   setSidebarEnvironmentHidden: (environmentId: string, hidden: boolean) => void;
   showAllSidebarEnvironments: () => void;
   soloSidebarEnvironment: (environmentId: string, environmentIds: readonly string[]) => void;
@@ -514,6 +562,9 @@ export const useUiStateStore = create<UiStateStore>((set) => ({
     set((state) => setDefaultAdvertisedEndpointKey(state, key)),
   setSidebarProjectScopeKeys: (projectKeys) =>
     set((state) => setSidebarProjectScopeKeys(state, projectKeys)),
+  setSidebarProjectHidden: (projectKey, hidden) =>
+    set((state) => setSidebarProjectHidden(state, projectKey, hidden)),
+  showAllSidebarProjects: () => set((state) => showAllSidebarProjects(state)),
   setSidebarEnvironmentHidden: (environmentId, hidden) =>
     set((state) => setSidebarEnvironmentHidden(state, environmentId, hidden)),
   showAllSidebarEnvironments: () => set((state) => showAllSidebarEnvironments(state)),

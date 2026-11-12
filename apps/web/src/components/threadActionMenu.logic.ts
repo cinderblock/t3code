@@ -6,6 +6,7 @@ export type ThreadActionMenuId =
   | "find"
   | "new-thread-on-branch"
   | "filter-by-project"
+  | "hide-project"
   | "turn-into-project"
   | "project-settings"
   | "pin"
@@ -232,6 +233,11 @@ export function buildThreadActionMenuItems(
               ? "Show all projects"
               : `Filter by ${state.projectFilter.label}`,
             icon: "folder-tree",
+          },
+          {
+            id: "hide-project" as const,
+            label: `Hide ${state.projectFilter.label}`,
+            icon: "eye-off",
           },
         ]
       : []),

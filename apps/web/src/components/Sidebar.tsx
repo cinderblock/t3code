@@ -186,7 +186,7 @@ import type { SidebarThreadSummary } from "../types";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { cn } from "~/lib/utils";
 import { ProjectEnvironmentBadge } from "./ProjectEnvironmentBadge";
-import { ProjectRowActions } from "./ProjectComboboxRow";
+import { ProjectHideButton, ProjectRowActions } from "./ProjectComboboxRow";
 import {
   buildDraftActionMenuItems,
   buildThreadActionMenuItems,
@@ -1211,6 +1211,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const projectGroupsRef = useRef(projectGroups);
   const persistedProjectScopeKeys = useUiStateStore((store) => store.sidebarProjectScopeKeys);
   const setPersistedProjectScopeKeys = useUiStateStore((store) => store.setSidebarProjectScopeKeys);
+  const persistedHiddenProjectScopeKeys = useUiStateStore(
+    (store) => store.sidebarHiddenProjectScopeKeys,
+  );
+  const setPersistedProjectHidden = useUiStateStore((store) => store.setSidebarProjectHidden);
+  const showAllPersistedProjects = useUiStateStore((store) => store.showAllSidebarProjects);
   const [projectScopeMenuState, dispatchProjectScopeMenu] = useReducer(
     reduceSidebarProjectScopeMenuState,
     { open: false, query: "" },
@@ -1277,6 +1282,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setPersistedProjectScopeKeys(keys);
     scrollSidebarToTop(sidebarContentRef.current);
   };
+  const setProjectHidden = (key: string, hidden: boolean) => {
+    clearSelection();
+    setPersistedProjectHidden(key, hidden);
+    scrollSidebarToTop(sidebarContentRef.current);
+  };
+  const showAllProjects = () => {
+    clearSelection();
+    showAllPersistedProjects();
+    scrollSidebarToTop(sidebarContentRef.current);
+  };
   const { environments, catalogEnvironmentIds, hiddenEnvironmentIds } = useSidebarHostFilter();
   const setPersistedEnvironmentHidden = useUiStateStore(
     (store) => store.setSidebarEnvironmentHidden,
@@ -1304,25 +1319,38 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const archivedProjectKeys = new Set(
     projectGroups.filter((project) => project.archived).map((project) => project.projectKey),
   );
-  const chosenProjectScopeKeys = resolveSidebarProjectScopeKeys({
-    groups: projectGroups,
-    keys: persistedProjectScopeKeys,
-    settings: projectGroupingSettings,
-    canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
-  }).filter((key) => !archivedProjectKeys.has(key));
+  const resolveScopeKeys = (keys: readonly string[]) =>
+    resolveSidebarProjectScopeKeys({
+      groups: projectGroups,
+      keys,
+      settings: projectGroupingSettings,
+      canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
+    }).filter((key) => !archivedProjectKeys.has(key));
+  const chosenProjectScopeKeys = resolveScopeKeys(persistedProjectScopeKeys);
+  const chosenHiddenProjectScopeKeys = resolveScopeKeys(persistedHiddenProjectScopeKeys);
   const chosenProjectGroups = scopeGroups.filter((project) =>
     chosenProjectScopeKeys.includes(project.projectKey),
   );
+  const hiddenProjectMemberKeys = new Set(
+    scopeGroups
+      .filter((project) => chosenHiddenProjectScopeKeys.includes(project.projectKey))
+      .flatMap((project) => project.memberProjectRefs)
+      .map((projectRef) => `${projectRef.environmentId}:${projectRef.projectId}`),
+  );
+  // Hiding projects narrows "all projects" to every other project, so each
+  // consumer of the include set honors the hide-list without knowing about it.
   const chosenScopeProjectKeys =
-    chosenProjectGroups.length === 0
-      ? null
-      : new Set(
+    chosenProjectGroups.length > 0
+      ? new Set(
           chosenProjectGroups.flatMap((project) =>
             project.memberProjectRefs.map(
               (projectRef) => `${projectRef.environmentId}:${projectRef.projectId}`,
             ),
           ),
-        );
+        )
+      : hiddenProjectMemberKeys.size > 0
+        ? new Set([...projectByKey.keys()].filter((key) => !hiddenProjectMemberKeys.has(key)))
+        : null;
   const threads = useQuietThreadShells();
   const routeRowThreadKey =
     routeThreadRef === null
@@ -1352,13 +1380,25 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     findThread: (key) => threads.find((candidate) => threadShellKey(candidate) === key),
   });
   const projectScopeKeys = revealWidensScope ? [] : chosenProjectScopeKeys;
-  const projectScopeKey = projectScopeKeys.length === 0 ? null : projectScopeKeys.join("\n");
+  const hiddenProjectScopeKeys =
+    revealWidensScope || projectScopeKeys.length > 0 ? [] : chosenHiddenProjectScopeKeys;
+  const projectScopeKey =
+    projectScopeKeys.length > 0
+      ? projectScopeKeys.join("\n")
+      : hiddenProjectScopeKeys.length > 0
+        ? `hidden\n${hiddenProjectScopeKeys.join("\n")}`
+        : null;
+  // Shift on a hidden project brings it back rather than switching to "only these".
   const toggleProjectScopeKey = (key: string) =>
-    setProjectScopeKeys(
-      projectScopeKeys.includes(key)
-        ? projectScopeKeys.filter((candidate) => candidate !== key)
-        : [...projectScopeKeys, key],
-    );
+    hiddenProjectScopeKeys.includes(key)
+      ? setProjectHidden(key, false)
+      : setProjectScopeKeys(
+          projectScopeKeys.includes(key)
+            ? projectScopeKeys.filter((candidate) => candidate !== key)
+            : [...projectScopeKeys, key],
+        );
+  const toggleProjectHidden = (key: string) =>
+    setProjectHidden(key, !hiddenProjectScopeKeys.includes(key));
   // The widened scope outlives the reveal, so it is written back to the persisted
   // scope. Route changes arrive from history, links and the palette, and only this
   // component holds the project groups that decide a widening, so no single
@@ -1367,8 +1407,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   useEffect(() => {
     if (!revealWidensScope) return;
     clearSelection();
-    setPersistedProjectScopeKeys([]);
-  }, [clearSelection, revealWidensScope, setPersistedProjectScopeKeys]);
+    showAllPersistedProjects();
+  }, [clearSelection, revealWidensScope, showAllPersistedProjects]);
   const revealActiveRow = useActiveRowReveal(routeReveal, routeRowThreadKey);
   const showProjectEnvironments = projectGroupsSpanEnvironments(projectGroups);
   const scratchMachineLabelFor = (
@@ -1396,7 +1436,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     hiddenEnvironmentIds.size === 0
       ? projectScopeItems
       : projectScopeItems.filter((item) => {
-          if (item.value === "all" || projectScopeKeys.includes(item.value)) return true;
+          if (
+            item.value === "all" ||
+            projectScopeKeys.includes(item.value) ||
+            hiddenProjectScopeKeys.includes(item.value)
+          ) {
+            return true;
+          }
           const group = projectGroupByScopeKey.get(item.value);
           return (
             group === undefined ||
@@ -1405,8 +1451,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             )
           );
         });
+  // Base UI holds one value; with several projects chosen or any hidden, no
+  // single row is "the" value, and "All projects" must still fire a change.
   const selectedProjectScopeItem =
-    projectScopeKeys.length > 1
+    projectScopeKeys.length > 1 || hiddenProjectScopeKeys.length > 0
       ? null
       : (hostProjectScopeItems.find((item) => item.value === (projectScopeKeys[0] ?? "all")) ??
         hostProjectScopeItems[0]!);
@@ -1417,6 +1465,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       projectScopeFilter.contains(item, query, (candidate) => candidate.label),
   });
   const scopedProjectGroups = revealWidensScope ? [] : chosenProjectGroups;
+  const hiddenProjectGroups = scopeGroups.filter((project) =>
+    hiddenProjectScopeKeys.includes(project.projectKey),
+  );
+  // Feeds the empty state, so a hide-list that empties the list says so.
+  const hiddenProjectThreadCount =
+    hiddenProjectScopeKeys.length === 0
+      ? 0
+      : threads.filter(
+          (thread) =>
+            thread.archivedAt === null &&
+            !hiddenEnvironmentIds.has(thread.environmentId) &&
+            hiddenProjectMemberKeys.has(`${thread.environmentId}:${thread.projectId}`),
+        ).length;
   const scopedProjectRefs = scopedProjectGroups.flatMap((project) => project.memberProjectRefs);
   const scopedProjectKeys = revealWidensScope ? null : chosenScopeProjectKeys;
   const threadSearch = useThreadSearch(
@@ -1591,7 +1652,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     folderGroups: boringSidebarEnabled
       ? scopedProjectGroups.length === 0
         ? // An archived project keeps a folder for its active threads, below the rest.
-          [...scopeGroups, ...projectGroups.filter((project) => project.archived)]
+          [...scopeGroups, ...projectGroups.filter((project) => project.archived)].filter(
+            (project) => !hiddenProjectScopeKeys.includes(project.projectKey),
+          )
         : scopedProjectGroups
       : null,
     // A pinned project that lives only on hidden hosts leaves with its threads.
@@ -1599,6 +1662,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       scopedProjectGroups.length > 0 ||
       (group.pinned &&
         !group.archived &&
+        !hiddenProjectScopeKeys.includes(group.projectKey) &&
         group.memberProjectRefs.some(
           (projectRef) => !hiddenEnvironmentIds.has(projectRef.environmentId),
         )),
@@ -3057,6 +3121,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               );
             }
             return;
+          case "hide-project":
+            if (threadProjectGroup) setProjectHidden(threadProjectGroup.projectKey, true);
+            return;
           case "project-settings":
             if (threadProjectGroup)
               openProjectSettings(threadProjectGroup, {
@@ -3440,14 +3507,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     }
                     if (!item) return;
                     if (item.value === "all") {
-                      setProjectScopeKeys([]);
+                      showAllProjects();
                     } else if (
                       eventDetails.event instanceof MouseEvent &&
-                      eventDetails.event.shiftKey
+                      (eventDetails.event.shiftKey || eventDetails.event.altKey)
                     ) {
                       // Canceling skips Base UI's commit, which would freeze the search query, and its close.
                       eventDetails.cancel();
-                      toggleProjectScopeKey(item.value);
+                      if (eventDetails.event.altKey) toggleProjectHidden(item.value);
+                      else toggleProjectScopeKey(item.value);
                     } else {
                       setProjectScopeKeys([item.value]);
                     }
@@ -3459,7 +3527,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         label={
                           scopedProjectGroups.length > 0
                             ? `Filter threads by project: ${scopedProjectGroups.map((project) => project.displayName).join(", ")}`
-                            : "Filter threads by project"
+                            : hiddenProjectGroups.length > 0
+                              ? `Filter threads by project: hiding ${hiddenProjectGroups.map((project) => project.displayName).join(", ")}`
+                              : "Filter threads by project"
                         }
                       />
                     }
@@ -3482,6 +3552,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     ) : scopedProjectGroups[0] ? (
                       <span className="flex shrink-0">
                         <ProjectFavicon project={scopedProjectGroups[0]} className="size-4" />
+                      </span>
+                    ) : hiddenProjectGroups.length > 0 ? (
+                      <span className="relative flex shrink-0">
+                        <ListFilterIcon className="size-4" />
+                        <span className="pointer-events-none absolute -right-1.5 -bottom-1 grid size-3 place-items-center rounded-full bg-sidebar">
+                          <EyeOffIcon
+                            className="size-2.5 text-warning-foreground"
+                            strokeWidth={3}
+                            aria-hidden
+                          />
+                        </span>
                       </span>
                     ) : (
                       <ListFilterIcon className="size-4" />
@@ -3519,6 +3600,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           toggleProjectGroupPin(project);
                           return;
                         }
+                        if (
+                          event.altKey &&
+                          !event.ctrlKey &&
+                          !event.metaKey &&
+                          event.key === "Enter"
+                        ) {
+                          if (!project) return;
+                          event.preventDefault();
+                          toggleProjectHidden(project.projectKey);
+                          return;
+                        }
                         if (event.ctrlKey || event.altKey || event.metaKey) return;
                         if (event.shiftKey && event.key === "Enter") {
                           if (!project) return;
@@ -3545,9 +3637,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     <ComboboxList aria-multiselectable>
                       {(item: (typeof projectScopeItems)[number]) => {
                         const project = projectGroupByScopeKey.get(item.value) ?? null;
+                        const isHidden = project
+                          ? hiddenProjectScopeKeys.includes(item.value)
+                          : false;
                         const isSelected = project
                           ? projectScopeKeys.includes(item.value)
-                          : projectScopeKeys.length === 0;
+                          : projectScopeKeys.length === 0 && hiddenProjectScopeKeys.length === 0;
                         return (
                           <ComboboxItem
                             key={item.value}
@@ -3567,7 +3662,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 <FolderIcon className="size-4 shrink-0" />
                               )}
                             </ProjectScopeRowIcon>
-                            <span className="min-w-0 truncate text-sm">{item.label}</span>
+                            <span
+                              className={cn(
+                                "min-w-0 truncate text-sm",
+                                isHidden && "text-muted-foreground line-through",
+                              )}
+                            >
+                              {item.label}
+                            </span>
                             {project && showProjectEnvironments ? (
                               <ProjectEnvironmentBadge
                                 group={project}
@@ -3577,6 +3679,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             ) : null}
                             {project ? (
                               <ProjectRowActions
+                                hide={
+                                  <ProjectHideButton
+                                    hidden={isHidden}
+                                    onToggle={() => toggleProjectHidden(project.projectKey)}
+                                  />
+                                }
                                 pin={
                                   canPinProject(project) ? (
                                     <ProjectPinButton
@@ -3596,7 +3704,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                     variant="ghost-muted"
                                     tabIndex={-1}
                                     aria-hidden="true"
-                                    title={`Project settings for ${project.displayName}`}
                                     onPointerDown={(event) => event.stopPropagation()}
                                     onClick={(event) => {
                                       void handleProjectSettings(event, project);
@@ -3614,6 +3721,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         );
                       }}
                     </ComboboxList>
+                    <p className="border-t px-3 py-1.5 text-2xs text-muted-foreground pointer-coarse:hidden">
+                      Shift-click to add a project ·{" "}
+                      {isMacPlatform(navigator.platform) ? "Option" : "Alt"}-click to hide one
+                    </p>
                   </ComboboxPopup>
                 </Combobox>
               }
@@ -4203,6 +4314,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   >
                     <PlusIcon className="-mx-0.5 size-3" />
                     Add project
+                  </button>
+                </>
+              ) : hiddenProjectThreadCount > 0 ? (
+                <>
+                  <span>
+                    {hiddenProjectThreadCount === 1
+                      ? "1 thread"
+                      : `${hiddenProjectThreadCount} threads`}{" "}
+                    hidden by the project filter
+                  </span>
+                  <button
+                    type="button"
+                    onClick={showAllProjects}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
+                  >
+                    <EyeIcon className="-mx-0.5 size-3" />
+                    Show all projects
                   </button>
                 </>
               ) : hostFilter.hiddenThreadCount > 0 ? (
