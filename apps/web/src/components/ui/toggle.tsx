@@ -12,6 +12,7 @@ const toggleVariants = cva(
     },
     variants: {
       size: {
+        chip: "h-6 min-w-0 max-w-full gap-1.5 rounded-full px-2.5 text-xs before:rounded-full [&_svg:not([class*='size-'])]:size-3.5",
         compact:
           "h-7 min-w-7 rounded-md px-[calc(--spacing(1)-1px)] text-xs before:rounded-[calc(var(--radius-md)-1px)] [&_svg:not([class*='size-'])]:size-3.5",
         default: "h-9 min-w-9 px-[calc(--spacing(2)-1px)] sm:h-8 sm:min-w-8",
@@ -23,6 +24,8 @@ const toggleVariants = cva(
       },
       variant: {
         default: "border-transparent",
+        // A filter chip on the sidebar surface: outlined when off, raised like the open row when on.
+        chip: "border-sidebar-border font-normal text-sidebar-muted-foreground shadow-none transition-colors before:shadow-none hover:bg-sidebar-row-hover hover:text-sidebar-foreground data-pressed:bg-sidebar-row-active data-pressed:text-sidebar-foreground data-pressed:shadow-xs/5 dark:data-pressed:bg-input/72",
         pill: "border-transparent rounded-full px-3 font-normal text-muted-foreground data-pressed:text-foreground",
         ghost:
           "border-transparent text-foreground shadow-none [:disabled,:active,[data-pressed]]:shadow-none before:shadow-none data-pressed:bg-accent data-pressed:text-accent-foreground disabled:opacity-100 disabled:text-muted-foreground disabled:[&_svg]:opacity-100",

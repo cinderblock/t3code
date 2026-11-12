@@ -13,7 +13,10 @@ import {
   resolveProjectExpanded,
   setProjectExpanded,
   setSidebarEnvironmentHidden,
+  setSidebarProjectHidden,
+  setSidebarProjectScopeKeys,
   showAllSidebarEnvironments,
+  showAllSidebarProjects,
   soloSidebarEnvironment,
   type UiState,
 } from "./uiStateStore";
@@ -23,6 +26,7 @@ function makeUiState(overrides: Partial<UiState> = {}): UiState {
     projectExpandedById: {},
     projectOrder: [],
     sidebarProjectScopeKeys: [],
+    sidebarHiddenProjectScopeKeys: [],
     sidebarHiddenEnvironmentIds: [],
     threadLastVisitedAtById: {},
     threadChangedFilesExpandedById: {},
@@ -142,6 +146,35 @@ describe("uiStateStore pure functions", () => {
     expect(soloSidebarEnvironment(state, "env-missing", catalog)).toBe(state);
     expect(soloSidebarEnvironment(state, "", catalog)).toBe(state);
   });
+
+  it("never lets a project be both chosen and hidden", () => {
+    const chosen = setSidebarProjectScopeKeys(makeUiState(), ["a", "b"]);
+
+    const hidden = setSidebarProjectHidden(chosen, "b", true);
+    expect(hidden.sidebarProjectScopeKeys).toEqual(["a"]);
+    expect(hidden.sidebarHiddenProjectScopeKeys).toEqual(["b"]);
+    expect(setSidebarProjectHidden(hidden, "b", true)).toBe(hidden);
+    expect(setSidebarProjectHidden(hidden, "", true)).toBe(hidden);
+
+    const rechosen = setSidebarProjectScopeKeys(hidden, ["b"]);
+    expect(rechosen.sidebarProjectScopeKeys).toEqual(["b"]);
+    expect(rechosen.sidebarHiddenProjectScopeKeys).toEqual([]);
+
+    expect(setSidebarProjectHidden(hidden, "b", false).sidebarHiddenProjectScopeKeys).toEqual([]);
+  });
+
+  it("shows all projects by clearing both the choice and the hidden list", () => {
+    const state = setSidebarProjectHidden(
+      setSidebarProjectScopeKeys(makeUiState(), ["a"]),
+      "c",
+      true,
+    );
+    const all = showAllSidebarProjects(state);
+
+    expect(all.sidebarProjectScopeKeys).toEqual([]);
+    expect(all.sidebarHiddenProjectScopeKeys).toEqual([]);
+    expect(showAllSidebarProjects(all)).toBe(all);
+  });
 });
 
 describe("parsePersistedState", () => {
@@ -176,6 +209,7 @@ describe("parsePersistedState", () => {
       },
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
       sidebarProjectScopeKeys: [],
+      sidebarHiddenProjectScopeKeys: [],
       sidebarHiddenEnvironmentIds: [],
       pullRequestMergeMethod: "merge",
       threadChangedFilesExpandedById: {
@@ -283,6 +317,7 @@ describe("uiStateStore persistence", () => {
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
       sidebarProjectScopeKeys: [],
       sidebarProjectScopeKey: null,
+      sidebarHiddenProjectScopeKeys: [],
       sidebarHiddenEnvironmentIds: [],
       threadChangedFilesExpansionVersion: 2,
       threadChangedFilesExpandedById: {
@@ -340,5 +375,15 @@ describe("uiStateStore persistence", () => {
       }).sidebarHiddenEnvironmentIds,
     ).toEqual(["env-b"]);
     expect(parsePersistedState({}).sidebarHiddenEnvironmentIds).toEqual([]);
+  });
+
+  it("restores hidden sidebar projects across reloads", () => {
+    persistState(makeUiState({ sidebarHiddenProjectScopeKeys: ["a", "b"] }));
+
+    const persisted = JSON.parse(
+      localStorageStub.getItem(PERSISTED_STATE_KEY) ?? "{}",
+    ) as PersistedUiState;
+
+    expect(parsePersistedState(persisted).sidebarHiddenProjectScopeKeys).toEqual(["a", "b"]);
   });
 });
