@@ -181,6 +181,25 @@ export function accountWindowIdForKind(
   return window?.id ?? `${kind}:all`;
 }
 
+/**
+ * Which window resets a send-later trigger can usefully wait on. A 5-hour reset
+ * frees nothing while the weekly allowance is spent. With no windows reported
+ * the account's shape is unknown, so both stay on offer.
+ */
+export function sendLaterWindowKinds(account: Pick<UsageAccountView, "limits">): {
+  readonly session: boolean;
+  readonly weekly: boolean;
+} {
+  const windows = account.limits.windows.filter((window) => windowScopeName(window) === null);
+  if (windows.length === 0) return { session: true, weekly: true };
+  const weeklyWindows = windows.filter((window) => window.kind === "weekly");
+  const weeklySpent = weeklyWindows.some((window) => window.usedPercent >= 100);
+  return {
+    session: !weeklySpent && windows.some((window) => window.kind === "session"),
+    weekly: weeklyWindows.length > 0,
+  };
+}
+
 /** Human window name for a trigger's window id, whichever generation of id it carries. */
 export function describeTriggerWindow(windowId: string): string {
   if (windowId === "five_hour" || windowId.startsWith("session")) return "5-hour window";

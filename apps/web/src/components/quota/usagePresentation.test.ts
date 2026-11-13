@@ -6,6 +6,7 @@ import {
   formatPercent,
   formatUsageAge,
   oldestUsageCheckMs,
+  sendLaterWindowKinds,
   sortWindowsForDisplay,
   usageIsStale,
   usageRefreshDue,
@@ -94,6 +95,33 @@ describe("accountWindowIdForKind", () => {
   it("falls back to the legacy kind id the server still resolves", () => {
     const account = { limits: { checkedAt: "2026-09-10T00:00:00.000Z", windows: [session] } };
     expect(accountWindowIdForKind(account, "weekly")).toBe("weekly:all");
+  });
+});
+
+describe("sendLaterWindowKinds", () => {
+  const kindsFor = (windows: ReadonlyArray<ServerProviderUsageWindow>) =>
+    sendLaterWindowKinds({ limits: { checkedAt: "2026-09-10T00:00:00.000Z", windows } });
+
+  it("offers each reset the account has", () => {
+    expect(kindsFor([session, weekly])).toEqual({ session: true, weekly: true });
+    expect(kindsFor([weekly, weeklyFable])).toEqual({ session: false, weekly: true });
+    expect(kindsFor([session])).toEqual({ session: true, weekly: false });
+  });
+
+  it("drops the 5-hour reset while the weekly allowance is spent", () => {
+    expect(kindsFor([session, makeWindow({ usedPercent: 100 })])).toEqual({
+      session: false,
+      weekly: true,
+    });
+    // A spent model-scoped weekly still leaves other models usable.
+    expect(kindsFor([session, weekly, makeWindow({ ...weeklyFable, usedPercent: 100 })])).toEqual({
+      session: true,
+      weekly: true,
+    });
+  });
+
+  it("keeps both on offer when the account reports no windows", () => {
+    expect(kindsFor([])).toEqual({ session: true, weekly: true });
   });
 });
 

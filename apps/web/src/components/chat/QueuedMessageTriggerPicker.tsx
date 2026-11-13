@@ -5,6 +5,7 @@ import {
   accountWindowIdForKind,
   describeTriggerWindow,
   isWeeklyTriggerWindow,
+  sendLaterWindowKinds,
 } from "../quota/usagePresentation";
 import { AwaitedThreadPicker, AwaitedUntilToggle } from "../BlockThreadDialog";
 import { Button } from "../ui/button";
@@ -17,6 +18,9 @@ const DEFAULT_HEADROOM_LEAD_MINUTES = 60;
 
 type TriggerChoice = "session-reset" | "weekly-reset" | "at" | "headroom" | "thread";
 type HeadroomWindowChoice = "session" | "weekly";
+type WindowKinds = { readonly session: boolean; readonly weekly: boolean };
+
+const NO_WINDOWS: WindowKinds = { session: false, weekly: false };
 
 /**
  * Resolve which usage account a queued message should be bound to: the
@@ -71,10 +75,14 @@ function toDatetimeLocalValue(date: Date): string {
 function initialChoiceForTrigger(
   trigger: QueuedMessageTrigger | undefined,
   hasUsageAccount: boolean,
+  windowKinds: WindowKinds,
 ): TriggerChoice {
   if (trigger?.type === "thread") return "thread";
   if (!hasUsageAccount) return "at";
-  if (!trigger) return "session-reset";
+  if (!trigger) {
+    if (windowKinds.session) return "session-reset";
+    return windowKinds.weekly ? "weekly-reset" : "at";
+  }
   switch (trigger.type) {
     case "at":
       return "at";
@@ -103,10 +111,13 @@ export function QueuedMessageTriggerForm(props: {
 
   const account = resolveQueuedMessageAccount(accounts, preferredInstanceId);
   const hasUsageAccount = account !== null;
+  const windowKinds = account ? sendLaterWindowKinds(account) : NO_WINDOWS;
 
-  const [choice, setChoice] = useState<TriggerChoice>(() =>
-    initialChoiceForTrigger(initialTrigger, hasUsageAccount),
+  // An edited trigger keeps its own option on offer even if its window has since gone away.
+  const [initialChoice] = useState<TriggerChoice>(() =>
+    initialChoiceForTrigger(initialTrigger, hasUsageAccount, windowKinds),
   );
+  const [selectedChoice, setChoice] = useState<TriggerChoice>(initialChoice);
   const [awaitedThreadId, setAwaitedThreadId] = useState<string | null>(
     initialTrigger?.type === "thread" ? initialTrigger.threadId : null,
   );
@@ -127,25 +138,39 @@ export function QueuedMessageTriggerForm(props: {
       ? String(initialTrigger.minRemainingPercent)
       : String(DEFAULT_HEADROOM_PERCENT),
   );
-  const [headroomWindow, setHeadroomWindow] = useState<HeadroomWindowChoice>(() =>
-    initialTrigger?.type === "headroom" && isWeeklyTriggerWindow(initialTrigger.windowId)
-      ? "weekly"
-      : "session",
+  const [initialHeadroomWindow] = useState<HeadroomWindowChoice | null>(() => {
+    if (initialTrigger?.type !== "headroom") return null;
+    return isWeeklyTriggerWindow(initialTrigger.windowId) ? "weekly" : "session";
+  });
+  const headroomWindowOptions = (["session", "weekly"] as const).filter(
+    (kind) => windowKinds[kind] || kind === initialHeadroomWindow,
   );
+  const [selectedHeadroomWindow, setHeadroomWindow] = useState<HeadroomWindowChoice>(
+    () => initialHeadroomWindow ?? (windowKinds.session ? "session" : "weekly"),
+  );
+  const headroomWindow = headroomWindowOptions.includes(selectedHeadroomWindow)
+    ? selectedHeadroomWindow
+    : (headroomWindowOptions[0] ?? selectedHeadroomWindow);
 
+  const offers = (value: TriggerChoice, available: boolean) =>
+    hasUsageAccount && (available || initialChoice === value);
   const choiceOptions: Array<{ value: TriggerChoice; label: string }> = [
-    ...(hasUsageAccount
-      ? [
-          { value: "session-reset" as const, label: "When the 5-hour window resets" },
-          { value: "weekly-reset" as const, label: "When the weekly window resets" },
-        ]
+    ...(offers("session-reset", windowKinds.session)
+      ? [{ value: "session-reset" as const, label: "When the 5-hour window resets" }]
+      : []),
+    ...(offers("weekly-reset", windowKinds.weekly)
+      ? [{ value: "weekly-reset" as const, label: "When the weekly window resets" }]
       : []),
     { value: "at" as const, label: "At a specific time" },
-    ...(hasUsageAccount
+    ...(offers("headroom", headroomWindowOptions.length > 0)
       ? [{ value: "headroom" as const, label: "When headroom remains near a window reset" }]
       : []),
     ...(thread ? [{ value: "thread" as const, label: "When another thread is done" }] : []),
   ];
+  // Limits refresh while the form is open; a choice whose window just went away falls back.
+  const choice = choiceOptions.some((option) => option.value === selectedChoice)
+    ? selectedChoice
+    : "at";
 
   const parsedAtTime = Date.parse(atValue);
   const atInvalid = choice === "at" && (atValue.length === 0 || Number.isNaN(parsedAtTime));
@@ -269,8 +294,12 @@ export function QueuedMessageTriggerForm(props: {
               if (value === "session" || value === "weekly") setHeadroomWindow(value);
             }}
           >
-            <Toggle value="session">5-hour window</Toggle>
-            <Toggle value="weekly">Weekly window</Toggle>
+            {headroomWindowOptions.includes("session") ? (
+              <Toggle value="session">5-hour window</Toggle>
+            ) : null}
+            {headroomWindowOptions.includes("weekly") ? (
+              <Toggle value="weekly">Weekly window</Toggle>
+            ) : null}
           </ToggleGroup>
           <div className="text-2xs text-muted-foreground/70">
             Sends within {DEFAULT_HEADROOM_LEAD_MINUTES} minutes of the window reset.
