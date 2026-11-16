@@ -3,6 +3,8 @@ import type { ServerProviderUsageWindow } from "@t3tools/contracts";
 
 import {
   accountWindowIdForKind,
+  earlyRestartTimes,
+  evenPacePoints,
   formatPercent,
   formatUsageAge,
   oldestUsageCheckMs,
@@ -176,5 +178,48 @@ describe("formatPercent", () => {
     expect(formatPercent(3.25)).toBe("3.3%");
     expect(formatPercent(3)).toBe("3%");
     expect(formatPercent(42.6)).toBe("43%");
+  });
+});
+
+describe("reset-credit pace restarts", () => {
+  const resetsAt = "2026-11-20T10:00:00.000Z";
+  const resetMs = Date.parse(resetsAt);
+  const week = 7 * 24 * 3600_000;
+  const sample = (capturedAt: string, percent: number, at: string | null = resetsAt) => ({
+    capturedAt,
+    percent,
+    resetsAt: at,
+  });
+
+  it("finds a redeemed reset but not the weekly rollover or a partial drop", () => {
+    const samples = [
+      sample("2026-11-13T09:50:00.000Z", 100, "2026-11-13T10:00:00.000Z"),
+      sample("2026-11-13T11:52:00.000Z", 25),
+      sample("2026-11-14T04:00:00.000Z", 80),
+      // A different account's read: big drop, but not to zero.
+      sample("2026-11-14T04:05:00.000Z", 40),
+      sample("2026-11-16T02:15:00.000Z", 100, "2026-11-20T09:59:59.500Z"),
+      sample("2026-11-16T02:22:00.000Z", 0),
+      sample("2026-11-16T03:00:00.000Z", 3),
+    ];
+    expect(earlyRestartTimes(samples, resetMs, week)).toEqual([
+      Date.parse("2026-11-16T02:22:00.000Z"),
+    ]);
+  });
+
+  it("draws a sawtooth that drops to zero at each restart", () => {
+    const start = resetMs - 100;
+    expect(evenPacePoints(start, resetMs, [])).toEqual([
+      [start, 0],
+      [resetMs, 100],
+    ]);
+    expect(evenPacePoints(start, resetMs, [start + 50, start + 75])).toEqual([
+      [start, 0],
+      [start + 50, 50],
+      [start + 50, 0],
+      [start + 75, 50],
+      [start + 75, 0],
+      [resetMs, 100],
+    ]);
   });
 });

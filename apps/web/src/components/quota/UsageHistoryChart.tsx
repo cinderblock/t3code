@@ -9,9 +9,12 @@ import type {
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 
+import { useClientSettings } from "~/hooks/useSettings";
 import { observeResize } from "~/lib/observeResize";
 import { usageEnvironment } from "../../state/quota";
 import {
+  earlyRestartTimes,
+  evenPacePoints,
   formatPercent,
   seriesStyle,
   type SeriesStyle,
@@ -154,6 +157,49 @@ function SeriesLine(props: {
 }
 
 /**
+ * Even-pace reference: 0% at window start → 100% at reset. When a reset credit zeroed the window
+ * early, the line restarts from 0% there, so the chart reads as a sawtooth.
+ */
+function PaceLine(props: {
+  environmentId: EnvironmentId;
+  instanceId: ProviderInstanceId;
+  window: ServerProviderUsageWindow;
+  since: string;
+  domain: ChartDomain;
+  resetMs: number;
+}) {
+  const { environmentId, instanceId, window, since, domain, resetMs } = props;
+  const restartsOnReset = useClientSettings((settings) => settings.usagePaceRestartsOnReset);
+  // Same key as the window's SeriesLine, so this shares its cached read.
+  const history = useAtomValue(
+    usageEnvironment.usageHistory({
+      environmentId,
+      input: { instanceId, windowId: window.id, since },
+    }),
+  );
+  const samples = Option.getOrNull(AsyncResult.value(history))?.samples ?? [];
+  const restarts = restartsOnReset
+    ? earlyRestartTimes(samples, resetMs, resetMs - domain.startMs)
+    : [];
+  const points = evenPacePoints(domain.startMs, resetMs, restarts)
+    .map(
+      ([timeMs, percent]) =>
+        `${timeToX(timeMs, domain).toFixed(1)},${percentToY(percent).toFixed(1)}`,
+    )
+    .join(" ");
+  return (
+    <polyline
+      points={points}
+      fill="none"
+      stroke="currentColor"
+      className="text-muted-foreground/40"
+      strokeWidth={1}
+      strokeDasharray="3 3"
+    />
+  );
+}
+
+/**
  * Usage-over-time chart for one group of related windows (e.g. all weekly
  * windows on one shared 7-day axis). Hand-rolled SVG per repo convention.
  */
@@ -266,17 +312,27 @@ export function UsageHistoryChart(props: {
             </text>
           </g>
         ))}
-        {/* Even-pace reference: 0% at window start → 100% at reset. */}
-        <line
-          x1={timeToX(startMs, domain)}
-          y1={percentToY(0)}
-          x2={timeToX(Number.isFinite(resetMs) ? resetMs : endMs, domain)}
-          y2={percentToY(100)}
-          stroke="currentColor"
-          className="text-muted-foreground/40"
-          strokeWidth={1}
-          strokeDasharray="3 3"
-        />
+        {referenceWindow !== null && Number.isFinite(resetMs) ? (
+          <PaceLine
+            environmentId={environmentId}
+            instanceId={instanceId}
+            window={referenceWindow}
+            since={since}
+            domain={domain}
+            resetMs={resetMs}
+          />
+        ) : (
+          <line
+            x1={timeToX(startMs, domain)}
+            y1={percentToY(0)}
+            x2={timeToX(endMs, domain)}
+            y2={percentToY(100)}
+            stroke="currentColor"
+            className="text-muted-foreground/40"
+            strokeWidth={1}
+            strokeDasharray="3 3"
+          />
+        )}
         {/* Now marker. */}
         <line
           x1={nowX}

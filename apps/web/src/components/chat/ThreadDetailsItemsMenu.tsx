@@ -24,6 +24,7 @@ import {
 export function ThreadDetailsItemsMenuItems() {
   const visibility = useClientSettings(resolveThreadDetailsVisibility);
   const usageCharts = useClientSettings((settings) => settings.threadDetailsUsageCharts);
+  const paceRestarts = useClientSettings((settings) => settings.usagePaceRestartsOnReset);
   return (
     <>
       <MenuGroup>
@@ -57,12 +58,20 @@ export function ThreadDetailsItemsMenuItems() {
               <MenuRadioItem value="on-click">On click</MenuRadioItem>
               <MenuRadioItem value="always">Always shown</MenuRadioItem>
             </MenuRadioGroup>
+            <MenuCheckboxItem
+              checked={paceRestarts}
+              onCheckedChange={(checked) =>
+                updateClientSettings({ usagePaceRestartsOnReset: checked })
+              }
+            >
+              Restart pace after a reset
+            </MenuCheckboxItem>
           </MenuGroup>
         </>
       ) : null}
       <MenuSeparator />
       <MenuItem
-        disabled={isDefaultThreadDetailsVisibility(visibility, usageCharts)}
+        disabled={isDefaultThreadDetailsVisibility(visibility, usageCharts, paceRestarts)}
         onClick={() => updateClientSettings(RESET_THREAD_DETAILS_ITEMS)}
       >
         Reset to default
