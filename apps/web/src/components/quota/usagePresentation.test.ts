@@ -13,6 +13,7 @@ import {
   usageIsStale,
   usageRefreshDue,
   windowScopeName,
+  windowSeriesLabel,
   windowShortLabel,
 } from "./usagePresentation";
 
@@ -63,6 +64,13 @@ describe("windowShortLabel", () => {
     expect(windowShortLabel(weekly)).toBe("Week");
     expect(windowShortLabel(weeklyFable)).toBe("Week · Fable");
     expect(windowShortLabel(monthly)).toBe("Month");
+  });
+
+  it("drops the kind in a chart legend when every series shares it", () => {
+    expect(windowSeriesLabel(weekly, [weekly, weeklyFable])).toBe("All models");
+    expect(windowSeriesLabel(weeklyFable, [weekly, weeklyFable])).toBe("Fable");
+    expect(windowSeriesLabel(weeklyFable, [weeklyFable, monthly])).toBe("Week · Fable");
+    expect(windowSeriesLabel(weeklyFable, [weeklyFable])).toBe("Week · Fable");
   });
 });
 

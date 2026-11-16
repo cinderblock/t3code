@@ -120,6 +120,17 @@ export function windowShortLabel(window: ServerProviderUsageWindow): string {
   }
 }
 
+/** In a chart of one kind the kind is the chart's, so each series names only its scope. */
+export function windowSeriesLabel(
+  window: ServerProviderUsageWindow,
+  charted: ReadonlyArray<ServerProviderUsageWindow>,
+): string {
+  if (charted.length < 2 || charted.some((other) => other.kind !== window.kind)) {
+    return windowShortLabel(window);
+  }
+  return windowScopeName(window) ?? "All models";
+}
+
 export function windowLongLabel(window: ServerProviderUsageWindow): string {
   const scope = windowScopeName(window);
   const scopeLabel = scope === null ? "all models" : scope;

@@ -84,16 +84,17 @@ export function ThreadDetailsUsageCharts(props: {
       title={title}
     />
   );
-  const eta = (window: (typeof windows)[number] | undefined) =>
-    window ? formatResetsIn(window, nowMs) : null;
-  const titled = (title: string, suffix: string | null) =>
-    suffix ? `${title} · ${suffix}` : title;
+  // Each chart opens under its own row, which already names the window.
+  const titled = (fallback: string, window: (typeof windows)[number] | undefined) => {
+    const eta = window ? formatResetsIn(window, nowMs) : null;
+    return eta ? eta.charAt(0).toUpperCase() + eta.slice(1) : fallback;
+  };
 
   if (windows.length === 0) return null;
   if (group === "session") {
     return (
       <div className="col-span-3 px-2.5 pt-1 pb-2">
-        {chart("session", windows, titled("5-hour window", eta(windows[0])))}
+        {chart("session", windows, titled("5-hour window", windows[0]))}
       </div>
     );
   }
@@ -104,7 +105,7 @@ export function ThreadDetailsUsageCharts(props: {
   return (
     <div className="col-span-3 flex flex-col gap-3 px-2.5 pt-1 pb-2">
       {weeklyWindows.length > 0
-        ? chart("weekly", weeklyWindows, titled("Weekly windows", eta(weeklyReference)))
+        ? chart("weekly", weeklyWindows, titled("Weekly windows", weeklyReference))
         : null}
       {otherWindows.map((window) => chart(window.id, [window], windowLongLabel(window)))}
     </div>
@@ -125,13 +126,17 @@ export function ThreadDetailsUsageFooter(props: {
     <div className="flex flex-col gap-2 px-2.5 pb-1.5">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         {checkedMs !== null ? (
-          <span className={cn("text-3xs", stale ? "text-warning" : "text-muted-foreground")}>
-            {[
-              account.plan,
-              `Updated ${formatClockTime(checkedMs)} (${formatUsageAge(checkedMs, nowMs)})`,
-            ]
-              .filter((part): part is string => part !== undefined)
-              .join(" · ")}
+          // Each part stays whole and wraps as a unit when the panel is narrow.
+          <span
+            className={cn(
+              "flex min-w-0 flex-wrap gap-x-2 text-3xs *:max-w-full *:truncate",
+              stale ? "text-warning" : "text-muted-foreground",
+            )}
+          >
+            {account.plan ? <span>{account.plan}</span> : null}
+            <span>
+              Updated {formatClockTime(checkedMs)} ({formatUsageAge(checkedMs, nowMs)})
+            </span>
           </span>
         ) : null}
         {externalUsage ? (

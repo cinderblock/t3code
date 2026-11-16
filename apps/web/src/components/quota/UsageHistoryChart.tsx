@@ -19,8 +19,9 @@ import {
   seriesStyle,
   type SeriesStyle,
   windowHours,
+  windowLongLabel,
   windowScopeName,
-  windowShortLabel,
+  windowSeriesLabel,
 } from "./usagePresentation";
 
 /** Until the first measure; afterwards the chart draws at its real width so labels keep their size. */
@@ -84,12 +85,13 @@ function SeriesLine(props: {
   environmentId: EnvironmentId;
   instanceId: ProviderInstanceId;
   window: ServerProviderUsageWindow;
+  label: string;
   style: SeriesStyle;
   since: string;
   domain: ChartDomain;
   hoverTimeMs: number | null;
 }) {
-  const { environmentId, instanceId, window, style, since, domain, hoverTimeMs } = props;
+  const { environmentId, instanceId, window, label, style, since, domain, hoverTimeMs } = props;
   const history = useAtomValue(
     usageEnvironment.usageHistory({
       environmentId,
@@ -131,7 +133,7 @@ function SeriesLine(props: {
         className="fill-muted-foreground text-3xs"
         textAnchor={lastX > domain.width - 110 ? "end" : "start"}
       >
-        {windowShortLabel(window)} {formatPercent(last.percent)} used
+        {label} {formatPercent(last.percent)} used
       </text>
       {hoverSample !== null ? (
         <g>
@@ -269,7 +271,7 @@ export function UsageHistoryChart(props: {
                       strokeDasharray={style.dashArray}
                     />
                   </svg>
-                  {windowShortLabel(window)}
+                  {windowSeriesLabel(window, windows)}
                 </span>
               );
             })}
@@ -281,7 +283,7 @@ export function UsageHistoryChart(props: {
         viewBox={`0 0 ${width} ${CHART_HEIGHT}`}
         className="w-full"
         role="img"
-        aria-label={`${title} usage history`}
+        aria-label={`${windows.map(windowLongLabel).join(", ")} usage history`}
         onMouseMove={(event) => {
           const rect = event.currentTarget.getBoundingClientRect();
           const x = ((event.clientX - rect.left) / rect.width) * width;
@@ -382,6 +384,7 @@ export function UsageHistoryChart(props: {
             environmentId={environmentId}
             instanceId={instanceId}
             window={window}
+            label={windowSeriesLabel(window, windows)}
             style={seriesStyle(index, color)}
             since={since}
             domain={domain}
