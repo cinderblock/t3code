@@ -88,6 +88,42 @@ export function applyUsageLimitsUpdate(input: {
   };
 }
 
+/** Providers jitter `resetsAt` by a second between reads; a real rollover moves it by hours. */
+const SAME_RESET_TOLERANCE_MS = 10 * 60_000;
+const RESTART_MAX_PERCENT = 5;
+const RESTART_MIN_DROP = 10;
+
+function sameReset(a: ServerProviderUsageWindow, b: ServerProviderUsageWindow): boolean {
+  if (a.resetsAt === undefined || b.resetsAt === undefined) return false;
+  return Math.abs(Date.parse(a.resetsAt) - Date.parse(b.resetsAt)) <= SAME_RESET_TOLERANCE_MS;
+}
+
+/**
+ * Marks windows a reset credit restarted early: usage fell to near zero while the reset time
+ * stayed put. The mark carries until the window rolls over. Returns `next` when nothing changed.
+ */
+export function carryUsageRestarts(
+  previous: ServerProviderUsageLimits | undefined,
+  next: ServerProviderUsageLimits,
+): ServerProviderUsageLimits {
+  if (previous === undefined || previous === next) return next;
+  const before = new Map(previous.windows.map((window) => [window.id, window] as const));
+  let changed = false;
+  const windows = next.windows.map((window) => {
+    const prior = before.get(window.id);
+    if (prior === undefined || !sameReset(prior, window)) return window;
+    const restartedAt =
+      window.usedPercent <= RESTART_MAX_PERCENT &&
+      prior.usedPercent - window.usedPercent >= RESTART_MIN_DROP
+        ? next.checkedAt
+        : (window.restartedAt ?? prior.restartedAt);
+    if (restartedAt === undefined || restartedAt === window.restartedAt) return window;
+    changed = true;
+    return { ...window, restartedAt };
+  });
+  return changed ? { ...next, windows } : next;
+}
+
 function usageWindowEquals(a: ServerProviderUsageWindow, b: ServerProviderUsageWindow): boolean {
   return (
     a.id === b.id &&

@@ -14,6 +14,7 @@ import {
   formatDuration,
   formatResetsIn,
   type LimitPace,
+  type PaceOptions,
   paceOf,
   paceRemainingPercent,
   remainingPercent,
@@ -21,7 +22,7 @@ import {
 import { GaugeIcon, TrendingDownIcon, TrendingUpIcon } from "lucide-react";
 import { Fragment, type ReactNode, useLayoutEffect, useState } from "react";
 
-import { usePrimarySettings } from "../../hooks/useSettings";
+import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { observeResize } from "../../lib/observeResize";
 import { environmentPresentations } from "../../state/presentation";
 import { useEnvironmentScope, readEnvironmentScope } from "../../state/session";
@@ -53,6 +54,12 @@ export function barColor(driver: ServerProvider["driver"]): string {
     (entry) => entry.driverKind === driver,
   );
   return presentation?.color ?? "var(--foreground)";
+}
+
+/** The viewer's pace options, from the "Restart pace after a reset" setting. */
+export function usePaceOptions(): PaceOptions {
+  const restartsOnReset = useClientSettings((settings) => settings.usagePaceRestartsOnReset);
+  return { restartsOnReset };
 }
 
 export function PaceIcon({ pace }: { readonly pace: LimitPace }) {
@@ -123,8 +130,9 @@ function WindowBar({
   readonly now: number;
 }) {
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
+  const paceOptions = usePaceOptions();
   const remaining = remainingPercent(window);
-  const timeLeft = paceRemainingPercent(window, now);
+  const timeLeft = paceRemainingPercent(window, now, paceOptions);
   const [barRef, paceMark] = usePaceMark(timeLeft);
   const resetsIn = formatResetsIn(window, now);
   const resetsAt = window.resetsAt
@@ -199,6 +207,7 @@ export function LimitWindows({
   readonly compact?: boolean;
 }) {
   const color = normalizeProviderAccentColor(accentColor) ?? barColor(driver);
+  const paceOptions = usePaceOptions();
   return (
     <div
       className={
@@ -208,7 +217,7 @@ export function LimitWindows({
       }
     >
       {windows.map((window) => {
-        const pace = paceOf(window, now);
+        const pace = paceOf(window, now, paceOptions);
         const resetsIn = formatResetsIn(window, now);
         return (
           <Fragment key={window.id}>

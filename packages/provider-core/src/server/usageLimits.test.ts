@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { applyUsageLimitsUpdate, resolveUsageLimitsAfterProbe } from "./usageLimits.ts";
+import {
+  applyUsageLimitsUpdate,
+  carryUsageRestarts,
+  resolveUsageLimitsAfterProbe,
+} from "./usageLimits.ts";
 
 const checkedAt = "2026-09-03T12:00:00.000Z";
 const session = {
@@ -139,5 +143,30 @@ describe("resolveUsageLimitsAfterProbe", () => {
     expect(resolveUsageLimitsAfterProbe({ published: cachedRead, probed: afterTurn })).toBe(
       afterTurn,
     );
+  });
+});
+
+describe("carryUsageRestarts", () => {
+  const resetsAt = "2026-11-20T10:00:00.000Z";
+  const limits = (checkedAt: string, usedPercent: number, at = resetsAt) => ({
+    checkedAt,
+    windows: [{ ...weekly, usedPercent, resetsAt: at }],
+  });
+
+  it("marks a drop to zero under the same reset, carries it, and drops it at rollover", () => {
+    const spent = limits("2026-11-16T02:15:00.000Z", 100, "2026-11-20T09:59:59.500Z");
+    const reset = carryUsageRestarts(spent, limits("2026-11-16T02:22:00.000Z", 0));
+    expect(reset.windows[0]?.restartedAt).toBe("2026-11-16T02:22:00.000Z");
+
+    const later = carryUsageRestarts(reset, limits("2026-11-17T00:00:00.000Z", 30));
+    expect(later.windows[0]?.restartedAt).toBe("2026-11-16T02:22:00.000Z");
+
+    const rolled = limits("2026-11-20T10:05:00.000Z", 0, "2026-11-27T10:00:00.000Z");
+    expect(carryUsageRestarts(later, rolled)).toBe(rolled);
+  });
+
+  it("ignores a partial drop, such as another account's read", () => {
+    const next = limits("2026-11-14T04:05:00.000Z", 40);
+    expect(carryUsageRestarts(limits("2026-11-14T04:00:00.000Z", 80), next)).toBe(next);
   });
 });
