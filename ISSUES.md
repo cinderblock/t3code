@@ -104,6 +104,12 @@ Seen 2026-11-04 after the upstream merge, in files the fork does not change: des
 `GuestShareService.test.ts` "serves an image on the host only when..." (`${dir}/x.png` paths).
 Matters because red Windows runs hide real regressions.
 
+Seen 2026-11-15 after the next upstream merge (`eb84ed2ec5`), new upstream tests: server
+`externalLauncher.test.ts` "keeps the PowerShell reveal for a replacement file manager" and
+"... when the registry lookup fails" (assume no `powershell.exe` on the host, so a second spawn
+appears); `RepositoryIdentityResolver.test.ts` "nested workspace in \"repo \"" returns null
+(Windows strips the trailing space from the folder name).
+
 ## `userInputAttachments.test.ts` fails three path tests on Windows
 
 `question answer paths`: the "extracts notebook cells", "preserves corrupt documents" and "keeps
