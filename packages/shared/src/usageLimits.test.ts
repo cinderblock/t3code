@@ -218,6 +218,13 @@ describe("pace", () => {
     expect(paceOf({ ...window, usedPercent: 62 }, now)).toBe("on");
     expect(paceOf({ ...window, usedPercent: 80 }, now)).toBe("ahead");
   });
+
+  it("counts from a reset-credit restart unless the viewer turned that off", () => {
+    const restarted = { ...window, restartedAt: "2026-09-03T11:00:00.000Z" };
+    expect(elapsedShare(restarted, now)).toBeCloseTo(1 / 3);
+    expect(paceRemainingPercent(restarted, now)).toBe(67);
+    expect(elapsedShare(restarted, now, { restartsOnReset: false })).toBeCloseTo(0.6);
+  });
 });
 
 describe("pools", () => {

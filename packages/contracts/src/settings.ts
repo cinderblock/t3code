@@ -443,6 +443,8 @@ export const ClientSettingsSchema = Schema.Struct({
   threadDetailsUsageCharts: ThreadDetailsUsageCharts.pipe(
     Schema.withDecodingDefault(Effect.succeed("on-click" as const)),
   ),
+  /** Restart the usage charts' even-pace line when a reset credit zeroes a window early. */
+  usagePaceRestartsOnReset: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   loadBalancingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   loadBalancingWeights: LoadBalancingWeights.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   appearanceContrast: AppearanceContrast.pipe(
@@ -2108,6 +2110,7 @@ export const ClientSettingsPatch = Schema.Struct({
   chatWidth: Schema.optionalKey(ChatWidth),
   effortDisplay: Schema.optionalKey(EffortDisplay),
   threadDetailsUsageCharts: Schema.optionalKey(ThreadDetailsUsageCharts),
+  usagePaceRestartsOnReset: Schema.optionalKey(Schema.Boolean),
   loadBalancingEnabled: Schema.optionalKey(Schema.Boolean),
   loadBalancingWeights: Schema.optionalKey(LoadBalancingWeights),
   appearanceContrast: Schema.optionalKey(AppearanceContrast),

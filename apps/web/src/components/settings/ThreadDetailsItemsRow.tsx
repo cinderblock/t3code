@@ -16,13 +16,14 @@ import { searchableSetting } from "./settingsSearch";
 export function ThreadDetailsItemsRow() {
   const visibility = useClientSettings(resolveThreadDetailsVisibility);
   const usageCharts = useClientSettings((settings) => settings.threadDetailsUsageCharts);
+  const paceRestarts = useClientSettings((settings) => settings.usagePaceRestartsOnReset);
   const enabled = THREAD_DETAILS_ITEMS.filter((item) => visibility[item.id]).length;
   return (
     <SettingsRow
       {...searchableSetting("thread-details-items")}
       description="Choose what the thread details card shows. You can also right-click the card."
       resetAction={
-        isDefaultThreadDetailsVisibility(visibility, usageCharts) ? null : (
+        isDefaultThreadDetailsVisibility(visibility, usageCharts, paceRestarts) ? null : (
           <SettingResetButton
             label="thread details"
             onClick={() => updateClientSettings(RESET_THREAD_DETAILS_ITEMS)}

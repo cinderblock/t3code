@@ -33,6 +33,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { windowScopeName } from "../quota/usagePresentation";
+import { usePaceOptions } from "../usage/UsageLimits";
 import {
   limitGroupOf,
   type LimitGroup,
@@ -162,7 +163,8 @@ function LimitGroupRows({
   readonly now: number;
   readonly children: ReactNode;
 }) {
-  const ticks = windows.map((window) => paceRemainingPercent(window, now));
+  const paceOptions = usePaceOptions();
+  const ticks = windows.map((window) => paceRemainingPercent(window, now, paceOptions));
   const sharedTick = sharedPaceTick(ticks);
   const rows = (
     <>
@@ -418,8 +420,9 @@ function LimitRow({
   readonly grouped: boolean;
 }) {
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
+  const paceOptions = usePaceOptions();
   const left = remainingPercent(window);
-  const pace = paceOf(window, now);
+  const pace = paceOf(window, now, paceOptions);
   const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
   return (
     <UsageRow

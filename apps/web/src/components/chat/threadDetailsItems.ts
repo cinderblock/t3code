@@ -60,9 +60,11 @@ export function setThreadDetailsItem(
 export function isDefaultThreadDetailsVisibility(
   visibility: ThreadDetailsVisibility,
   usageCharts: ClientSettings["threadDetailsUsageCharts"],
+  paceRestarts: ClientSettings["usagePaceRestartsOnReset"],
 ) {
   return (
     usageCharts === RESET_THREAD_DETAILS_ITEMS.threadDetailsUsageCharts &&
+    paceRestarts === RESET_THREAD_DETAILS_ITEMS.usagePaceRestartsOnReset &&
     THREAD_DETAILS_ITEMS.every((item) => visibility[item.id] === item.defaultVisible)
   );
 }
@@ -72,4 +74,5 @@ export const RESET_THREAD_DETAILS_ITEMS = {
   threadDetailsItems: {},
   threadDetailsUsageEnabled: false,
   threadDetailsUsageCharts: "on-click",
+  usagePaceRestartsOnReset: true,
 } satisfies Partial<ClientSettings>;

@@ -1,4 +1,8 @@
-import type { ServerProviderUsageLimits, ServerProviderUsageWindow } from "@t3tools/contracts";
+import type {
+  ServerProviderUsageLimits,
+  ServerProviderUsageWindow,
+  UsageHistorySample,
+} from "@t3tools/contracts";
 import { windowScopeName } from "@t3tools/client-runtime/state/quota";
 import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimits";
 
@@ -44,6 +48,62 @@ export function windowHours(window: ServerProviderUsageWindow): number {
     case "other":
       return 24;
   }
+}
+
+/** A redeemed reset credit zeroes usage but keeps the reset time; providers jitter it by a second. */
+const SAME_RESET_TOLERANCE_MS = 10 * 60_000;
+const RESTART_MAX_PERCENT = 5;
+const RESTART_MIN_DROP = 10;
+
+/**
+ * Times inside the window `[resetMs - spanMs, resetMs)` where usage fell to near zero without
+ * the reset time moving: a reset credit restarted the allowance early.
+ */
+export function earlyRestartTimes(
+  samples: ReadonlyArray<UsageHistorySample>,
+  resetMs: number,
+  spanMs: number,
+): number[] {
+  const inWindow = (sample: UsageHistorySample) =>
+    sample.resetsAt !== null &&
+    Math.abs(Date.parse(sample.resetsAt) - resetMs) <= SAME_RESET_TOLERANCE_MS;
+  const restarts: number[] = [];
+  for (let index = 1; index < samples.length; index += 1) {
+    const previous = samples[index - 1]!;
+    const sample = samples[index]!;
+    const atMs = Date.parse(sample.capturedAt);
+    if (
+      inWindow(previous) &&
+      inWindow(sample) &&
+      atMs > resetMs - spanMs &&
+      atMs < resetMs &&
+      sample.percent <= RESTART_MAX_PERCENT &&
+      previous.percent - sample.percent >= RESTART_MIN_DROP
+    ) {
+      restarts.push(atMs);
+    }
+  }
+  return restarts;
+}
+
+/**
+ * Even-pace reference as `[timeMs, percent]` vertices: 0% at `startMs` rising to 100% at
+ * `endMs`, dropping back to 0% at each restart and rising again from there — a sawtooth.
+ */
+export function evenPacePoints(
+  startMs: number,
+  endMs: number,
+  restarts: ReadonlyArray<number>,
+): Array<readonly [number, number]> {
+  const points: Array<readonly [number, number]> = [[startMs, 0]];
+  let segmentStart = startMs;
+  for (const restart of restarts) {
+    if (restart <= segmentStart || restart >= endMs) continue;
+    points.push([restart, ((restart - segmentStart) / (endMs - segmentStart)) * 100], [restart, 0]);
+    segmentStart = restart;
+  }
+  points.push([endMs, 100]);
+  return points;
 }
 
 export function windowShortLabel(window: ServerProviderUsageWindow): string {

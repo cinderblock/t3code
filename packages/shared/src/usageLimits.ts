@@ -531,6 +531,7 @@ const WINDOW_KIND_ORDER: Record<ServerProviderUsageWindow["kind"], number> = {
 export function collectLimitPools(
   accounts: readonly LimitAccount[],
   now: number,
+  pace?: PaceOptions,
 ): readonly LimitPool[] {
   const byDriver = new Map<ServerProvider["driver"], LimitAccount[]>();
   for (const account of accounts) {
@@ -557,7 +558,7 @@ export function collectLimitPools(
         accountSortName(left).localeCompare(accountSortName(right)) ||
         left.key.localeCompare(right.key),
     );
-    return { driver, accounts: sorted, windows: poolWindows(sorted, now) };
+    return { driver, accounts: sorted, windows: poolWindows(sorted, now, pace) };
   });
 }
 
@@ -633,7 +634,11 @@ function poolMember(account: LimitAccount, reported: ServerProviderUsageWindow, 
   };
 }
 
-function poolWindows(accounts: readonly LimitAccount[], now: number): readonly LimitPoolWindow[] {
+function poolWindows(
+  accounts: readonly LimitAccount[],
+  now: number,
+  pace: PaceOptions | undefined,
+): readonly LimitPoolWindow[] {
   const byKey = new Map<string, LimitPoolMember[]>();
   for (const account of accounts) {
     for (const reported of account.limits.windows) {
@@ -663,7 +668,7 @@ function poolWindows(accounts: readonly LimitAccount[], now: number): readonly L
       members.reduce((sum, m) => sum + m.window.usedPercent * weightOf.get(m)!, 0) / totalWeight;
     // Judge pace only for windows with reset clocks; others add spend without elapsed time.
     const timed = members.flatMap((m) => {
-      const share = elapsedShare(m.window, now);
+      const share = elapsedShare(m.window, now, pace);
       return share === null
         ? []
         : [{ used: m.window.usedPercent, elapsed: share, weight: weightOf.get(m)! }];
@@ -727,27 +732,47 @@ function resetMillis(window: ServerProviderUsageWindow): number | null {
   return Number.isFinite(at) ? at : null;
 }
 
-export function elapsedShare(window: ServerProviderUsageWindow, now: number): number | null {
+export interface PaceOptions {
+  /** Count even pace from `restartedAt` when a reset credit restarted the window. Default true. */
+  readonly restartsOnReset?: boolean;
+}
+
+export function elapsedShare(
+  window: ServerProviderUsageWindow,
+  now: number,
+  pace?: PaceOptions,
+): number | null {
   const resetsAt = resetMillis(window);
   if (resetsAt === null || window.windowDurationMins === undefined) return null;
   const length = window.windowDurationMins * MINUTE;
   if (length <= 0) return null;
-  return Math.max(0, Math.min(1, (length - (resetsAt - now)) / length));
+  const restartedAt =
+    pace?.restartsOnReset === false || window.restartedAt === undefined
+      ? Number.NaN
+      : Date.parse(window.restartedAt);
+  const startsAt =
+    restartedAt > resetsAt - length && restartedAt < resetsAt ? restartedAt : resetsAt - length;
+  return Math.max(0, Math.min(1, (now - startsAt) / (resetsAt - startsAt)));
 }
 
 // Bars show quota remaining, so even pace tracks time remaining.
 export function paceRemainingPercent(
   window: ServerProviderUsageWindow,
   now: number,
+  pace?: PaceOptions,
 ): number | null {
-  const elapsed = elapsedShare(window, now);
+  const elapsed = elapsedShare(window, now, pace);
   return elapsed === null ? null : Math.round((1 - elapsed) * 100);
 }
 
 export type LimitPace = "ahead" | "on" | "under";
 
-export function paceOf(window: ServerProviderUsageWindow, now: number): LimitPace | null {
-  const elapsed = elapsedShare(window, now);
+export function paceOf(
+  window: ServerProviderUsageWindow,
+  now: number,
+  pace?: PaceOptions,
+): LimitPace | null {
+  const elapsed = elapsedShare(window, now, pace);
   return elapsed === null ? null : paceOfShares(window.usedPercent, elapsed);
 }
 
