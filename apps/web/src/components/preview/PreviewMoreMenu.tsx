@@ -8,6 +8,7 @@ import {
   Menu,
   MenuItem,
   MenuPopup,
+  MenuShortcut,
   MenuRadioGroup,
   MenuRadioItem,
   MenuGroup,
@@ -61,6 +62,7 @@ export interface PreviewMoreMenuActions {
   readonly clearCache: () => void;
   readonly openDevTools?: () => void;
   readonly toggleNativePictureInPicture?: () => void;
+  readonly find?: () => void;
 }
 
 interface Props {
@@ -73,6 +75,7 @@ interface Props {
   nativePictureInPicture: boolean;
   profileName: string | undefined;
   externalLinks?: PreviewMoreMenuExternalLinks;
+  findShortcutLabel?: string | null;
   move?: { readonly label: string; readonly onMove: () => void };
 }
 
@@ -101,6 +104,7 @@ export function PreviewMoreMenu({
   nativePictureInPicture,
   profileName,
   externalLinks,
+  findShortcutLabel,
   move,
 }: Props) {
   const zoomLabel = `${Math.round(zoomFactor * 100)}%`;
@@ -109,6 +113,12 @@ export function PreviewMoreMenu({
     <Menu>
       <MenuTriggerButton />
       <MenuPopup align="end" sideOffset={6}>
+        {actions.find ? (
+          <MenuItem onClick={actions.find} disabled={disabled}>
+            Find on page
+            {findShortcutLabel ? <MenuShortcut>{findShortcutLabel}</MenuShortcut> : null}
+          </MenuItem>
+        ) : null}
         <MenuItem onClick={actions.hardReload} disabled={disabled}>
           Hard reload
         </MenuItem>

@@ -138,7 +138,9 @@ describe("ProviderAutoUpdater.poll", () => {
         getProviderMaintenanceCapabilitiesForInstance: () => unused,
         setProviderMaintenanceActionState: () => unused,
         reloadSecretsAndRefresh: () => unused,
+        applySecretAndRefresh: () => unused,
         invalidateModelCaches: () => unused,
+        refreshModelCatalog: unused,
         streamChanges: Stream.empty,
       };
       const layer = Layer.mergeAll(
@@ -169,6 +171,7 @@ describe("ProviderAutoUpdater.poll", () => {
             runWhenIdle: (_, effect) => (input.idle ? Effect.asSome(effect) : Effect.succeedNone),
             releaseUnlessBusy: () => Effect.die("unused releaseUnlessBusy"),
             otherWorkingThreads: () => Effect.die("unused otherWorkingThreads"),
+            subscribePromptSuggestion: () => Stream.empty,
           }),
         ),
       );

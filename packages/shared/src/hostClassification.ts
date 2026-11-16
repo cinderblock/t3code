@@ -147,6 +147,7 @@ const PRIVATE_FAVICON_TLDS = [
   ".intranet",
   ".invalid",
   ".lan",
+  ".localdomain",
   ".onion",
   ".private",
   ".test",
@@ -351,3 +352,8 @@ export const reviewTrustedHostEntries = (text: string) => {
   }
   return { entries, errors, publicEntries, expanded };
 };
+export const isWildcardHost = (host: string | undefined): boolean =>
+  host === "0.0.0.0" || host === "::" || host === "[::]";
+
+export const formatHostForUrl = (host: string): string =>
+  host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;

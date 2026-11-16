@@ -166,6 +166,9 @@ function readRemoteAddressFromSource(source: unknown): string | undefined {
   return normalizeIpAddress(candidate.socket?.remoteAddress ?? candidate.remoteAddress);
 }
 
+const isLoopbackIpAddress = (address: string): boolean =>
+  (NodeNet.isIPv4(address) && address.startsWith("127.")) || address === "::1";
+
 /**
  * The client's address as seen through any trusted reverse proxies. Walks
  * `X-Forwarded-For` from the right, skipping trusted hops, so a client cannot
@@ -197,15 +200,14 @@ export function deriveAuthClientMetadata(input: {
   readonly isTrustedProxy?: (address: string) => boolean;
 }): AuthClientMetadata {
   const userAgent = normalizeNonEmptyString(input.request.headers["user-agent"]);
-  const peerAddress = readRemoteAddressFromSource(input.request.source);
   const forwardedFor = input.request.headers["x-forwarded-for"];
-  const ipAddress = input.isTrustedProxy
-    ? resolveForwardedClientAddress({
-        peerAddress,
-        forwardedFor: typeof forwardedFor === "string" ? forwardedFor : undefined,
-        isTrustedProxy: input.isTrustedProxy,
-      })
-    : peerAddress;
+  // A loopback peer is a local reverse proxy (Tailscale Serve), so it is always trusted.
+  const ipAddress = resolveForwardedClientAddress({
+    peerAddress: readRemoteAddressFromSource(input.request.source),
+    forwardedFor: typeof forwardedFor === "string" ? forwardedFor : undefined,
+    isTrustedProxy: (address) =>
+      isLoopbackIpAddress(address) || (input.isTrustedProxy?.(address) ?? false),
+  });
   const os = input.presented?.os ?? inferOs(userAgent);
   const browser = inferBrowser(userAgent);
   return {

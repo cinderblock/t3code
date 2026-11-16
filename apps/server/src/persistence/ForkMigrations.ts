@@ -6,6 +6,7 @@
 
 import * as Migrator from "effect/sql/Migrator";
 import * as Effect from "effect/Effect";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import ForkMigration0001 from "./Migrations/fork/001_UsageSamples.ts";
 import ForkMigration0002 from "./Migrations/fork/002_QueuedMessages.ts";
@@ -42,6 +43,19 @@ const makeForkMigrationLoader = (throughId?: number) =>
         .map(([id, name, migration]) => [`${id}_${name}`, migration]),
     ),
   );
+
+/** Whether {@link runForkMigrations} would write, so CLI callers know to take server ownership first. */
+export const hasPendingForkMigrations = Effect.fn("hasPendingForkMigrations")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const tables = yield* sql`
+    SELECT name FROM sqlite_master WHERE type = 'table' AND name = ${FORK_MIGRATIONS_TABLE}
+  `;
+  if (tables.length === 0) return true;
+  const rows = yield* sql<{ readonly latestId: number | null }>`
+    SELECT MAX(migration_id) AS latestId FROM ${sql(FORK_MIGRATIONS_TABLE)}
+  `;
+  return (rows[0]?.latestId ?? 0) < forkMigrationEntries[forkMigrationEntries.length - 1]![0];
+});
 
 const run = Migrator.make({});
 

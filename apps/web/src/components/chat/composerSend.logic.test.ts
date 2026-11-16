@@ -1,12 +1,14 @@
 import { EnvironmentId, ProviderDriverKind, ThreadId } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { describe, expect, it } from "vite-plus/test";
+import type { ComposerThreadDraftState } from "../../composerDraftStore";
 import { formatInlineContextReference } from "../../lib/composerContextReferences";
 import { threadContextReference } from "../../lib/composerContextRecords";
 import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
 import {
   approvalRedirectNotice,
   composerLocalCommand,
+  composerDraftContentChanged,
   loadBalancingSendWarning,
   multipleModelSendBlock,
   referencedThreadContexts,
@@ -16,6 +18,46 @@ const local = EnvironmentId.make("local");
 const remote = EnvironmentId.make("remote");
 const localThread = threadContextRecord(scopeThreadRef(local, ThreadId.make("a")), "Local");
 const remoteThread = threadContextRecord(scopeThreadRef(remote, ThreadId.make("b")), "Remote");
+
+it("detects draft edits during upload preparation without treating upload metadata as an edit", () => {
+  const draft: ComposerThreadDraftState = {
+    prompt: "before",
+    images: [],
+    files: [
+      {
+        type: "file",
+        id: "file",
+        name: "a.pdf",
+        mimeType: "application/pdf",
+        sizeBytes: 1,
+        file: null,
+      },
+    ],
+    nonPersistedImageIds: [],
+    persistedAttachments: [],
+    terminalContexts: [],
+    previewAnnotations: [],
+    reviewComments: [],
+    threadContexts: [],
+    environmentContexts: [],
+    replyTo: null,
+    modelSelectionByProvider: {},
+    activeProvider: null,
+    runtimeMode: null,
+    interactionMode: null,
+  };
+  expect(
+    composerDraftContentChanged(draft, {
+      ...draft,
+      files: [{ ...draft.files[0]!, uploadedAttachmentId: "upload", uploadEnvironmentId: local }],
+    }),
+  ).toBe(false);
+  expect(composerDraftContentChanged(draft, { ...draft, prompt: "after" })).toBe(true);
+  expect(composerDraftContentChanged(draft, { ...draft, files: [] })).toBe(true);
+  expect(composerDraftContentChanged(draft, { ...draft, threadContexts: [localThread] })).toBe(
+    true,
+  );
+});
 
 describe("composerLocalCommand", () => {
   const draft = (prompt: string) => ({
@@ -27,19 +69,10 @@ describe("composerLocalCommand", () => {
     reviewComments: [],
     threadContexts: [],
     selectedProvider: ProviderDriverKind.make("codex"),
-    interactionModeEnabled: true,
     usageLimitsOffered: true,
   });
 
   it("finds the commands a send handles without starting a turn", () => {
-    expect(composerLocalCommand(draft("/plan"))).toEqual({
-      kind: "interaction-mode",
-      mode: "plan",
-    });
-    expect(composerLocalCommand(draft(" /DEFAULT\n"))).toEqual({
-      kind: "interaction-mode",
-      mode: "default",
-    });
     expect(composerLocalCommand(draft("/feedback the diff is wrong"))).toEqual({
       kind: "codex-feedback",
       feedback: { reason: "the diff is wrong" },
@@ -48,7 +81,7 @@ describe("composerLocalCommand", () => {
   });
 
   it("leaves commands the provider runs as prompts", () => {
-    for (const prompt of ["/compact", "/compact keep the API notes", "/review", "/planning"]) {
+    for (const prompt of ["/compact", "/compact keep the API notes", "/review", "/plan"]) {
       expect(composerLocalCommand(draft(prompt))).toBeNull();
     }
   });
@@ -56,14 +89,15 @@ describe("composerLocalCommand", () => {
   it("leaves a command to the provider where the composer doesn't handle it", () => {
     const claude = ProviderDriverKind.make("claudeAgent");
     expect(composerLocalCommand({ ...draft("/feedback"), selectedProvider: claude })).toBeNull();
-    expect(composerLocalCommand({ ...draft("/plan"), interactionModeEnabled: false })).toBeNull();
     expect(
       composerLocalCommand({ ...draft("/usage-limits"), usageLimitsOffered: false }),
     ).toBeNull();
   });
 
   it("treats a command sent with anything else as a prompt", () => {
-    expect(composerLocalCommand({ ...draft("/plan"), threadContexts: [localThread] })).toBeNull();
+    expect(
+      composerLocalCommand({ ...draft("/usage-limits"), threadContexts: [localThread] }),
+    ).toBeNull();
     expect(
       composerLocalCommand({
         ...draft("/feedback"),
@@ -86,7 +120,7 @@ describe("composerLocalCommand", () => {
   it("ignores an expired terminal context, which a send drops", () => {
     expect(
       composerLocalCommand({
-        ...draft("/plan"),
+        ...draft("/usage-limits"),
         terminalContexts: [
           {
             id: "expired",
@@ -100,7 +134,7 @@ describe("composerLocalCommand", () => {
           },
         ],
       }),
-    ).toEqual({ kind: "interaction-mode", mode: "plan" });
+    ).toEqual({ kind: "usage-limits" });
   });
 });
 

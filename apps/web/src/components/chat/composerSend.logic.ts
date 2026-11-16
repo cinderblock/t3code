@@ -1,15 +1,32 @@
 import { parseCodexFeedbackCommand } from "@t3tools/client-runtime/state/threads";
-import type {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInteractionMode,
-  ThreadContextRecord,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProviderDriverKind, ThreadContextRecord } from "@t3tools/contracts";
 import { isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
-import { parseStandaloneComposerSlashCommand } from "../../composer-logic";
 import { collectInlineContextIds } from "../../lib/composerContextReferences";
 import type { TerminalContextDraft } from "../../lib/terminalContext";
 import { deriveComposerSendState } from "../ChatView.logic";
+import type { ComposerThreadDraftState } from "../../composerDraftStore";
+
+/** Compare immutable user content without copying image bytes or upload metadata. */
+export function composerDraftContentChanged(
+  before: ComposerThreadDraftState | null,
+  after: ComposerThreadDraftState | null,
+): boolean {
+  if (before === after) return false;
+  if (!before || !after) return true;
+  const sameIds = (left: ReadonlyArray<{ id: string }>, right: ReadonlyArray<{ id: string }>) =>
+    left.length === right.length && left.every((item, index) => item.id === right[index]?.id);
+  return (
+    before.prompt !== after.prompt ||
+    !sameIds(before.images, after.images) ||
+    !sameIds(before.files, after.files) ||
+    before.terminalContexts !== after.terminalContexts ||
+    before.previewAnnotations !== after.previewAnnotations ||
+    before.reviewComments !== after.reviewComments ||
+    before.threadContexts !== after.threadContexts ||
+    before.environmentContexts !== after.environmentContexts ||
+    before.replyTo !== after.replyTo
+  );
+}
 
 /** Attached threads the prompt still links to; replacing linked text leaves stale records. */
 export function referencedThreadContexts(draft: {
@@ -23,8 +40,7 @@ export function referencedThreadContexts(draft: {
 
 export type ComposerLocalCommand =
   | { readonly kind: "usage-limits" }
-  | { readonly kind: "codex-feedback"; readonly feedback: { readonly reason?: string } }
-  | { readonly kind: "interaction-mode"; readonly mode: ProviderInteractionMode };
+  | { readonly kind: "codex-feedback"; readonly feedback: { readonly reason?: string } };
 
 /** The command the composer runs itself for this draft, or null for a prompt the provider gets. */
 export function composerLocalCommand(input: {
@@ -36,7 +52,6 @@ export function composerLocalCommand(input: {
   readonly reviewComments: ReadonlyArray<unknown>;
   readonly threadContexts: ReadonlyArray<unknown>;
   readonly selectedProvider: ProviderDriverKind;
-  readonly interactionModeEnabled: boolean;
   readonly usageLimitsOffered: boolean;
 }): ComposerLocalCommand | null {
   const { trimmedPrompt, sendableTerminalContexts } = deriveComposerSendState({
@@ -59,11 +74,7 @@ export function composerLocalCommand(input: {
   }
   const feedback =
     input.selectedProvider === "codex" ? parseCodexFeedbackCommand(trimmedPrompt) : null;
-  if (feedback) return { kind: "codex-feedback", feedback };
-  const mode = input.interactionModeEnabled
-    ? parseStandaloneComposerSlashCommand(trimmedPrompt)
-    : null;
-  return mode ? { kind: "interaction-mode", mode } : null;
+  return feedback ? { kind: "codex-feedback", feedback } : null;
 }
 
 /** Why a send waits for the user to pick a machine when no machine was chosen automatically. */

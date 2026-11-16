@@ -114,8 +114,8 @@ describe("V2 client presentation", () => {
       thread: { ...v2Projection.thread, activeProviderThreadId },
     });
 
-    expect(shell.runtime).toMatchObject({ status: "completed", activeRunId: null });
-    expect(detail).toMatchObject({ status: "completed", activeRunId: null });
+    expect(shell.runtime).toBeNull();
+    expect(detail).toBeNull();
     expect(isThreadWorking(shell)).toBe(false);
     expect(resolveThreadShelf(shell, true)).toBe("scheduled");
     expect(resolveThreadShelf(shell, false)).toBeNull();
@@ -128,6 +128,19 @@ describe("V2 client presentation", () => {
     });
     expect(parked.runtime).toMatchObject({ status: "idle", activeRunId: null });
     expect(resolveThreadShelf(parked, true)).toBe("working");
+  });
+
+  it("keeps an imported thread that never ran out of Working", () => {
+    const imported = presentThreadShell(environmentId, {
+      ...v2ThreadShell,
+      historyOrigin: "v1_import",
+      activeProviderThreadId: ProviderThreadId.make("provider-thread-imported"),
+      latestRunId: null,
+      activeRunId: null,
+      status: "idle",
+      pendingBackgroundTasks: [],
+    });
+    expect(isThreadWorking(imported)).toBe(false);
   });
 
   it.each([

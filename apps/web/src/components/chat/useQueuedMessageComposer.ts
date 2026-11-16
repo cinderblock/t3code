@@ -45,7 +45,12 @@ import {
   retryAttachmentUpload,
   startAttachmentUpload,
 } from "../../lib/attachmentUploadQueue";
-import { buildMessageContext } from "../../lib/composerContextRecords";
+import { buildMessageContext, responseContextReference } from "../../lib/composerContextRecords";
+import {
+  collectInlineContextIds,
+  formatInlineContextReference,
+} from "../../lib/composerContextReferences";
+import { DEFAULT_INTERACTION_MODE } from "../../types";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { readThreadShell } from "../../state/entities";
 import { environmentServerConfigsAtom } from "../../state/server";
@@ -220,8 +225,14 @@ export function useQueuedMessageComposer(input: {
       );
       return;
     }
+    const replyTo =
+      useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;
+    const promptForSend =
+      replyTo && !collectInlineContextIds(contents.prompt).includes(replyTo.contextId)
+        ? `${formatInlineContextReference(responseContextReference(replyTo))} ${contents.prompt}`
+        : contents.prompt;
     const stranded = strandedThreadContextWarning({
-      text: contents.prompt,
+      text: promptForSend,
       records: contents.threadContexts,
       environmentId,
       linkedEnvironments,
@@ -230,7 +241,12 @@ export function useQueuedMessageComposer(input: {
       warn(stranded.title, stranded.description);
       return;
     }
-    const snapshot = snapshotComposerSend({ ...contents, sendableTerminalContexts });
+    const snapshot = snapshotComposerSend({
+      ...contents,
+      prompt: promptForSend,
+      replyTo,
+      sendableTerminalContexts,
+    });
     if (composerRef.current?.validateProviderInput(snapshot.messageText) === false) return;
     const { threadId } = threadRef;
     const launchStrategy = resolveQueuedLaunchStrategy(firstSend);
@@ -290,7 +306,7 @@ export function useQueuedMessageComposer(input: {
             threadId,
             createdAt: new Date().toISOString(),
             runtimeMode,
-            interactionMode: sendContext.interactionMode,
+            interactionMode: DEFAULT_INTERACTION_MODE,
           });
           if (saved._tag !== "Failure") return true;
           if (!isAtomCommandInterrupted(saved)) {
@@ -316,7 +332,7 @@ export function useQueuedMessageComposer(input: {
               sendContext: {
                 modelSelection: sendContext.selectedModelSelection,
                 runtimeMode,
-                interactionMode: sendContext.interactionMode,
+                interactionMode: DEFAULT_INTERACTION_MODE,
                 ...(keepFullHistory ? { keepFullHistory } : {}),
                 ...(launchStrategy !== null && firstSend.projectId !== null
                   ? {
