@@ -157,6 +157,14 @@ the message as its next turn. Pass `-` as the message to read it from stdin.
 2 when the agent waits for an answer you give in the app. Add `--json` for a
 result that always includes the thread id.
 
+To reach a thread on another machine you have linked, add `--environment` with
+its name or id. The command goes through this machine's T3 Code. Name a project
+there by its id, or by its folder as it is on that machine:
+
+```sh
+t3 thread send --environment BlackHole "$id" "Check the new slide"
+```
+
 ## Remove an agent
 
 Approved agents appear under **Settings → Sharing & access** like other clients.

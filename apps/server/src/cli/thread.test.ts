@@ -178,6 +178,120 @@ it.effect("does not sign in to whatever took over a dead server's port", () =>
 );
 
 /** Answers each tool call with the next scripted response for that tool. */
+it.effect("--environment names the linked environment on every call, by id or label", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-thread-environment-" });
+    const baseDir = path.join(root, "state");
+    yield* persistServerRuntimeState({
+      path: path.join(baseDir, "userdata", "server-runtime.json"),
+      state: yield* makePersistedServerRuntimeState({
+        config: { host: "127.0.0.1", devUrl: undefined },
+        port: 3_773,
+      }),
+    });
+    const link = (environmentId: string, label: string, status: string) => ({
+      environmentId,
+      label,
+      status,
+      access: "full-access",
+      expiresAt: "2030-01-01T00:00:00.000Z",
+      lastError: status === "reachable" ? null : "timed out",
+    });
+    const remoteRoot = "C:\\Users\\chris\\git\\deck";
+    const calls: Array<{ readonly tool: string; readonly args: Record<string, unknown> }> = [];
+    using _session = vi.spyOn(McpBridge, "mcpToolSession").mockReturnValue(
+      Effect.succeed({
+        call: (tool, args) => {
+          calls.push({ tool, args });
+          switch (tool) {
+            case "t3_environment_links":
+              return Effect.succeed({
+                structuredContent: {
+                  environmentId: "env-here",
+                  links: [
+                    link("env-chris", "BlackHole", "reachable"),
+                    link("env-off", "Quasar", "unreachable"),
+                  ],
+                  notListed: "",
+                },
+              });
+            case "t3_project_list":
+              return Effect.succeed({
+                structuredContent: {
+                  projects: [
+                    { id: ProjectId.make("deck"), title: "Deck", workspaceRoot: remoteRoot },
+                  ],
+                  nextCursor: null,
+                },
+              });
+            case "t3_thread_launch":
+              return Effect.succeed({
+                structuredContent: { threadId, projectId: args.projectId, runId: null },
+              });
+            case "t3_thread_send":
+              return Effect.succeed({
+                structuredContent: {
+                  threadId,
+                  messageId: "message-1",
+                  runId,
+                  status: "queued",
+                  delivery: "queued",
+                },
+              });
+            default:
+              return Effect.die(`unexpected ${tool} call`);
+          }
+        },
+      }),
+    );
+    const run = (args: ReadonlyArray<string>) =>
+      Command.runWith(threadCommand, { version: "0.0.0" })([...args, "--base-dir", baseDir]).pipe(
+        Effect.provideService(HostProcess.WorkingDirectory, root),
+      );
+    const remoteCalls = () =>
+      calls.filter((call) => call.tool !== "t3_environment_links").map((call) => call.args);
+
+    // A label, any case, and a project matched by its root as it is over there.
+    yield* run(["start", "--environment", "blackhole", "C:/Users/chris/git/deck/", "Look"]);
+    yield* run(["send", "--environment", "env-chris", threadId, "Hello"]);
+    assert.deepStrictEqual(
+      remoteCalls().map((args) => args.environmentId),
+      ["env-chris", "env-chris", "env-chris"],
+    );
+    assert.strictEqual(remoteCalls()[1]?.projectId, "deck");
+
+    // A local path never matches a project on another machine.
+    calls.length = 0;
+    const local = yield* Effect.flip(run(["start", "--environment", "BlackHole", ".", "Look"]));
+    assert.match(String(local), /No project on BlackHole matches/);
+    assert.isFalse(calls.some((call) => call.tool === "t3_thread_launch"));
+
+    for (const [environment, expected] of [
+      ["Nowhere", /No linked environment matches 'Nowhere'\. Linked: BlackHole, Quasar\./],
+      ["quasar", /Quasar is unreachable: timed out\./],
+    ] as const) {
+      const failure = yield* Effect.flip(
+        run(["send", "--environment", environment, threadId, "x"]),
+      );
+      assert.match(String(failure), expected);
+    }
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      Layer.mergeAll(
+        NodeServices.layer,
+        NodeCrypto.layer,
+        NetService.layer,
+        ConfigProvider.layer(ConfigProvider.fromEnv({ env: { T3CODE_PORT: "3773" } })),
+      ),
+    ),
+  ),
+);
+
+/** Answers each tool call with the next scripted response for that tool. */
+
 const scriptedTools = (script: Record<string, Array<unknown>>) => {
   const calls: Array<{ readonly tool: string; readonly args: unknown }> = [];
   const call = ((tool: string, args: unknown) => {

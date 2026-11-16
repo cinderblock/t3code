@@ -1,4 +1,5 @@
 import {
+  OrchestratorMcpEnvironmentLinksResult,
   OrchestratorMcpFailure,
   OrchestratorMcpThreadListResult,
   OrchestratorMcpThreadReadResult,
@@ -95,10 +96,13 @@ export class ThreadUsageError extends Schema.TaggedError<ThreadUsageError>()("Th
 
 export class ThreadProjectNotFoundError extends Schema.TaggedError<ThreadProjectNotFoundError>()(
   "ThreadProjectNotFoundError",
-  { identifier: Schema.String },
+  { identifier: Schema.String, environment: Schema.optional(Schema.String) },
 ) {
   override readonly [Runtime.errorReported] = false;
   override get message(): string {
+    if (this.environment !== undefined) {
+      return `No project on ${this.environment} matches '${this.identifier}'. Pass its project id, or its folder as it is on ${this.environment}.`;
+    }
     return `No T3 Code project matches '${this.identifier}'. Pass a project id or a path inside a project.`;
   }
 }
@@ -209,14 +213,50 @@ const makeThreadTools = (session: McpToolSession, origin: string) => {
     }),
   };
 };
-export type ThreadTools = ReturnType<typeof makeThreadTools>;
+export type ThreadTools = ReturnType<typeof makeThreadTools> & {
+  /** Set when acting on a linked environment: its label. */
+  readonly environment?: string;
+};
+
+/** The same tools acting on a linked environment, by id or label: every call names it. */
+const onEnvironment = Effect.fn("cli.thread.onEnvironment")(function* (
+  tools: ThreadTools,
+  identifier: string,
+) {
+  const { links } = yield* tools.call(
+    "t3_environment_links",
+    {},
+    OrchestratorMcpEnvironmentLinksResult,
+  );
+  const wanted = identifier.trim();
+  const link =
+    links.find((candidate) => candidate.environmentId === wanted) ??
+    links.find((candidate) => candidate.label.toLowerCase() === wanted.toLowerCase());
+  if (link === undefined) {
+    const known = links.map((candidate) => candidate.label).join(", ");
+    return yield* new ThreadUsageError({
+      detail: `No linked environment matches '${identifier}'. Linked: ${known || "none"}.`,
+    });
+  }
+  if (link.status !== "reachable") {
+    const reason = link.lastError === null ? "" : `: ${link.lastError}`;
+    return yield* new ThreadUsageError({ detail: `${link.label} is ${link.status}${reason}.` });
+  }
+  const call: ThreadTools["call"] = (tool, args, schema) =>
+    tools.call(tool, { ...args, environmentId: link.environmentId }, schema);
+  return { environment: link.label, call } satisfies ThreadTools;
+});
 
 /**
  * Signs in as a short-lived MCP client of the running server, the same way an
  * outside agent does, and revokes that session when the command ends.
  */
 const withThreadTools = Effect.fn("cli.thread.withThreadTools")(function* <A, E, R>(
-  flags: { readonly baseDir: Option.Option<string>; readonly json: boolean },
+  flags: {
+    readonly baseDir: Option.Option<string>;
+    readonly json: boolean;
+    readonly environment: Option.Option<string>;
+  },
   run: (tools: ThreadTools) => Effect.Effect<A, E, R>,
 ) {
   const logLevel = yield* GlobalFlag.LogLevel;
@@ -246,7 +286,11 @@ const withThreadTools = Effect.fn("cli.thread.withThreadTools")(function* <A, E,
       authorization: `Bearer ${issued.token}`,
       clientName: "t3-thread-cli",
     }).pipe(Effect.mapError((cause) => new ThreadServerUnreachableError({ origin, cause })));
-    return yield* run(makeThreadTools(session, origin));
+    const local = makeThreadTools(session, origin);
+    const tools = Option.isSome(flags.environment)
+      ? yield* onEnvironment(local, flags.environment.value)
+      : local;
+    return yield* run(tools);
   }).pipe(
     Effect.scoped,
     Effect.provideService(References.MinimumLogLevel, minimumLogLevel),
@@ -321,6 +365,19 @@ export const resolveProject = Effect.fn("cli.thread.resolveProject")(function* (
   const projects = yield* listAllProjects(tools);
   const byId = projects.find((project) => project.id === identifier);
   if (byId !== undefined) return byId;
+
+  // A linked environment's folders aren't on this machine, so only its exact root matches.
+  if (tools.environment !== undefined) {
+    const slashes = (value: string) => value.replaceAll("\\", "/").replace(/\/+$/, "");
+    const byRoot = projects.find(
+      (project) => slashes(project.workspaceRoot) === slashes(identifier.trim()),
+    );
+    if (byRoot !== undefined) return byRoot;
+    return yield* new ThreadProjectNotFoundError({
+      identifier,
+      environment: tools.environment,
+    });
+  }
 
   const path = yield* Path.Path;
   const fileSystem = yield* FileSystem.FileSystem;
@@ -731,6 +788,12 @@ const messageArgument = Argument.String("message").pipe(
   Argument.withDescription("Message for the agent, or - to read it from stdin."),
 );
 const threadArgument = Argument.String("thread").pipe(Argument.withDescription("Thread id."));
+const environmentFlag = Flag.String("environment").pipe(
+  Flag.withDescription(
+    "A linked environment's id or label: act on that machine's T3 Code through this one.",
+  ),
+  Flag.optional,
+);
 
 const decodeThreadIdValue = Schema.decodeUnknownEffect(ThreadId);
 const decodeTitle = Schema.decodeUnknownEffect(TrimmedNonEmptyString);
@@ -741,6 +804,7 @@ const decodeThreadId = (value: string) =>
 
 const threadListCommand = Command.make("list", {
   ...projectLocationFlags,
+  environment: environmentFlag,
   project: Flag.String("project").pipe(
     Flag.withDescription("Project id or a path inside the project. Defaults to this directory."),
     Flag.withDefault("."),
@@ -777,6 +841,7 @@ const threadListCommand = Command.make("list", {
 
 const threadStartCommand = Command.make("start", {
   ...projectLocationFlags,
+  environment: environmentFlag,
   project: Argument.String("project").pipe(
     Argument.withDescription("Project id or a path inside the project, such as ."),
   ),
@@ -857,6 +922,7 @@ const threadStartCommand = Command.make("start", {
 
 const threadSendCommand = Command.make("send", {
   ...projectLocationFlags,
+  environment: environmentFlag,
   thread: threadArgument,
   message: messageArgument,
   wait: waitFlag,
@@ -898,6 +964,7 @@ const threadSendCommand = Command.make("send", {
 
 const threadShowCommand = Command.make("show", {
   ...projectLocationFlags,
+  environment: environmentFlag,
   thread: threadArgument,
   messages: Flag.Int("messages").pipe(
     Flag.withDescription("How many of the latest messages to print."),
