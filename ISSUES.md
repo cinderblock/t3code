@@ -219,3 +219,13 @@ Suggested fix: when no window is open, show a dedicated small pop-up window for 
 instead of reopening the main window, so the app doesn't reload every thread just to ask. The
 main process needs the active list without a renderer for that, e.g. by calling the server's
 `orchestration.listActiveWork` itself. Design notes: `plans/quit-warning-active-threads.md`.
+
+## GitVcsDriver checkpoint tests fail on Windows
+
+`apps/server/src/vcs/GitVcsDriver.test.ts`: the three "checkpoint bulk staging cleans
+operation-owned packs after interrupt/timeout/success and can retry" tests fail with
+`PlatformError: NotFound: FileSystem.readDirectory (...\.git\objects\tmp_objdir-t3-checkpoint-*\pack)`,
+and "restores empty checkpoints without changing paths outside the workspace" fails too. Seen on
+`master` (`6af92f3fdb`) and after the 2026-11-17 upstream merge, so not a merge regression.
+
+Why it matters: checkpoint cleanup may misbehave on Windows, and the failures hide new ones.
