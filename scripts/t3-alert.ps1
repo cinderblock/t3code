@@ -4,16 +4,19 @@ Show what went wrong with an unattended relaunch, and how to fix it.
 
 .DESCRIPTION
 Started by restart-t3-when-idle.ps1 when a relaunch needs attention. Shows which
-stage failed, the end of the log, and a command to copy; "Fix with Claude" runs
-that command. The window does not take focus when it opens, so typing elsewhere
-never lands in it.
+stage failed, the end of the log, and a command to copy. The window does not
+take focus when it opens, so typing elsewhere never lands in it.
+
+While T3 Code is still up, the fix starts on its own as a new thread there, and
+the window offers to open it. Claude in a terminal is the backstop: "Fix with
+Claude" runs the command, for when the app is down or would not take the thread.
 
 Writes relaunch-failed.txt and fix-prompt.md first, so the details survive a
 window that cannot open. If it cannot open, Notepad shows the report instead.
 
-Fixing goes through Claude in this checkout rather than `t3 triage`. Triage
-reads upstream's source at a release tag and works toward an upstream issue, and
-its CLI may be the very thing that failed to build.
+Fixing goes through this checkout rather than `t3 triage`. Triage reads
+upstream's source at a release tag and works toward an upstream issue, and its
+CLI may be the very thing that failed to build.
 
 WinForms rather than WPF: a relaunch often fails with the session disconnected,
 where WPF draws nothing at all. GDI still draws, so -RenderTo can check this
@@ -28,8 +31,10 @@ param(
   # The failed run. Empty when the launcher never got as far as creating one.
   [string]$RunDir,
   [switch]$AppDown,
-  # Draw the alert to this PNG. No window opens.
-  [string]$RenderTo
+  # Draw the alert to this PNG. No window opens and no thread starts.
+  [string]$RenderTo,
+  # Claude-only, with -RenderTo: draw the alert as if this thread took the fix.
+  [string]$ThreadLink
 )
 
 $ErrorActionPreference = 'Stop'
@@ -39,6 +44,8 @@ $WatcherLog = Join-Path $RunsRoot 'restart-when-idle.log'
 $LauncherLog = if ($RunDir) { Join-Path $RunDir 'launcher.log' }
 $ReportPath = Join-Path $RunsRoot 'relaunch-failed.txt'
 $PromptPath = Join-Path $(if ($RunDir) { $RunDir } else { $RunsRoot }) 'fix-prompt.md'
+$FixThreadPath = Join-Path (Split-Path $PromptPath) 'fix-thread.json'
+$T3Home = if ($env:T3CODE_HOME) { $env:T3CODE_HOME } else { Join-Path $env:USERPROFILE '.t3' }
 
 function Format-Now {
   $now = Get-Date
@@ -90,7 +97,7 @@ $fixCommand = "cd '$RepoRoot'; claude 'Read $PromptPath and follow it.'"
 $appRule = if ($AppDown) {
   'The app is down, so nothing is using this checkout: build here, and start it with scripts\start-t3.ps1 once it is fixed.'
 } else {
-  "The app is running from this checkout's apps\web\dist. Do not stop it, and do not build here: that swaps the web chunks under it. Build in a sibling worktree. Other threads may be active; stage only your own changes."
+  "The app is running from this checkout's apps\web\dist. Do not stop it, and do not build here: that swaps the web chunks under it. Build in a sibling worktree. Other threads may be active; stage only your own changes. To apply the fix, start scripts\restart-t3-when-idle.ps1 through WMI as its header shows."
 }
 
 @"
@@ -122,6 +129,75 @@ $appRule = if ($AppDown) {
 - Do not post anything to GitHub.
 "@ | Set-Content -Path $PromptPath -Encoding utf8
 
+$fixMessage = "Read $PromptPath and follow it."
+
+# The running app's own CLI, so it speaks that server's protocol. Returns the
+# thread's deep link; throws when the app cannot take the thread.
+function Start-T3Fix {
+  $node = Join-Path $env:USERPROFILE '.vite-plus\bin\node.exe'
+  if (-not (Test-Path $node)) { $node = (Get-Command node -CommandType Application | Select-Object -First 1).Source }
+  $start = [Diagnostics.ProcessStartInfo]::new($node)
+  $start.WorkingDirectory = $RepoRoot
+  $start.UseShellExecute = $false
+  $start.CreateNoWindow = $true
+  $start.RedirectStandardOutput = $true
+  $start.RedirectStandardError = $true
+  foreach ($argument in @(
+      (Join-Path $RepoRoot 'apps\server\dist\bin.mjs'), 'thread', 'start', '.', $fixMessage,
+      '--title', 'Fix the T3 Code relaunch', '--json')) { $start.ArgumentList.Add($argument) }
+  $process = [Diagnostics.Process]::Start($start)
+  $stdout = $process.StandardOutput.ReadToEndAsync()
+  $stderr = $process.StandardError.ReadToEndAsync()
+  if (-not $process.WaitForExit(60000)) {
+    $process.Kill($true)
+    throw 'the t3 CLI did not answer within a minute'
+  }
+  if ($process.ExitCode -ne 0) {
+    $detail = (($stderr.Result, $stdout.Result) -join "`n").Trim() -split "`r?`n" | Select-Object -Last 1
+    throw "t3 thread start exited $($process.ExitCode): $detail"
+  }
+  $threadId = ($stdout.Result | ConvertFrom-Json).threadId
+  $environmentId = (Get-Content (Join-Path $T3Home 'userdata\environment-id') -Raw).Trim()
+  "t3code://threads/$environmentId/$threadId"
+}
+
+# Two alerts for one run (two watchers) must not start two threads: the first
+# to create fix-thread.json starts it, and the other waits for its link.
+function Get-T3Fix {
+  try {
+    $claim = [IO.File]::Open($FixThreadPath, 'CreateNew', 'Write')
+  } catch {
+    foreach ($wait in 1..30) {
+      $existing = Get-Content $FixThreadPath -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json -ErrorAction SilentlyContinue
+      if ($existing) { return $existing }
+      Start-Sleep -Seconds 2
+    }
+    return [pscustomobject]@{ link = $null; error = 'another alert claimed the fix and never reported back' }
+  }
+  $result = try {
+    [pscustomobject]@{ link = Start-T3Fix; error = $null }
+  } catch {
+    [pscustomobject]@{ link = $null; error = $_.Exception.Message }
+  }
+  $writer = [IO.StreamWriter]::new($claim)
+  $writer.Write(($result | ConvertTo-Json -Compress))
+  $writer.Dispose()
+  $result
+}
+
+$t3Fix = if ($RenderTo) {
+  [pscustomobject]@{ link = $(if ($ThreadLink) { $ThreadLink } else { $null }); error = $null }
+} elseif ($AppDown) {
+  [pscustomobject]@{ link = $null; error = $null }
+} else {
+  Get-T3Fix
+}
+$t3Status = if ($t3Fix.link) {
+  "A T3 Code thread is fixing this: $($t3Fix.link)"
+} elseif ($t3Fix.error) {
+  "T3 Code could not take the fix ($($t3Fix.error)), so it is up to Claude."
+}
+
 $stageSummary = ($stages | ForEach-Object { "$($_.Name): $($_.State)" }) -join ', '
 $report = @"
 T3 Code relaunch needs attention - $when
@@ -130,8 +206,9 @@ $(if ($reason) { "Reason: $reason" })
 $appState
 Commit: $(if ($commit) { $commit } else { 'unknown' })
 Stages: $stageSummary
+$t3Status
 
-Fix it:
+Fix it with Claude:
 $fixCommand
 
 Logs:
@@ -153,13 +230,15 @@ function Add-Control {
   $control
 }
 
+$script:buttonLeft = 20
 function Add-Button {
-  param($Parent, [string]$Text, [int]$Left, [int]$Width, [string]$Color = '#2A2C33')
+  param($Parent, [string]$Text, [int]$Width, [string]$Color = '#2A2C33', [int]$Left = $script:buttonLeft)
   $button = Add-Control $Parent 'Button' @{
     Text = $Text; FlatStyle = 'Flat'; BackColor = Get-Color $Color; ForeColor = Get-Color '#E7E8EC'
     Cursor = [Windows.Forms.Cursors]::Hand; TabStop = $false
   } @($Left, 594, $Width, 32)
   $button.FlatAppearance.BorderSize = 0
+  $script:buttonLeft = $Left + $Width + 8
   $button
 }
 
@@ -245,7 +324,16 @@ public class T3AlertForm : System.Windows.Forms.Form {
       $centered.Dispose()
     })
 
-  [void](Add-Control $form 'Label' @{ Text = 'Fix it: paste this in a terminal, or use Fix with Claude'; ForeColor = $muted } @(20, 168, 740, 20))
+  $fixHint = if ($t3Fix.link) {
+    'A T3 Code thread is fixing this. If it cannot, paste this in a terminal or use Fix with Claude'
+  } elseif ($t3Fix.error) {
+    "T3 Code could not take the fix: $($t3Fix.error)"
+  } else {
+    'Fix it: paste this in a terminal, or use Fix with Claude'
+  }
+  [void](Add-Control $form 'Label' @{
+      Text = $fixHint; AutoEllipsis = $true; ForeColor = $(if ($t3Fix.error) { Get-Color '#D29922' } else { $muted })
+    } @(20, 168, 740, 20))
   [void](Add-Control $form 'TextBox' @{
       Text = $fixCommand; ReadOnly = $true; Multiline = $true; BackColor = $field; ForeColor = Get-Color '#C9CBD3'
       BorderStyle = 'FixedSingle'; Font = $mono
@@ -256,11 +344,16 @@ public class T3AlertForm : System.Windows.Forms.Form {
     ScrollBars = 'Both'; BackColor = $field; ForeColor = Get-Color '#C9CBD3'; BorderStyle = 'FixedSingle'; Font = $mono
   } @(20, 264, 740, 316)
 
-  $fix = Add-Button $form 'Fix with Claude' 20 130 '#3B6FE0'
-  $copyCommand = Add-Button $form 'Copy command' 158 120
-  $copyReport = Add-Button $form 'Copy report' 286 110
-  $openRun = Add-Button $form 'Open run folder' 404 130
-  $dismiss = Add-Button $form 'Close' 660 100
+  if ($t3Fix.link) {
+    $openThread = Add-Button $form 'Open thread' 120 '#3B6FE0'
+    $fix = Add-Button $form 'Fix with Claude' 125
+  } else {
+    $fix = Add-Button $form 'Fix with Claude' 130 '#3B6FE0'
+  }
+  $copyCommand = Add-Button $form 'Copy command' 115
+  $copyReport = Add-Button $form 'Copy report' 105
+  $openRun = Add-Button $form 'Open run folder' 125
+  $dismiss = Add-Button $form 'Close' 100 -Left 660
 
   # Child controls only draw once the window has been shown, so show it off-screen.
   if ($RenderTo) {
@@ -286,6 +379,7 @@ public class T3AlertForm : System.Windows.Forms.Form {
       )
       $this.Text = 'Claude started'
     })
+  if ($openThread) { $openThread.Add_Click({ Start-Process $t3Fix.link }) }
   $copyCommand.Add_Click({ Copy-Text $fixCommand $this })
   $copyReport.Add_Click({ Copy-Text $report $this })
   $openRun.Add_Click({ Start-Process -FilePath 'explorer.exe' -ArgumentList "`"$(if ($RunDir) { $RunDir } else { $RunsRoot })`"" })
