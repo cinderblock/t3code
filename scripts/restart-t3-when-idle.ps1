@@ -54,6 +54,16 @@ function Write-Log {
   Write-Host $line
 }
 
+# One watcher at a time: two would both launch, and the loser's failure hides
+# the winner's build. Held for this process's life; a dead holder's is ours.
+$watchMutex = New-Object System.Threading.Mutex($false, 'Local\T3CodeIdleRelaunchWatcher')
+$ownsWatch = $false
+try { $ownsWatch = $watchMutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $ownsWatch = $true }
+if (-not $ownsWatch) {
+  Write-Log "another idle-relaunch watcher is already running; leaving it to relaunch (pid $PID exits)"
+  exit 0
+}
+
 $node = Join-Path $env:USERPROFILE '.vite-plus\bin\node.exe'
 if (-not (Test-Path $node)) { $node = (Get-Command node -CommandType Application | Select-Object -First 1).Source }
 

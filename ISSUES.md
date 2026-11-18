@@ -219,16 +219,3 @@ Suggested fix: when no window is open, show a dedicated small pop-up window for 
 instead of reopening the main window, so the app doesn't reload every thread just to ask. The
 main process needs the active list without a renderer for that, e.g. by calling the server's
 `orchestration.listActiveWork` itself. Design notes: `plans/quit-warning-active-threads.md`.
-
-## Two idle-relaunch watchers ran at once and raced each other
-
-On 2026-11-17, `C:\temp\t3runs\restart-when-idle.log` shows every `busy` line twice from ~5:09 PM PST
-(01:09Z) on, then two `ALERT`s for the same run `20261117-172122` (launcher exits `1` and
-`-1073741510`). The launcher failed with "Another launch of T3 Code is still starting", which is
-what two `start-t3.ps1 -WaitForIdle` launches would produce. `restart-t3-when-idle.ps1` has no
-single-instance guard, so a second start (e.g. two agents both relaunching after a merge) doubles
-the watch and the launch.
-
-Why it matters: the update never landed, and each duplicate alert used to need a separate fix.
-`t3-alert.ps1` now dedupes its automatic T3 Code fix thread per run, but the watcher itself
-should refuse to run twice.
