@@ -388,6 +388,12 @@ Set-Location $RepoRoot
 # shims were left, off PATH, and a fresh elevated shell failed with "The term
 # 'pnpm' is not recognized" while already-open terminals, with PATH cached
 # from before, kept working.
+# The vite-plus installer only adds its bin to PATH through the shell profile
+# (~\.vite-plus\env.ps1), and this script runs -NoProfile, so add it here.
+$vpBin = Join-Path $env:USERPROFILE '.vite-plus\bin'
+if ((Test-Path $vpBin) -and ($env:Path -split ';' -notcontains $vpBin)) {
+  $env:Path = "$vpBin;$env:Path"
+}
 if (-not (Get-Command vp -ErrorAction SilentlyContinue)) {
   throw "vp (vite-plus) not found on PATH. Install it or add $env:USERPROFILE\.vite-plus\bin to PATH."
 }
