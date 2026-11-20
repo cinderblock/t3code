@@ -1,3 +1,4 @@
+import { T, useMessages } from "gt-react";
 import {
   getClientSettings,
   updateClientSettings,
@@ -25,10 +26,13 @@ export function ThreadDetailsItemsMenuItems() {
   const visibility = useClientSettings(resolveThreadDetailsVisibility);
   const usageCharts = useClientSettings((settings) => settings.threadDetailsUsageCharts);
   const paceRestarts = useClientSettings((settings) => settings.usagePaceRestartsOnReset);
+  const m = useMessages();
   return (
     <>
       <MenuGroup>
-        <MenuGroupLabel>Show in thread details</MenuGroupLabel>
+        <MenuGroupLabel>
+          <T>Show in thread details</T>
+        </MenuGroupLabel>
         {THREAD_DETAILS_ITEMS.map((item) => (
           <MenuCheckboxItem
             key={item.id}
@@ -39,7 +43,7 @@ export function ThreadDetailsItemsMenuItems() {
               })
             }
           >
-            {item.label}
+            {m(item.label)}
           </MenuCheckboxItem>
         ))}
       </MenuGroup>
@@ -74,7 +78,7 @@ export function ThreadDetailsItemsMenuItems() {
         disabled={isDefaultThreadDetailsVisibility(visibility, usageCharts, paceRestarts)}
         onClick={() => updateClientSettings(RESET_THREAD_DETAILS_ITEMS)}
       >
-        Reset to default
+        <T>Reset to default</T>
       </MenuItem>
     </>
   );

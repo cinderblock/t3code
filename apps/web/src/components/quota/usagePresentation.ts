@@ -4,7 +4,7 @@ import type {
   UsageHistorySample,
 } from "@t3tools/contracts";
 import { windowScopeName } from "@t3tools/client-runtime/state/quota";
-import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimits";
+import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 
 import type { UsageAccountView } from "../../state/quota";
 

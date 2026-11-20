@@ -171,6 +171,7 @@ describe("ProviderAutoUpdater.poll", () => {
             runWhenIdle: (_, effect) => (input.idle ? Effect.asSome(effect) : Effect.succeedNone),
             releaseUnlessBusy: () => Effect.die("unused releaseUnlessBusy"),
             otherWorkingThreads: () => Effect.die("unused otherWorkingThreads"),
+            forgetLoadedProviderThread: () => Effect.void,
             subscribePromptSuggestion: () => Stream.empty,
           }),
         ),

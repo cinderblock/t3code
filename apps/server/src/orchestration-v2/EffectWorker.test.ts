@@ -128,6 +128,7 @@ function layerExecutorFor(input: {
         runWhenIdle: () => Effect.die("unused runWhenIdle"),
         otherWorkingThreads: () => Effect.succeed([]),
         releaseUnlessBusy: () => Effect.succeed(true),
+        forgetLoadedProviderThread: () => Effect.void,
         subscribePromptSuggestion: () => Stream.empty,
       }),
     ),
