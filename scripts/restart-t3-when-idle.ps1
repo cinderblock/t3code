@@ -4,8 +4,8 @@ Wait until no T3 Code thread is working or waiting, then relaunch through start-
 
 .DESCRIPTION
 For an update that needs a restart without cutting off a running agent. Polls
-the live database READ-ONLY (never written) for runs that are queued or running
-and for requests waiting on the user, across every project. Once the count has
+the live database READ-ONLY (never written) for runs that have started and for
+requests waiting on the user, across every project. Once the count has
 been zero for -QuietSeconds straight, it starts start-t3.ps1 -WaitForIdle,
 which installs and builds, checks again that nothing started meanwhile (the
 build takes minutes), stops the running app and launches the new build.
@@ -29,7 +29,7 @@ launching again: nothing was lost, but the update did not land.
 [CmdletBinding()]
 param(
   # Idle this long, continuously, before restarting. Long enough for a queued
-  # follow-up message to start its run.
+  # follow-up message to start its run (queued runs alone don't count as busy).
   [int]$QuietSeconds = 120,
   [int]$PollSeconds = 20,
   # Give up, without restarting, after this long. 0 waits as long as it takes:
