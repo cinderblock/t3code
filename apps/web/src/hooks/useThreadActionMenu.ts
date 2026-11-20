@@ -259,13 +259,13 @@ export function useThreadActionMenu(input: {
         case "block": {
           const choice = await requestThreadBlock(threadRef);
           if (choice === null) return;
-          await reportFailure("Failed to block thread", () =>
+          await reportFailure(m(msg("Failed to block thread")), () =>
             blockThread(threadRef, ThreadId.make(choice.blockerThreadId), choice.until),
           );
           return;
         }
         case "unblock":
-          await reportFailure("Failed to unblock thread", () => unblockThread(threadRef));
+          await reportFailure(m(msg("Failed to unblock thread")), () => unblockThread(threadRef));
           return;
         case "pin":
           await reportFailure(m(msg("Failed to pin thread")), () => pinThread(threadRef));
@@ -279,7 +279,7 @@ export function useThreadActionMenu(input: {
         case "priority:high":
         case "priority:normal":
         case "priority:low":
-          await reportFailure("Failed to set thread priority", () =>
+          await reportFailure(m(msg("Failed to set thread priority")), () =>
             setThreadPriority(threadRef, THREAD_PRIORITY_BY_MENU_ACTION[action]),
           );
           return;

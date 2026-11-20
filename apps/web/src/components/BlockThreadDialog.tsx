@@ -1,4 +1,5 @@
 import type { ThreadBlockUntil } from "@t3tools/contracts";
+import { T, useGT } from "gt-react";
 import { CheckIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
@@ -55,20 +56,23 @@ export function AwaitedThreadPicker(props: {
   readonly value: string | null;
   readonly onChange: (threadId: string) => void;
 }) {
+  const gt = useGT();
   const [query, setQuery] = useState("");
   const threads = useAwaitableThreads(props.target, query);
   return (
     <div className="flex min-h-0 flex-col gap-1.5">
       <Input
         size="sm"
-        placeholder="Search threads"
-        aria-label="Search threads"
+        placeholder={gt("Search threads")}
+        aria-label={gt("Search threads")}
         value={query}
         onValueChange={setQuery}
       />
       <div className="flex max-h-56 flex-col gap-0.5 overflow-y-auto" role="listbox">
         {threads.length === 0 ? (
-          <p className="px-2 py-1.5 text-muted-foreground text-xs">No matching threads.</p>
+          <p className="px-2 py-1.5 text-muted-foreground text-xs">
+            <T>No matching threads.</T>
+          </p>
         ) : null}
         {threads.map((thread) => (
           <button
@@ -98,9 +102,10 @@ export function AwaitedUntilToggle(props: {
   readonly value: ThreadBlockUntil;
   readonly onChange: (until: ThreadBlockUntil) => void;
 }) {
+  const gt = useGT();
   return (
     <ToggleGroup
-      aria-label="Wait until"
+      aria-label={gt("Wait until")}
       className="w-full *:flex-1"
       value={[props.value]}
       onValueChange={(next) => {
@@ -108,8 +113,12 @@ export function AwaitedUntilToggle(props: {
         if (value === "finished" || value === "settled") props.onChange(value);
       }}
     >
-      <Toggle value="finished">It finishes</Toggle>
-      <Toggle value="settled">It settles</Toggle>
+      <Toggle value="finished">
+        <T>It finishes</T>
+      </Toggle>
+      <Toggle value="settled">
+        <T>It settles</T>
+      </Toggle>
     </ToggleGroup>
   );
 }
@@ -122,6 +131,7 @@ export function BlockThreadDialogHost() {
 }
 
 function BlockThreadDialog(props: { readonly target: BlockTarget }) {
+  const gt = useGT();
   const [blockerThreadId, setBlockerThreadId] = useState<string | null>(null);
   const [until, setUntil] = useState<ThreadBlockUntil>("finished");
   return (
@@ -133,9 +143,11 @@ function BlockThreadDialog(props: { readonly target: BlockTarget }) {
     >
       <DialogPopup className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Blocked on a thread</DialogTitle>
+          <DialogTitle>
+            <T>Blocked on a thread</T>
+          </DialogTitle>
           <DialogDescription>
-            This thread returns to your inbox when the other one is done, or if it fails.
+            <T>This thread returns to your inbox when the other one is done, or if it fails.</T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -150,7 +162,7 @@ function BlockThreadDialog(props: { readonly target: BlockTarget }) {
         </DialogPanel>
         <DialogFooter>
           <Button variant="outline" onClick={() => finish(null)}>
-            Cancel
+            <T>Cancel</T>
           </Button>
           <Button
             disabled={blockerThreadId === null}
@@ -158,7 +170,7 @@ function BlockThreadDialog(props: { readonly target: BlockTarget }) {
               if (blockerThreadId !== null) finish({ blockerThreadId, until });
             }}
           >
-            Block
+            {gt("Block", { $context: "verb, block this thread on another" })}
           </Button>
         </DialogFooter>
       </DialogPopup>

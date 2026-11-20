@@ -39,8 +39,13 @@ const COLOR_SCHEME_OPTIONS: ReadonlyArray<{
 const EXTERNAL_LINK_OVERRIDE_DEFAULT = "default";
 
 const EXTERNAL_LINK_BEHAVIOR_LABELS: Record<PreviewExternalLinkBehavior, string> = {
-  "system-browser": "Open in system browser",
-  "in-app": "Open in preview",
+  "system-browser": msg("Open in system browser"),
+  "in-app": msg("Open in preview"),
+};
+
+const EXTERNAL_LINK_DEFAULT_LABELS: Record<PreviewExternalLinkBehavior, string> = {
+  "system-browser": msg("Use default (open in system browser)"),
+  "in-app": msg("Use default (open in preview)"),
 };
 
 /** The tab's external-link policy. Only the desktop shell enforces it, so other hosts omit it. */
@@ -155,7 +160,9 @@ export function PreviewMoreMenu({
         </MenuItem>
         {externalLinks ? (
           <MenuSub>
-            <MenuSubTrigger disabled={disabled}>External links</MenuSubTrigger>
+            <MenuSubTrigger disabled={disabled}>
+              <T>External links</T>
+            </MenuSubTrigger>
             <MenuSubPopup className="min-w-56">
               <MenuRadioGroup
                 value={externalLinks.override ?? EXTERNAL_LINK_OVERRIDE_DEFAULT}
@@ -168,19 +175,21 @@ export function PreviewMoreMenu({
                 }}
               >
                 <MenuRadioItem value={EXTERNAL_LINK_OVERRIDE_DEFAULT}>
-                  {`Use default (${EXTERNAL_LINK_BEHAVIOR_LABELS[externalLinks.defaultBehavior].toLowerCase()})`}
+                  {m(EXTERNAL_LINK_DEFAULT_LABELS[externalLinks.defaultBehavior])}
                 </MenuRadioItem>
                 <MenuRadioItem value="system-browser">
-                  {EXTERNAL_LINK_BEHAVIOR_LABELS["system-browser"]}
+                  {m(EXTERNAL_LINK_BEHAVIOR_LABELS["system-browser"])}
                 </MenuRadioItem>
                 <MenuRadioItem value="in-app">
-                  {EXTERNAL_LINK_BEHAVIOR_LABELS["in-app"]}
+                  {m(EXTERNAL_LINK_BEHAVIOR_LABELS["in-app"])}
                 </MenuRadioItem>
               </MenuRadioGroup>
               <MenuSeparator />
               {/* Spelled out, not a tooltip: it is easy to read this as "all links" otherwise. */}
               <p className="max-w-56 px-2 py-1.5 text-xs text-muted-foreground">
-                Only links to other sites. The address bar and agents always stay in the preview.
+                <T>
+                  Only links to other sites. The address bar and agents always stay in the preview.
+                </T>
               </p>
             </MenuSubPopup>
           </MenuSub>

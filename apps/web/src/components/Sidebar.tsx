@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { m } from "../i18n/messages";
 import { attachSidebarTree } from "../lib/sidebarTree";
 import { type EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
@@ -2064,7 +2064,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     toastManager.add(
       stackedThreadToast({
         type: "info",
-        title: "No other thread is waiting on you",
+        title: gt("No other thread is waiting on you"),
         timeout: 3_000,
       }),
     );
@@ -3219,8 +3219,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               toastManager.add(
                 stackedThreadToast({
                   type: "error",
-                  title: "Failed to block thread",
-                  description: error instanceof Error ? error.message : "An error occurred.",
+                  title: gt("Failed to block thread"),
+                  description: error instanceof Error ? error.message : gt("An error occurred."),
                 }),
               );
             }
@@ -3250,8 +3250,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               toastManager.add(
                 stackedThreadToast({
                   type: "error",
-                  title: "Failed to set thread priority",
-                  description: error instanceof Error ? error.message : "An error occurred.",
+                  title: gt("Failed to set thread priority"),
+                  description: error instanceof Error ? error.message : gt("An error occurred."),
                 }),
               );
             }
@@ -3750,8 +3750,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       }}
                     </ComboboxList>
                     <p className="border-t px-3 py-1.5 text-2xs text-muted-foreground pointer-coarse:hidden">
-                      Shift-click to add a project ·{" "}
-                      {isMacPlatform(navigator.platform) ? "Option" : "Alt"}-click to hide one
+                      <T>
+                        Shift-click to add a project ·{" "}
+                        <Var>{isMacPlatform(navigator.platform) ? "Option" : "Alt"}</Var>-click to
+                        hide one
+                      </T>
                     </p>
                   </ComboboxPopup>
                 </Combobox>
@@ -3785,12 +3788,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               // while nothing is hidden; the row's status carries the hidden
               // total so a filtered-away host is never silent.
               <SidebarFilterRow
-                label="Filter threads by host"
+                label={gt("Filter threads by host")}
                 icon={<ServerIcon />}
                 status={
                   hostFilter.hiddenThreadCount > 0 ? (
                     <span className="text-warning-foreground">
-                      {hostFilter.hiddenThreadCount} hidden
+                      <T>
+                        <Var>{hostFilter.hiddenThreadCount}</Var> hidden
+                      </T>
                     </span>
                   ) : null
                 }
@@ -3804,11 +3809,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   }}
                   aria-label={
                     hostFilter.hiddenThreadCount > 0
-                      ? `Show all hosts (${hostFilter.hiddenThreadCount} hidden)`
-                      : "Show all hosts"
+                      ? gt("Show all hosts ({count} hidden)", {
+                          count: hostFilter.hiddenThreadCount,
+                        })
+                      : gt("Show all hosts")
                   }
                 >
-                  All
+                  {gt("All", { $context: "show every host" })}
                 </Toggle>
                 {hostFilter.entries.map(({ environment, threadCount, hidden }) => (
                   <Toggle
@@ -3975,10 +3982,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               ) : hiddenProjectThreadCount > 0 ? (
                 <>
                   <span>
-                    {hiddenProjectThreadCount === 1
-                      ? "1 thread"
-                      : `${hiddenProjectThreadCount} threads`}{" "}
-                    hidden by the project filter
+                    {gt(
+                      "{count, plural, one {{count} thread hidden by the project filter} other {{count} threads hidden by the project filter}}",
+                      { count: hiddenProjectThreadCount },
+                    )}
                   </span>
                   <button
                     type="button"
@@ -3986,21 +3993,29 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
                   >
                     <EyeIcon className="-mx-0.5 size-3" />
-                    Show all projects
+                    <T>Show all projects</T>
                   </button>
                 </>
               ) : hostFilter.hiddenThreadCount > 0 ? (
                 <>
                   <span>
-                    {hostFilter.hiddenThreadCount === 1
-                      ? "1 thread"
-                      : `${hostFilter.hiddenThreadCount} threads`}
                     {scopedProjectGroups.length > 1
-                      ? " in these projects"
+                      ? gt(
+                          "{count, plural, one {{count} thread in these projects hidden by the host filter} other {{count} threads in these projects hidden by the host filter}}",
+                          { count: hostFilter.hiddenThreadCount },
+                        )
                       : scopedProjectGroups[0]
-                        ? ` in ${scopedProjectGroups[0].displayName}`
-                        : ""}{" "}
-                    hidden by the host filter
+                        ? gt(
+                            "{count, plural, one {{count} thread in {project} hidden by the host filter} other {{count} threads in {project} hidden by the host filter}}",
+                            {
+                              count: hostFilter.hiddenThreadCount,
+                              project: scopedProjectGroups[0].displayName,
+                            },
+                          )
+                        : gt(
+                            "{count, plural, one {{count} thread hidden by the host filter} other {{count} threads hidden by the host filter}}",
+                            { count: hostFilter.hiddenThreadCount },
+                          )}
                   </span>
                   <button
                     type="button"
@@ -4008,7 +4023,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
                   >
                     <EyeIcon className="-mx-0.5 size-3" />
-                    Show all hosts
+                    <T>Show all hosts</T>
                   </button>
                 </>
               ) : scopedProjectGroups.length > 0 ? (
@@ -4140,6 +4155,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                         thread.blockedOn.threadId,
                                       ),
                                     )?.title,
+                                    messages,
                                   )
                                 : null
                             }
@@ -4311,7 +4327,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 key="scheduled-shelf-header"
                                 marker="scheduled-header"
                                 className={cn(workingThreads.length === 0 && "mt-auto")}
-                                label="Scheduled"
+                                label={gt("Scheduled", { $context: "sidebar section" })}
                                 count={scheduledThreads.length}
                                 toggle={{
                                   expanded: scheduledShelfExpanded,
@@ -4329,7 +4345,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                   workingThreads.length + scheduledThreads.length === 0 &&
                                     "mt-auto",
                                 )}
-                                label="Blocked"
+                                label={gt("Blocked", { $context: "sidebar section" })}
                                 count={blockedThreads.length}
                                 toggle={{
                                   expanded: blockedShelfExpanded,

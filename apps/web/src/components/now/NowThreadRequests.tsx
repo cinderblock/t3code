@@ -17,6 +17,7 @@ import {
   type ThreadPendingUserInput,
 } from "@t3tools/client-runtime/state/thread-requests";
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
+import { T, useGT } from "gt-react";
 import { useState } from "react";
 
 import { cn } from "../../lib/utils";
@@ -38,6 +39,7 @@ function NowQuestion(props: {
   readonly request: ThreadPendingUserInput;
 }) {
   const { threadRef, request } = props;
+  const gt = useGT();
   const canRespond = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
   const respond = useAtomCommand(threadEnvironment.respondToUserInput, { reportFailure: false });
   const dismiss = useAtomCommand(threadEnvironment.dismissUserInput, { reportFailure: false });
@@ -65,7 +67,7 @@ function NowQuestion(props: {
   };
 
   return (
-    <section aria-label="Question from the agent" className="flex flex-col gap-3 text-sm">
+    <section aria-label={gt("Question from the agent")} className="flex flex-col gap-3 text-sm">
       {request.questions.map((question) => {
         const draft = answersDraft[question.id];
         return (
@@ -112,8 +114,10 @@ function NowQuestion(props: {
             })}
             {question.allowCustomAnswer === false ? null : (
               <Textarea
-                aria-label={`Your answer to ${question.header}`}
-                placeholder={question.options.length > 0 ? "Or type an answer" : "Your answer"}
+                aria-label={gt("Your answer to {header}", { header: question.header })}
+                placeholder={
+                  question.options.length > 0 ? gt("Or type an answer") : gt("Your answer")
+                }
                 disabled={disabled}
                 value={draft?.customAnswer ?? ""}
                 onChange={(event) =>
@@ -133,7 +137,7 @@ function NowQuestion(props: {
       })}
       {live ? null : (
         <p className="text-xs text-warning">
-          The agent can no longer take an answer here. Open the thread to continue.
+          <T>The agent can no longer take an answer here. Open the thread to continue.</T>
         </p>
       )}
       <div className="flex flex-wrap justify-end gap-2">
@@ -148,11 +152,11 @@ function NowQuestion(props: {
                     environmentId: threadRef.environmentId,
                     input: { threadId: threadRef.threadId, requestId: request.requestId },
                   }),
-                "Failed to dismiss the question.",
+                gt("Failed to dismiss the question."),
               )
             }
           >
-            Dismiss
+            <T>Dismiss</T>
           </Button>
         ) : null}
         <Button
@@ -165,11 +169,11 @@ function NowQuestion(props: {
                   environmentId: threadRef.environmentId,
                   input: { threadId: threadRef.threadId, requestId: request.requestId, answers },
                 }),
-              "Failed to submit the answer.",
+              gt("Failed to submit the answer."),
             );
           }}
         >
-          Send answer
+          <T>Send answer</T>
         </Button>
       </div>
       {error !== null ? (
@@ -186,13 +190,18 @@ function NowQuestion(props: {
  * waiting on the user, so other threads open no detail stream.
  */
 export function NowThreadRequests({ entry }: { readonly entry: NowEntry }) {
+  const gt = useGT();
   const threadRef = scopeThreadRef(entry.thread.environmentId, entry.thread.id);
   const pending = useAtomValue(environmentThreadDetails.pendingRequestsAtom(threadRef));
   const childApprovals = useAtomValue(
     childThreadApprovalsAtom(entry.thread.pendingSubagentRequest === "approval" ? threadRef : null),
   );
   if (pending === null && childApprovals.length === 0) {
-    return <p className="px-3 pb-3 text-xs text-muted-foreground">Loading the request…</p>;
+    return (
+      <p className="px-3 pb-3 text-xs text-muted-foreground">
+        <T>Loading the request…</T>
+      </p>
+    );
   }
   const approvals = pending?.approvals ?? [];
   const question = pending?.userInputs[0] ?? null;
@@ -202,7 +211,7 @@ export function NowThreadRequests({ entry }: { readonly entry: NowEntry }) {
       {approvals.map((approval) => (
         <ChildApproval
           key={approval.requestId}
-          heading="Approval needed"
+          heading={gt("Approval needed")}
           entry={{ thread: threadRef, title: entry.thread.title, approval }}
         />
       ))}

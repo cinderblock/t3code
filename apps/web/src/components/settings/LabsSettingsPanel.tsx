@@ -223,6 +223,7 @@ function PromptSuggestionsRow() {
 }
 
 function PrivateNetworkHttpRow() {
+  const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
@@ -231,7 +232,9 @@ function PrivateNetworkHttpRow() {
       serverScoped
       {...searchableSetting("linked-environments-private-network-http")}
       settingKeys={["linkedEnvironmentsPrivateNetworkHttp"]}
-      description="Let links from this machine use plain http to any private-network address, such as 10.x, 192.168.x or a .local name. Their credentials then cross that network unencrypted. Prefer https or Tailscale."
+      description={gt(
+        "Let links from this machine use plain http to any private-network address, such as 10.x, 192.168.x or a .local name. Their credentials then cross that network unencrypted. Prefer https or Tailscale.",
+      )}
       control={
         <ScopedSwitch
           settingKeys={["linkedEnvironmentsPrivateNetworkHttp"]}
@@ -239,7 +242,7 @@ function PrivateNetworkHttpRow() {
           onCheckedChange={(checked) =>
             updateSettings({ linkedEnvironmentsPrivateNetworkHttp: Boolean(checked) })
           }
-          aria-label="Allow plain-http links on all private networks"
+          aria-label={gt("Allow plain-http links on all private networks")}
         />
       }
     />
@@ -247,6 +250,7 @@ function PrivateNetworkHttpRow() {
 }
 
 function TrustedHttpHostsRow() {
+  const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
@@ -260,15 +264,19 @@ function TrustedHttpHostsRow() {
       serverScoped
       {...searchableSetting("linked-environments-trusted-http-hosts")}
       settingKeys={["linkedEnvironmentsTrustedHttpHosts"]}
-      description="Addresses links may reach over plain http with the switch above off. One per line: a range like 10.100.0.0/16 or fd00::/8, an IP, or an exact hostname. Matched as written, never via DNS."
+      description={gt(
+        "Addresses links may reach over plain http with the switch above off. One per line: a range like 10.100.0.0/16 or fd00::/8, an IP, or an exact hostname. Matched as written, never via DNS.",
+      )}
     >
       <div className="mt-3 max-w-2xl space-y-1.5 pb-3.5">
         <Textarea
-          aria-label="Trusted plain-http addresses"
+          aria-label={gt("Trusted plain-http addresses")}
           rows={3}
           value={text}
           placeholder={
-            mixed ? "Mixed. Enter addresses to apply to all selected machines." : "10.100.0.0/16"
+            mixed
+              ? gt("Mixed. Enter addresses to apply to all selected machines.")
+              : "10.100.0.0/16"
           }
           onChange={(event) => setDraft(event.target.value)}
           onBlur={() => {
@@ -287,7 +295,7 @@ function TrustedHttpHostsRow() {
         />
         {review.errors.map((error) => (
           <p key={error} className="text-xs text-destructive">
-            {error} Not saved.
+            {gt("{error} Not saved.", { error })}
           </p>
         ))}
         {review.expanded.map((note) => (
@@ -297,9 +305,10 @@ function TrustedHttpHostsRow() {
         ))}
         {review.publicEntries.length > 0 ? (
           <p className="text-xs text-warning">
-            {review.publicEntries.join(", ")}{" "}
-            {review.publicEntries.length === 1 ? "reaches" : "reach"} beyond private networks. A
-            link's credentials would cross the internet unencrypted.
+            {gt(
+              "{count, plural, =1 {{entries} reaches} other {{entries} reach}} beyond private networks. A link's credentials would cross the internet unencrypted.",
+              { count: review.publicEntries.length, entries: review.publicEntries.join(", ") },
+            )}
           </p>
         ) : null}
       </div>

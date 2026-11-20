@@ -227,8 +227,8 @@ export interface SnoozeUsageResets {
 }
 
 const USAGE_RESET_SNOOZE_PRESETS = [
-  { id: "session-reset", label: "After 5-hour reset", window: "session" },
-  { id: "weekly-reset", label: "After weekly reset", window: "weekly" },
+  { id: "session-reset", label: msg("After 5-hour reset"), window: "session" },
+  { id: "weekly-reset", label: msg("After weekly reset"), window: "weekly" },
 ] as const;
 
 function isUsageResetSnoozePreset(id: string): boolean {
@@ -373,6 +373,7 @@ export function resolveSnoozePreset(
 function resolveUsageResetSnoozePresets(
   now: Date,
   options: SnoozePresetOptions,
+  resolve: MFunctionType,
 ): ReadonlyArray<SnoozePreset> {
   const formatTime = options.formatTime ?? snoozeTimeOfDayLabel;
   return USAGE_RESET_SNOOZE_PRESETS.flatMap(({ id, label, window }) => {
@@ -384,7 +385,7 @@ function resolveUsageResetSnoozePresets(
     return [
       {
         id,
-        label,
+        label: resolve(label),
         whenLabel:
           wake.toDateString() === now.toDateString()
             ? time
@@ -415,7 +416,7 @@ export function resolveSnoozePresets(
         seen.add(wakeMinute(preset));
         return true;
       })
-      .concat(resolveUsageResetSnoozePresets(now, options))
+      .concat(resolveUsageResetSnoozePresets(now, options, resolve))
   );
 }
 
@@ -435,7 +436,7 @@ export function pickSnoozePreset(
   const ahead =
     original && Date.parse(original.snoozedUntil) > input.now.getTime() ? original : undefined;
   if (isUsageResetSnoozePreset(input.id)) {
-    return resolveUsageResetSnoozePresets(input.now, input).find(
+    return resolveUsageResetSnoozePresets(input.now, input, input.resolve ?? mFallback).find(
       (preset) => preset.id === input.id,
     );
   }

@@ -1597,16 +1597,16 @@ function OpenCommandPaletteDialog(props: {
       readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope)
     ) {
       const currentGroup = inboxPriorityGroup(thread.priority);
-      for (const [group, label, priority] of [
-        ["high", "high", 1],
-        ["normal", "normal", null],
-        ["low", "low", -1],
+      for (const [group, title, priority] of [
+        ["high", gt("Set priority to high"), 1],
+        ["normal", gt("Set priority to normal"), null],
+        ["low", gt("Set priority to low"), -1],
       ] as const) {
         actionItems.push({
           kind: "action",
           value: `action:thread-priority-${group}`,
           searchTerms: ["priority", "thread priority", group, "sort", "inbox"],
-          title: `Set priority to ${label}`,
+          title,
           icon: <ArrowUpDownIcon className={ITEM_ICON_CLASS} />,
           ...(currentGroup === group
             ? {
@@ -1767,8 +1767,8 @@ function OpenCommandPaletteDialog(props: {
     kind: "action",
     value: "action:now",
     searchTerms: ["now", "summary", "overview", "waiting", "attention", "approvals", "questions"],
-    title: "Open Now",
-    description: "What needs you, what finished, and what is running",
+    title: gt("Open Now"),
+    description: gt("What needs you, what finished, and what is running"),
     icon: <InboxIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/now" });
@@ -1821,8 +1821,8 @@ function OpenCommandPaletteDialog(props: {
       kind: "action",
       value: "action:sidebar-focus-off",
       searchTerms: ["focus", "stop focusing", "show all", "label", focusedLabel],
-      title: "Stop focusing",
-      description: `Show every thread, not only ${focusedLabel}`,
+      title: gt("Stop focusing"),
+      description: gt("Show every thread, not only {label}", { label: focusedLabel }),
       icon: <CrosshairIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "sidebar.focus",
       run: async () => {
@@ -1836,8 +1836,8 @@ function OpenCommandPaletteDialog(props: {
       kind: "action",
       value: `action:sidebar-focus:${label}`,
       searchTerms: ["focus", "label", "only", label],
-      title: `Focus on ${label}`,
-      description: "Show only threads with this label, or in projects with it",
+      title: gt("Focus on {label}", { label }),
+      description: gt("Show only threads with this label, or in projects with it"),
       icon: <CrosshairIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         await updateClientSettings({ sidebarFocusEnabled: true, sidebarFocusLabel: label });

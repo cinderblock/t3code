@@ -69,18 +69,26 @@ type WslEnableBridge = Pick<DesktopBridge, "setWslBackendEnabled" | "setWslDistr
  */
 export function publicOriginAdvertisedEndpoints(
   origins: ReadonlyArray<string>,
+  resolve: MessageResolver = m,
 ): ReadonlyArray<AdvertisedEndpoint> {
   return origins.map((origin) =>
     createAdvertisedEndpoint({
       id: `public-origin:${origin}`,
       label: new URL(origin).host,
-      provider: { id: "public-origin", label: "Public URL", kind: "manual", isAddon: false },
+      provider: {
+        id: "public-origin",
+        label: resolve(msg("Public URL")),
+        kind: "manual",
+        isAddon: false,
+      },
       httpBaseUrl: origin,
       reachability: "public",
       hostedHttpsCompatibility: "unknown",
       source: "server",
       status: "unknown",
-      description: "HTTPS address served by your reverse proxy. Supports passkey sign-in.",
+      description: resolve(
+        msg("HTTPS address served by your reverse proxy. Supports passkey sign-in."),
+      ),
     }),
   );
 }

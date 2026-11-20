@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { useSyncExternalStore } from "react";
 
 import { readQuitGuard, subscribeQuitGuard } from "../quitGuard";
@@ -22,6 +23,7 @@ export function QuitConfirmDialog() {
     readQuitGuard,
   );
   const count = threads.length;
+  const gt = useGT();
 
   return (
     <AlertDialog
@@ -33,28 +35,31 @@ export function QuitConfirmDialog() {
       <AlertDialogPopup>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {count === 1 ? "1 thread is still working" : `${count} threads are still working`}
+            {gt(
+              "{count, plural, =1 {1 thread is still working} other {{count} threads are still working}}",
+              { count },
+            )}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            Quitting now stops them. T3 Code quits on its own once they finish.
+            <T>Quitting now stops them. T3 Code quits on its own once they finish.</T>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <ul className="max-h-60 list-disc space-y-1 overflow-y-auto ps-12 pe-6 pb-4 text-sm">
           {threads.map((thread) => (
             <li key={`${thread.environmentId}:${thread.threadId}`} className="break-words">
-              {thread.title || "Untitled thread"}
+              {thread.title || gt("Untitled thread")}
               {thread.kind === "background" ? (
-                <span className="text-muted-foreground"> (background task)</span>
+                <span className="text-muted-foreground"> {gt("(background task)")}</span>
               ) : null}
             </li>
           ))}
         </ul>
         <AlertDialogFooter>
           <Button variant="outline" autoFocus onClick={() => resolve("keep")}>
-            Keep open
+            <T>Keep open</T>
           </Button>
           <Button variant="destructive" onClick={() => resolve("quit")}>
-            Quit anyway
+            <T>Quit anyway</T>
           </Button>
         </AlertDialogFooter>
       </AlertDialogPopup>

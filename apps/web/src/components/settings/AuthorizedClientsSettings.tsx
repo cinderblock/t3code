@@ -560,7 +560,7 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
             ) : null}
             {clientSession.subject.startsWith("passkey:") ? (
               <span className="text-3xs text-muted-foreground/80 rounded-md border border-border/50 bg-muted/50 px-1 py-0.5">
-                Passkey
+                <T $context="badge: this session signed in with a passkey">Passkey</T>
               </span>
             ) : null}
           </div>

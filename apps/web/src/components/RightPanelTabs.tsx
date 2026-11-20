@@ -620,7 +620,7 @@ function surfaceTitle(
         getTerminalLabel(surface.activeTerminalId, resolve)
       );
     case "gitGraph":
-      return "History";
+      return resolve(msg("History"));
     case "pull-request":
       return `#${surface.number}`;
     case "pull-requests":

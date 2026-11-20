@@ -388,10 +388,23 @@ export function strandedThreadContextWarning(
   if (!stranded) return null;
   const owner =
     appAtomRegistry.get(environmentPresentations.presentationsAtom).get(stranded.environmentId)
-      ?.entry.target.label ?? "its machine";
+      ?.entry.target.label ?? null;
   return {
-    title: "Attached thread is on another machine",
-    description: `This machine's agent can't read "${stranded.title}". Remove it, or switch back to ${owner} to send.`,
+    title: m(msg("Attached thread is on another machine")),
+    description:
+      owner === null
+        ? m(
+            msg(
+              "This machine's agent can't read \"{title}\". Remove it, or switch back to its machine to send.",
+              { title: stranded.title },
+            ),
+          )
+        : m(
+            msg(
+              "This machine's agent can't read \"{title}\". Remove it, or switch back to {owner} to send.",
+              { title: stranded.title, owner },
+            ),
+          ),
   };
 }
 

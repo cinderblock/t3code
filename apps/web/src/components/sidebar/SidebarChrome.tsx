@@ -297,7 +297,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             label={gt("Settings")}
             onClick={handleSettingsClick}
           />
-          <SidebarUtilityItem icon={<InboxIcon />} label="Now" onClick={handleNowClick} />
+          <SidebarUtilityItem
+            icon={<InboxIcon />}
+            label={gt("Now", { $context: "the Now page: what needs you" })}
+            onClick={handleNowClick}
+          />
           {pullRequestsSupported ? (
             <SidebarUtilityItem
               icon={<PullRequestGlyph.pullRequest />}

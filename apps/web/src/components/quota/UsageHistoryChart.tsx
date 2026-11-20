@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { useGT, useMessages } from "gt-react";
 import { useLayoutEffect, useState } from "react";
 import type {
   EnvironmentId,
@@ -215,6 +216,8 @@ export function UsageHistoryChart(props: {
   color: string;
 }) {
   const { environmentId, instanceId, windows, nowMs, title, color } = props;
+  const gt = useGT();
+  const messages = useMessages();
   const [hoverX, setHoverX] = useState<number | null>(null);
   const [svg, setSvg] = useState<SVGSVGElement | null>(null);
   const [width, setWidth] = useState(DEFAULT_CHART_WIDTH);
@@ -271,7 +274,7 @@ export function UsageHistoryChart(props: {
                       strokeDasharray={style.dashArray}
                     />
                   </svg>
-                  {windowSeriesLabel(window, windows)}
+                  {windowSeriesLabel(window, windows, messages)}
                 </span>
               );
             })}
@@ -283,7 +286,9 @@ export function UsageHistoryChart(props: {
         viewBox={`0 0 ${width} ${CHART_HEIGHT}`}
         className="w-full"
         role="img"
-        aria-label={`${windows.map(windowLongLabel).join(", ")} usage history`}
+        aria-label={gt("{windows} usage history", {
+          windows: windows.map((window) => windowLongLabel(window, messages)).join(", "),
+        })}
         onMouseMove={(event) => {
           const rect = event.currentTarget.getBoundingClientRect();
           const x = ((event.clientX - rect.left) / rect.width) * width;
@@ -384,7 +389,7 @@ export function UsageHistoryChart(props: {
             environmentId={environmentId}
             instanceId={instanceId}
             window={window}
-            label={windowSeriesLabel(window, windows)}
+            label={windowSeriesLabel(window, windows, messages)}
             style={seriesStyle(index, color)}
             since={since}
             domain={domain}

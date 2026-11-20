@@ -148,7 +148,7 @@ export function PairingRouteSurface({
         <div className="mt-6">
           <Button disabled={isSubmitting} onClick={() => void handlePasskeySignIn()}>
             <KeyRoundIcon aria-hidden />
-            Sign in with passkey
+            <T>Sign in with passkey</T>
           </Button>
         </div>
       ) : null}

@@ -187,11 +187,16 @@ export function buildThreadActionMenuItems(
       ? [
           {
             id: "priority" as const,
-            label: "Priority",
+            label: resolve(msg("Priority", { $context: "thread priority submenu" })),
             icon: "arrow-up-down",
             children: (["high", "normal", "low"] as const).map((group) => ({
               id: `priority:${group}` as const,
-              label: group === "high" ? "High" : group === "low" ? "Low" : "Normal",
+              label:
+                group === "high"
+                  ? resolve(msg("High", { $context: "thread priority" }))
+                  : group === "low"
+                    ? resolve(msg("Low", { $context: "thread priority" }))
+                    : resolve(msg("Normal", { $context: "thread priority" })),
               checked: inboxPriorityGroup(state.priority) === group,
             })),
           },
@@ -278,7 +283,7 @@ export function buildThreadActionMenuItems(
           },
           {
             id: "hide-project" as const,
-            label: `Hide ${state.projectFilter.label}`,
+            label: resolve(msg("Hide {project}", { project: state.projectFilter.label })),
             icon: "eye-off",
           },
         ]

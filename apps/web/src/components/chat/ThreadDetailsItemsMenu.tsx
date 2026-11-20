@@ -51,7 +51,9 @@ export function ThreadDetailsItemsMenuItems() {
         <>
           <MenuSeparator />
           <MenuGroup>
-            <MenuGroupLabel>Usage history</MenuGroupLabel>
+            <MenuGroupLabel>
+              <T>Usage history</T>
+            </MenuGroupLabel>
             <MenuRadioGroup
               value={usageCharts}
               onValueChange={(value) => {
@@ -59,8 +61,12 @@ export function ThreadDetailsItemsMenuItems() {
                   updateClientSettings({ threadDetailsUsageCharts: value });
               }}
             >
-              <MenuRadioItem value="on-click">On click</MenuRadioItem>
-              <MenuRadioItem value="always">Always shown</MenuRadioItem>
+              <MenuRadioItem value="on-click">
+                <T>On click</T>
+              </MenuRadioItem>
+              <MenuRadioItem value="always">
+                <T>Always shown</T>
+              </MenuRadioItem>
             </MenuRadioGroup>
             <MenuCheckboxItem
               checked={paceRestarts}
@@ -68,7 +74,7 @@ export function ThreadDetailsItemsMenuItems() {
                 updateClientSettings({ usagePaceRestartsOnReset: checked })
               }
             >
-              Restart pace after a reset
+              <T>Restart pace after a reset</T>
             </MenuCheckboxItem>
           </MenuGroup>
         </>

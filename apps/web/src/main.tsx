@@ -42,6 +42,7 @@ declare global {
       safeSend({
         level: "error",
         source: "window.onerror",
+        // oxlint-disable-next-line t3code/no-untranslated-copy -- crash-log text, not shown in the UI
         message: event.message ?? "unknown error",
         ...(stack !== undefined ? { stack } : {}),
       });

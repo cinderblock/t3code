@@ -568,11 +568,13 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   <View className="border-t border-border-subtle">
                     <SettingsSwitchRow
                       icon="arrow.down.circle"
-                      label="Update providers automatically"
+                      label={gt("Update providers automatically")}
                       subtitle={
                         projectSelected
-                          ? "Environment-wide setting. Select All projects to change it."
-                          : "Install a newer provider version once that provider has had no agent activity for 5 minutes."
+                          ? gt("Environment-wide setting. Select All projects to change it.")
+                          : gt(
+                              "Install a newer provider version once that provider has had no agent activity for 5 minutes.",
+                            )
                       }
                       value={uniform("autoUpdateProviders")}
                       disabled={

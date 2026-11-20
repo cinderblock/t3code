@@ -1453,6 +1453,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
               target: target.label,
               errorTag: "NetworkStatus",
               reason: network,
+              // oxlint-disable-next-line t3code/no-untranslated-copy -- diagnostic log detail, never shown in the UI
               detail: `connectivity reported ${network}`,
               attempt: 0,
               failureCount: 0,

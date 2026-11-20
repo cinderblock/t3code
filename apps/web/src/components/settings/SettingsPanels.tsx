@@ -151,14 +151,14 @@ const SIDEBAR_PROJECT_SORT_ORDER_LABELS: Record<SidebarProjectSortOrder, string>
 const isSidebarProjectSortOrder = Schema.is(SidebarProjectSortOrder);
 
 const SIDEBAR_INBOX_SORT_DIRECTION_LABELS: Record<SidebarInboxSortDirection, string> = {
-  oldest_first: "Oldest waiting first",
-  newest_first: "Newest first",
+  oldest_first: msg("Oldest waiting first"),
+  newest_first: msg("Newest first"),
 };
 const isSidebarInboxSortDirection = Schema.is(SidebarInboxSortDirection);
 const INBOX_ORDER_GROUPS = [
-  { group: "high", searchId: "inbox-order-high", label: "high priority" },
-  { group: "normal", searchId: "inbox-order-normal", label: "normal priority" },
-  { group: "low", searchId: "inbox-order-low", label: "low priority" },
+  { group: "high", searchId: "inbox-order-high", label: msg("high priority") },
+  { group: "normal", searchId: "inbox-order-normal", label: msg("normal priority") },
+  { group: "low", searchId: "inbox-order-low", label: msg("low priority") },
 ] as const;
 
 const TIMESTAMP_FORMAT_LABELS = {
@@ -546,18 +546,18 @@ export function useSettingsRestore(onRestored?: () => void) {
       : []),
     ...(settings.sidebarScheduledShelfEnabled !==
     DEFAULT_UNIFIED_SETTINGS.sidebarScheduledShelfEnabled
-      ? ["Scheduled section"]
+      ? [gt("Scheduled section")]
       : []),
     ...(settings.sidebarFocusPunchThrough !== DEFAULT_UNIFIED_SETTINGS.sidebarFocusPunchThrough
-      ? ["Focus: high priority shows through"]
+      ? [gt("Focus: high priority shows through")]
       : []),
     ...(settings.sidebarFocusBleedThrough !== DEFAULT_UNIFIED_SETTINGS.sidebarFocusBleedThrough
-      ? ["Focus: show other threads when clear"]
+      ? [gt("Focus: show other threads when clear")]
       : []),
     ...INBOX_ORDER_GROUPS.flatMap(({ group, label }) =>
       settings.sidebarInboxSortDirections[group] !==
       DEFAULT_UNIFIED_SETTINGS.sidebarInboxSortDirections[group]
-        ? [`Inbox order (${label})`]
+        ? [gt("Inbox order ({label})", { label: messages(label) })]
         : [],
     ),
     ...(settings.sidebarAutoSettleAfterDays !== DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays
@@ -1004,7 +1004,9 @@ export function GeneralSettingsPanel() {
         {settings.sidebarWorkingShelfEnabled ? (
           <SettingsRow
             {...setting("scheduled-section")}
-            description="Idle threads with a send-later message get a Scheduled section; working ones stay in Working. The boring sidebar keeps them in folders. A send-later message never holds off a restart or update."
+            description={gt(
+              "Idle threads with a send-later message get a Scheduled section; working ones stay in Working. The boring sidebar keeps them in folders. A send-later message never holds off a restart or update.",
+            )}
             resetAction={
               settings.sidebarScheduledShelfEnabled !==
               DEFAULT_UNIFIED_SETTINGS.sidebarScheduledShelfEnabled ? (
@@ -1025,7 +1027,7 @@ export function GeneralSettingsPanel() {
                 onCheckedChange={(checked) =>
                   updateSettings({ sidebarScheduledShelfEnabled: Boolean(checked) })
                 }
-                aria-label="Scheduled section"
+                aria-label={gt("Scheduled section")}
               />
             }
           />
@@ -1033,7 +1035,9 @@ export function GeneralSettingsPanel() {
 
         <SettingsRow
           {...setting("focus-punch-through")}
-          description="While the sidebar focuses on one label, high-priority threads without it still show. Low priority marks a thread as a distraction: it stays hidden."
+          description={gt(
+            "While the sidebar focuses on one label, high-priority threads without it still show. Low priority marks a thread as a distraction: it stays hidden.",
+          )}
           resetAction={
             settings.sidebarFocusPunchThrough !==
             DEFAULT_UNIFIED_SETTINGS.sidebarFocusPunchThrough ? (
@@ -1053,14 +1057,16 @@ export function GeneralSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ sidebarFocusPunchThrough: Boolean(checked) })
               }
-              aria-label="Focus: high priority shows through"
+              aria-label={gt("Focus: high priority shows through")}
             />
           }
         />
 
         <SettingsRow
           {...setting("focus-bleed-through")}
-          description="While nothing in the focused label needs you, because its threads are working, parked or settled, threads without it show too. Low priority threads stay hidden."
+          description={gt(
+            "While nothing in the focused label needs you, because its threads are working, parked or settled, threads without it show too. Low priority threads stay hidden.",
+          )}
           resetAction={
             settings.sidebarFocusBleedThrough !==
             DEFAULT_UNIFIED_SETTINGS.sidebarFocusBleedThrough ? (
@@ -1080,12 +1086,13 @@ export function GeneralSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ sidebarFocusBleedThrough: Boolean(checked) })
               }
-              aria-label="Focus: show other threads when clear"
+              aria-label={gt("Focus: show other threads when clear")}
             />
           }
         />
 
-        {INBOX_ORDER_GROUPS.map(({ group, searchId, label }, index) => {
+        {INBOX_ORDER_GROUPS.map(({ group, searchId, label: labelMessage }, index) => {
+          const label = m(labelMessage);
           const direction = settings.sidebarInboxSortDirections[group];
           const defaultDirection = DEFAULT_UNIFIED_SETTINGS.sidebarInboxSortDirections[group];
           const setDirection = (next: SidebarInboxSortDirection) =>
@@ -1098,8 +1105,13 @@ export function GeneralSettingsPanel() {
               {...setting(searchId)}
               description={
                 index === 0
-                  ? `How ${label} threads are ordered while the Working section is on. Boring sidebar folders list your latest message first, high priority on top.`
-                  : `How ${label} threads are ordered while the Working section is on.`
+                  ? gt(
+                      "How {label} threads are ordered while the Working section is on. Boring sidebar folders list your latest message first, high priority on top.",
+                      { label },
+                    )
+                  : gt("How {label} threads are ordered while the Working section is on.", {
+                      label,
+                    })
               }
               resetAction={
                 direction !== defaultDirection ? (
@@ -1119,14 +1131,14 @@ export function GeneralSettingsPanel() {
                   <SelectTrigger
                     size="sm"
                     className="w-full sm:w-44"
-                    aria-label={`Inbox order for ${label} threads`}
+                    aria-label={gt("Inbox order for {label} threads", { label })}
                   >
-                    <SelectValue>{SIDEBAR_INBOX_SORT_DIRECTION_LABELS[direction]}</SelectValue>
+                    <SelectValue>{m(SIDEBAR_INBOX_SORT_DIRECTION_LABELS[direction])}</SelectValue>
                   </SelectTrigger>
                   <SelectPopup align="end" alignItemWithTrigger={false}>
                     {SidebarInboxSortDirection.literals.map((option) => (
                       <SelectItem hideIndicator key={option} value={option}>
-                        {SIDEBAR_INBOX_SORT_DIRECTION_LABELS[option]}
+                        {m(SIDEBAR_INBOX_SORT_DIRECTION_LABELS[option])}
                       </SelectItem>
                     ))}
                   </SelectPopup>
@@ -1332,7 +1344,9 @@ export function GeneralSettingsPanel() {
         />
         <SettingsRow
           {...setting("preview-external-links")}
-          description="Open links that leave the current site in your system browser. Same-site links, the address bar and agent navigation stay in the preview. A tab can override this from its ⋮ menu."
+          description={gt(
+            "Open links that leave the current site in your system browser. Same-site links, the address bar and agent navigation stay in the preview. A tab can override this from its ⋮ menu.",
+          )}
           resetAction={
             settings.previewExternalLinkBehavior !==
             DEFAULT_UNIFIED_SETTINGS.previewExternalLinkBehavior ? (
@@ -1355,7 +1369,7 @@ export function GeneralSettingsPanel() {
                   previewExternalLinkBehavior: checked ? "system-browser" : "in-app",
                 })
               }
-              aria-label="Open external links in your system browser"
+              aria-label={gt("Open external links in your system browser")}
             />
           }
         />

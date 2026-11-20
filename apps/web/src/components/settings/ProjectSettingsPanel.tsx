@@ -649,8 +649,10 @@ function ProjectDetail({
           />
           {labelsSupported ? (
             <SettingsRow
-              title="Labels"
-              description="Group projects, such as work and personal. Focus mode in the sidebar shows one label at a time."
+              title={gt("Labels", { $context: "settings row heading for project labels" })}
+              description={gt(
+                "Group projects, such as work and personal. Focus mode in the sidebar shows one label at a time.",
+              )}
               control={
                 <div className="w-full sm:w-64">
                   <LabelsEditor

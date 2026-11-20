@@ -489,39 +489,39 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "scheduled-section",
-    title: "Scheduled section",
+    title: msg("Scheduled section"),
     to: "/settings/general",
-    searchTerms: ["queued scheduled send later message waiting shelf sidebar idle reset"],
+    searchTerms: [msg("queued scheduled send later message waiting shelf sidebar idle reset")],
   },
   {
     id: "focus-punch-through",
-    title: "Focus: high priority shows through",
+    title: msg("Focus: high priority shows through"),
     to: "/settings/general",
-    searchTerms: ["focus mode label work personal priority urgent distraction sidebar"],
+    searchTerms: [msg("focus mode label work personal priority urgent distraction sidebar")],
   },
   {
     id: "focus-bleed-through",
-    title: "Focus: show other threads when clear",
+    title: msg("Focus: show other threads when clear"),
     to: "/settings/general",
-    searchTerms: ["focus mode label work personal idle nothing waiting bleed sidebar"],
+    searchTerms: [msg("focus mode label work personal idle nothing waiting bleed sidebar")],
   },
   {
     id: "inbox-order-high",
-    title: "Inbox order (high priority)",
+    title: msg("Inbox order (high priority)"),
     to: "/settings/general",
-    searchTerms: ["priority sort oldest newest waiting sidebar threads important"],
+    searchTerms: [msg("priority sort oldest newest waiting sidebar threads important")],
   },
   {
     id: "inbox-order-normal",
-    title: "Inbox order (normal priority)",
+    title: msg("Inbox order (normal priority)"),
     to: "/settings/general",
-    searchTerms: ["priority sort oldest newest waiting sidebar threads"],
+    searchTerms: [msg("priority sort oldest newest waiting sidebar threads")],
   },
   {
     id: "inbox-order-low",
-    title: "Inbox order (low priority)",
+    title: msg("Inbox order (low priority)"),
     to: "/settings/general",
-    searchTerms: ["priority sort oldest newest waiting sidebar threads"],
+    searchTerms: [msg("priority sort oldest newest waiting sidebar threads")],
   },
   {
     id: "boring-sidebar",
@@ -583,17 +583,19 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "linked-environments-private-network-http",
-    title: "Allow plain-http links on all private networks",
+    title: msg("Allow plain-http links on all private networks"),
     to: "/settings/labs",
     scope: "environment",
-    searchTerms: ["beta linked environments http insecure lan local network private peer"],
+    searchTerms: [msg("beta linked environments http insecure lan local network private peer")],
   },
   {
     id: "linked-environments-trusted-http-hosts",
-    title: "Trusted plain-http addresses",
+    title: msg("Trusted plain-http addresses"),
     to: "/settings/labs",
     scope: "environment",
-    searchTerms: ["beta linked environments http insecure cidr subnet ip hostname allow list peer"],
+    searchTerms: [
+      msg("beta linked environments http insecure cidr subnet ip hostname allow list peer"),
+    ],
   },
   {
     id: "prompt-suggestions-beta",
@@ -835,9 +837,9 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "preview-external-links",
     // Worded around "leaving the site" rather than "external links" so the
     // integrations "Open links in" setting stays the top hit for that query.
-    title: "Off-site links in the preview browser",
+    title: msg("Off-site links in the preview browser"),
     to: "/settings/general",
-    searchTerms: ["preview browser navigate away leave site system browser popup"],
+    searchTerms: [msg("preview browser navigate away leave site system browser popup")],
   },
   {
     id: "skills-in-slash-menu",
@@ -874,9 +876,9 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "provider-auto-update",
-    title: "Update providers automatically",
+    title: msg("Update providers automatically"),
     to: "/settings/maintenance",
-    searchTerms: ["auto upgrade install idle unattended background cli codex claude opencode"],
+    searchTerms: [msg("auto upgrade install idle unattended background cli codex claude opencode")],
     scope: "environment-defaults",
   },
   {
@@ -965,7 +967,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "terminal-close-confirmation",
     title: msg("Terminal close confirmation"),
     to: "/settings/general",
-    searchTerms: ["ask before delete stop process shell console history"],
+    searchTerms: [msg("ask before delete stop process shell console history")],
   },
   {
     id: "quit-confirmation",

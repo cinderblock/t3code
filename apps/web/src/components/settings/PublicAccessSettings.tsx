@@ -1,5 +1,6 @@
 import type { AuthPasskey, AuthPublicAccessConfig } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { KeyRoundIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -11,6 +12,7 @@ import {
   revokePasskey,
   updatePublicAccess,
 } from "../../environments/primary/passkeys";
+import { m, type MessageResolver } from "../../i18n/messages";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { toastManager } from "../ui/toast";
@@ -23,11 +25,19 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message.trim().length > 0 ? error.message : fallback;
 }
 
-function summarize(config: AuthPublicAccessConfig, passkeys: ReadonlyArray<AuthPasskey>): string {
-  if (config.origins.length === 0) return "Not set up";
+function summarize(
+  config: AuthPublicAccessConfig,
+  passkeys: ReadonlyArray<AuthPasskey>,
+  resolve: MessageResolver = m,
+): string {
+  if (config.origins.length === 0) return resolve(msg("Not set up"));
   const hosts = config.origins.map((origin) => new URL(origin).host).join(", ");
-  const count = passkeys.length === 1 ? "1 passkey" : `${passkeys.length} passkeys`;
-  return `${hosts} · ${count}`;
+  return resolve(
+    msg("{hosts} · {count, plural, =1 {1 passkey} other {{count} passkeys}}", {
+      hosts,
+      count: passkeys.length,
+    }),
+  );
 }
 
 /**
@@ -42,6 +52,8 @@ export function PublicAccessSettings({
   readonly publicAccess: AuthPublicAccessConfig | undefined;
   readonly passkeys: ReadonlyArray<AuthPasskey> | undefined;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const config = publicAccess ?? EMPTY_CONFIG;
   const passkeyList = passkeys ?? [];
   const [originInput, setOriginInput] = useState("");
@@ -66,7 +78,7 @@ export function PublicAccessSettings({
   };
 
   const saveConfig = (next: AuthPublicAccessConfig, key: string) =>
-    run(key, () => updatePublicAccess(next), "Could not update public access.");
+    run(key, () => updatePublicAccess(next), gt("Could not update public access."));
 
   const currentOrigin = typeof window === "undefined" ? null : window.location.origin;
   const canEnrollHere = isPasskeyCapablePage();
@@ -74,16 +86,20 @@ export function PublicAccessSettings({
   return (
     <FoldedSettingsSection
       id="public-access"
-      title="Public URL & passkeys"
-      summary={summarize(config, passkeyList)}
+      title={gt("Public URL & passkeys")}
+      summary={summarize(config, passkeyList, messages)}
     >
       <div className={ITEM_ROW_CLASSNAME}>
         <div className="space-y-2">
           <div>
-            <h3 className="text-sm font-medium text-foreground">Public URLs</h3>
+            <h3 className="text-sm font-medium text-foreground">
+              <T>Public URLs</T>
+            </h3>
             <p className="text-xs text-muted-foreground">
-              HTTPS addresses where your reverse proxy serves this machine, such as
-              https://t3.example.com. Browsers on these addresses can sign in with a passkey.
+              <T>
+                HTTPS addresses where your reverse proxy serves this machine, such as
+                https://t3.example.com. Browsers on these addresses can sign in with a passkey.
+              </T>
             </p>
           </div>
           {config.origins.map((origin) => (
@@ -92,7 +108,7 @@ export function PublicAccessSettings({
               <Button
                 size="icon-xs"
                 variant="ghost-muted"
-                aria-label={`Remove ${origin}`}
+                aria-label={gt("Remove {address}", { address: origin })}
                 disabled={busy !== null}
                 onClick={() =>
                   void saveConfig(
@@ -129,7 +145,7 @@ export function PublicAccessSettings({
               onChange={(event) => setOriginInput(event.currentTarget.value)}
             />
             <Button size="xs" variant="outline" type="submit" disabled={busy !== null}>
-              Add
+              <T $context="button: add an address to the list">Add</T>
             </Button>
           </form>
         </div>
@@ -138,10 +154,14 @@ export function PublicAccessSettings({
       <div className={ITEM_ROW_CLASSNAME}>
         <div className="space-y-2">
           <div>
-            <h3 className="text-sm font-medium text-foreground">Trusted proxies</h3>
+            <h3 className="text-sm font-medium text-foreground">
+              <T>Trusted proxies</T>
+            </h3>
             <p className="text-xs text-muted-foreground">
-              IP addresses or CIDR ranges of your reverse proxy. Their X-Forwarded-For header is
-              used to record each client&apos;s real address; everyone else&apos;s is ignored.
+              <T>
+                IP addresses or CIDR ranges of your reverse proxy. Their X-Forwarded-For header is
+                used to record each client&apos;s real address; everyone else&apos;s is ignored.
+              </T>
             </p>
           </div>
           {config.trustedProxies.map((proxy) => (
@@ -150,7 +170,7 @@ export function PublicAccessSettings({
               <Button
                 size="icon-xs"
                 variant="ghost-muted"
-                aria-label={`Remove ${proxy}`}
+                aria-label={gt("Remove {address}", { address: proxy })}
                 disabled={busy !== null}
                 onClick={() =>
                   void saveConfig(
@@ -184,13 +204,13 @@ export function PublicAccessSettings({
               nativeInput
               size="sm"
               className="min-w-0 flex-1"
-              placeholder="10.0.0.5 or 10.0.0.0/24"
+              placeholder={gt("10.0.0.5 or 10.0.0.0/24")}
               value={proxyInput}
               disabled={busy !== null}
               onChange={(event) => setProxyInput(event.currentTarget.value)}
             />
             <Button size="xs" variant="outline" type="submit" disabled={busy !== null}>
-              Add
+              <T $context="button: add an address to the list">Add</T>
             </Button>
           </form>
         </div>
@@ -207,12 +227,12 @@ export function PublicAccessSettings({
                   <h3 className="text-sm font-medium text-foreground">{passkey.label}</h3>
                   {passkey.administrative ? (
                     <span className="rounded-md border border-border/50 bg-muted/50 px-1 py-0.5 text-3xs text-muted-foreground/80">
-                      Full access
+                      <T>Full access</T>
                     </span>
                   ) : null}
                   {passkey.backedUp ? (
                     <span className="rounded-md border border-border/50 bg-muted/50 px-1 py-0.5 text-3xs text-muted-foreground/80">
-                      Synced
+                      <T $context="badge: the passkey is synced by a password manager">Synced</T>
                     </span>
                   ) : null}
                 </div>
@@ -220,13 +240,19 @@ export function PublicAccessSettings({
                   {new URL(passkey.origin).host}
                   <span aria-hidden> · </span>
                   {passkey.lastUsedAt
-                    ? `Last used ${DateTime.toDate(passkey.lastUsedAt).toLocaleString()}`
-                    : `Added ${DateTime.toDate(passkey.createdAt).toLocaleString()}`}
+                    ? gt("Last used {date}", {
+                        date: DateTime.toDate(passkey.lastUsedAt).toLocaleString(),
+                      })
+                    : gt("Added {date}", {
+                        date: DateTime.toDate(passkey.createdAt).toLocaleString(),
+                      })}
                 </p>
                 {!active ? (
                   <p className="text-xs text-warning">
-                    Inactive: {passkey.origin} is no longer a public URL. Add it back to use this
-                    passkey.
+                    <T>
+                      Inactive: <Var>{passkey.origin}</Var> is no longer a public URL. Add it back
+                      to use this passkey.
+                    </T>
                   </p>
                 ) : null}
               </div>
@@ -238,11 +264,11 @@ export function PublicAccessSettings({
                   void run(
                     `passkey:${passkey.id}`,
                     () => revokePasskey(passkey.id),
-                    "Could not revoke the passkey.",
+                    gt("Could not revoke the passkey."),
                   )
                 }
               >
-                {busy === `passkey:${passkey.id}` ? "Revoking…" : "Revoke"}
+                {busy === `passkey:${passkey.id}` ? gt("Revoking…") : gt("Revoke")}
               </Button>
             </div>
           </div>
@@ -253,8 +279,13 @@ export function PublicAccessSettings({
         <div className={ITEM_ROW_INNER_CLASSNAME}>
           <p className="min-w-0 flex-1 text-xs text-muted-foreground">
             {canEnrollHere
-              ? `Save a passkey for ${currentOrigin}. It signs in from any device your password manager syncs it to, with this session's permissions; saved from a session with the standard permissions, it also gets permissions added in later versions. Revoking a passkey also signs out the sessions it started.`
-              : "Open this page on one of the public URLs to save a passkey for that browser. Revoking a passkey also signs out the sessions it started."}
+              ? gt(
+                  "Save a passkey for {origin}. It signs in from any device your password manager syncs it to, with this session's permissions; saved from a session with the standard permissions, it also gets permissions added in later versions. Revoking a passkey also signs out the sessions it started.",
+                  { origin: currentOrigin ?? "" },
+                )
+              : gt(
+                  "Open this page on one of the public URLs to save a passkey for that browser. Revoking a passkey also signs out the sessions it started.",
+                )}
           </p>
           {canEnrollHere ? (
             <Button
@@ -268,16 +299,19 @@ export function PublicAccessSettings({
                     const passkey = await enrollPasskey({ addOrigin: addPublicOrigin });
                     toastManager.add({
                       type: "success",
-                      title: "Passkey saved",
-                      description: `"${passkey.label}" can now sign in to ${new URL(passkey.origin).host}.`,
+                      title: gt("Passkey saved"),
+                      description: gt('"{label}" can now sign in to {host}.', {
+                        label: passkey.label,
+                        host: new URL(passkey.origin).host,
+                      }),
                     });
                   },
-                  "Could not save a passkey.",
+                  gt("Could not save a passkey."),
                 )
               }
             >
               <KeyRoundIcon aria-hidden />
-              {busy === "enroll" ? "Waiting for passkey…" : "Add passkey"}
+              {busy === "enroll" ? gt("Waiting for passkey…") : gt("Add passkey")}
             </Button>
           ) : null}
         </div>

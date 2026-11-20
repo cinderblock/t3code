@@ -1,3 +1,5 @@
+import { msg } from "gt-react";
+import { m } from "../../i18n/messages";
 import {
   scopedThreadKey,
   scopeProjectRef,
@@ -168,7 +170,10 @@ export function useQueuedMessageComposer(input: {
   const queueDraft = async (trigger: QueuedMessageTrigger) => {
     if (!canQueue || threadRef === null || queueInFlightRef.current) return;
     if (awaitingMachine) {
-      warn("Choose a machine to continue", "Pick one in the composer, then queue this again.");
+      warn(
+        m(msg("Choose a machine to continue")),
+        m(msg("Pick one in the composer, then queue this again.")),
+      );
       return;
     }
     const sendContext = composerRef.current?.getSendContext();
@@ -176,8 +181,8 @@ export function useQueuedMessageComposer(input: {
     if (pendingDraftWork.has(composerTargetKey(composerDraftTarget))) {
       toastManager.add({
         type: "info",
-        title: "Still bringing attached context into this message.",
-        description: "Queue it again once its chip resolves.",
+        title: m(msg("Still bringing attached context into this message.")),
+        description: m(msg("Queue it again once its chip resolves.")),
       });
       return;
     }
@@ -220,8 +225,8 @@ export function useQueuedMessageComposer(input: {
       composerLocalCommand({ ...sendContext, usageLimitsOffered }) !== null
     ) {
       warn(
-        "This command can't be queued",
-        "It takes effect here instead of going to the agent. Send it now.",
+        m(msg("This command can't be queued")),
+        m(msg("It takes effect here instead of going to the agent. Send it now.")),
       );
       return;
     }
@@ -251,7 +256,10 @@ export function useQueuedMessageComposer(input: {
     const { threadId } = threadRef;
     const launchStrategy = resolveQueuedLaunchStrategy(firstSend);
     if (launchStrategy === "missing-base-branch") {
-      setThreadError(threadId, "Select a base branch before queueing in New worktree mode.");
+      setThreadError(
+        threadId,
+        m(msg("Select a base branch before queueing in New worktree mode.")),
+      );
       return;
     }
     if (launchStrategy !== null && firstSend.projectId === null) {
@@ -286,7 +294,7 @@ export function useQueuedMessageComposer(input: {
       await awaitAttachmentUploads(snapshot.attachments.map((attachment) => attachment.id));
       const attachments = getUploadedAttachments({ environmentId, images: snapshot.attachments });
       if (attachments === null) {
-        setThreadError(threadId, "Retry or remove failed uploads before queueing.");
+        setThreadError(threadId, m(msg("Retry or remove failed uploads before queueing.")));
         return;
       }
       const context = buildMessageContext({
@@ -313,7 +321,7 @@ export function useQueuedMessageComposer(input: {
             const error = squashAtomCommandFailure(saved);
             setThreadError(
               threadId,
-              error instanceof Error ? error.message : "Failed to save the thread's modes.",
+              error instanceof Error ? error.message : m(msg("Failed to save the thread's modes.")),
             );
           }
           return false;
@@ -374,8 +382,10 @@ export function useQueuedMessageComposer(input: {
       } else {
         toastManager.add({
           type: "info",
-          title: "Message queued",
-          description: "The draft changed while it was queueing, so it stayed in the composer.",
+          title: m(msg("Message queued")),
+          description: m(
+            msg("The draft changed while it was queueing, so it stayed in the composer."),
+          ),
         });
       }
       // No message or run will appear to finalize this draft, which is what a send waits for.

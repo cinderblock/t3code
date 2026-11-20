@@ -824,7 +824,7 @@ function ConnectionsSettingsContent({
   const visibleDesktopAdvertisedEndpoints = [
     ...visibleDesktopNetworkAdvertisedEndpoints,
     ...(tailscaleHttpsEndpoint ? [tailscaleHttpsEndpoint] : []),
-    ...publicOriginAdvertisedEndpoints(authAccessSnapshot?.publicAccess?.origins ?? []),
+    ...publicOriginAdvertisedEndpoints(authAccessSnapshot?.publicAccess?.origins ?? [], m),
   ];
   const defaultDesktopNetworkAdvertisedEndpoint = selectPairingEndpoint(
     visibleDesktopNetworkAdvertisedEndpoints,

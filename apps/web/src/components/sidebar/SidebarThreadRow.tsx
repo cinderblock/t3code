@@ -1248,13 +1248,13 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
     priorityGroup === "normal" ? null : priorityGroup === "high" ? (
       <ArrowUpIcon
         role="img"
-        aria-label="High priority"
+        aria-label={gt("High priority")}
         className="size-3 shrink-0 text-muted-foreground/65"
       />
     ) : (
       <ArrowDownIcon
         role="img"
-        aria-label="Low priority"
+        aria-label={gt("Low priority")}
         className="size-3 shrink-0 text-muted-foreground/65"
       />
     );

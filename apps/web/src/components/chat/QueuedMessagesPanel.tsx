@@ -2,8 +2,10 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, QueuedMessage, ThreadId } from "@t3tools/contracts";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { BanIcon, CircleAlertIcon, ClockIcon } from "lucide-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { memo, useState } from "react";
 import { cn } from "~/lib/utils";
+import type { MessageResolver } from "../../i18n/messages";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { queuedMessagesAtom, usageAccountsAtom, usageEnvironment } from "../../state/quota";
@@ -21,9 +23,13 @@ function previewText(message: QueuedMessage): string {
   return replaceComposerContextReferences(message.text, (reference) => reference.label);
 }
 
-function describeAttachments(message: QueuedMessage): string {
+function describeAttachments(message: QueuedMessage, resolve: MessageResolver): string {
   const count = message.attachments?.length ?? 0;
-  return count === 0 ? "" : ` · ${count} attachment${count === 1 ? "" : "s"}`;
+  return count === 0
+    ? ""
+    : ` · ${resolve(
+        msg("{count, plural, one {{count} attachment} other {{count} attachments}}", { count }),
+      )}`;
 }
 
 /**
@@ -38,6 +44,8 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
   className?: string;
 }) {
   const { environmentId } = props;
+  const gt = useGT();
+  const messages = useMessages();
   const queuedMessages = useAtomValue(queuedMessagesAtom(environmentId));
   const usageAccounts = useAtomValue(usageAccountsAtom(environmentId));
   const updateQueuedMessage = useAtomCommand(
@@ -77,13 +85,13 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
         ...base,
         variant: "default",
         icon: <BanIcon />,
-        description: `${message.cancelledBy === "agent" ? "Cancelled by an agent" : "Cancelled"}${describeAttachments(message)}`,
+        description: `${message.cancelledBy === "agent" ? gt("Cancelled by an agent") : gt("Cancelled", { $context: "queued message state" })}${describeAttachments(message, messages)}`,
         actions: (
           <Button size="xs" variant="ghost-muted" disabled={busy} onClick={() => takeBack(message)}>
-            Restore
+            <T>Restore</T>
           </Button>
         ),
-        dismissLabel: "Dismiss cancelled queued message",
+        dismissLabel: gt("Dismiss cancelled queued message"),
         ...(busy ? {} : { onDismiss: () => dismiss(message) }),
       };
     }
@@ -92,13 +100,13 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
         ...base,
         variant: "error",
         icon: <CircleAlertIcon className="text-destructive" />,
-        description: `Failed to send${describeAttachments(message)}${message.failureDetail ? `: ${message.failureDetail}` : ""}`,
+        description: `${gt("Failed to send")}${describeAttachments(message, messages)}${message.failureDetail ? `: ${message.failureDetail}` : ""}`,
         actions: (
           <Button size="xs" variant="ghost-muted" disabled={busy} onClick={() => takeBack(message)}>
-            Edit message
+            <T>Edit message</T>
           </Button>
         ),
-        dismissLabel: "Dismiss failed queued message",
+        dismissLabel: gt("Dismiss failed queued message"),
         ...(busy ? {} : { onDismiss: () => dismiss(message) }),
       };
     }
@@ -106,12 +114,20 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
       ...base,
       variant: "default",
       icon: <ClockIcon />,
-      description: `${message.origin === "cap-hit-auto" ? "Queued after a usage cap hit: " : ""}${describeQueuedMessageTrigger(message.trigger)}${describeAttachments(message)}`,
+      description: `${
+        message.origin === "cap-hit-auto"
+          ? gt("Queued after a usage cap hit: {trigger}", {
+              trigger: describeQueuedMessageTrigger(message.trigger, messages),
+            })
+          : describeQueuedMessageTrigger(message.trigger, messages)
+      }${describeAttachments(message, messages)}`,
       actions:
         message.status === "sending" ? (
           // Claimed by the server: the turn is starting, so there is nothing left to
           // edit or cancel. The row disappears once the send settles.
-          <span className="text-muted-foreground">Sending…</span>
+          <span className="text-muted-foreground">
+            <T>Sending…</T>
+          </span>
         ) : (
           <>
             <Button
@@ -120,14 +136,14 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
               disabled={busy}
               onClick={() => takeBack(message)}
             >
-              Edit message
+              <T>Edit message</T>
             </Button>
             <Popover
               open={editingMessageId === message.id}
               onOpenChange={(open) => setEditingMessageId(open ? message.id : null)}
             >
               <PopoverTrigger render={<Button size="xs" variant="ghost-muted" />}>
-                Edit trigger
+                <T>Edit trigger</T>
               </PopoverTrigger>
               <PopoverPopup side="top" align="end" className="w-72 max-w-none">
                 <QueuedMessageTriggerForm
@@ -135,7 +151,7 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
                   preferredInstanceId={message.sendContext.modelSelection?.instanceId ?? null}
                   initialTrigger={message.trigger}
                   thread={{ environmentId, threadId: message.threadId }}
-                  confirmLabel="Save trigger"
+                  confirmLabel={gt("Save trigger")}
                   onConfirm={(trigger) => {
                     setEditingMessageId(null);
                     void updateQueuedMessage({
@@ -152,7 +168,7 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
               disabled={busy}
               onClick={() => takeBack(message)}
             >
-              Cancel
+              <T>Cancel</T>
             </Button>
           </>
         ),

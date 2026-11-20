@@ -204,8 +204,13 @@ export type SidebarSection =
 export const isCardSection = (section: SidebarSection) =>
   section !== "blocked" && section !== "snoozed" && section !== "settled";
 
-export function blockedOnLabel(blockerTitle: string | undefined): string {
-  return `Waiting on ${blockerTitle ?? "another thread"}`;
+export function blockedOnLabel(
+  blockerTitle: string | undefined,
+  resolve: MessageResolver = m,
+): string {
+  return blockerTitle === undefined
+    ? resolve(msg("Waiting on another thread"))
+    : resolve(msg("Waiting on {title}", { title: blockerTitle }));
 }
 
 export function resolveSidebarThreadSection(input: {
@@ -1340,18 +1345,30 @@ export type SidebarHostContextMenuAction = "solo" | "hide" | "show" | "show-all"
  * Right-click menu for a host toggle: the modifier-free route to solo, so
  * touch and keyboard users get the same gesture Alt-click offers.
  */
-export function buildSidebarHostContextMenuItems(input: {
-  label: string;
-  hidden: boolean;
-  isSolo: boolean;
-  anyHidden: boolean;
-}): readonly ContextMenuItem<SidebarHostContextMenuAction>[] {
+export function buildSidebarHostContextMenuItems(
+  input: {
+    label: string;
+    hidden: boolean;
+    isSolo: boolean;
+    anyHidden: boolean;
+  },
+  resolve: MessageResolver = m,
+): readonly ContextMenuItem<SidebarHostContextMenuAction>[] {
   return [
-    { id: "solo", label: `Show only ${input.label}`, disabled: input.isSolo },
+    {
+      id: "solo",
+      label: resolve(msg("Show only {host}", { host: input.label })),
+      disabled: input.isSolo,
+    },
     input.hidden
-      ? { id: "show", label: `Show ${input.label}` }
-      : { id: "hide", label: `Hide ${input.label}` },
-    { id: "show-all", label: "Show all hosts", disabled: !input.anyHidden, separatorBefore: true },
+      ? { id: "show", label: resolve(msg("Show {host}", { host: input.label })) }
+      : { id: "hide", label: resolve(msg("Hide {host}", { host: input.label })) },
+    {
+      id: "show-all",
+      label: resolve(msg("Show all hosts")),
+      disabled: !input.anyHidden,
+      separatorBefore: true,
+    },
   ];
 }
 

@@ -1472,7 +1472,9 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
               size={11}
               tintColorClassName={rowAppearance.mutedIconTintClassName}
               type="monochrome"
-              accessibilityLabel={priorityGroup === "high" ? "High priority" : "Low priority"}
+              accessibilityLabel={
+                priorityGroup === "high" ? gt("High priority") : gt("Low priority")
+              }
             />
           )}
           {showsWoke ? (

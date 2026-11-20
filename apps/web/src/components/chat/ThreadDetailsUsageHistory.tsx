@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
+import { T, useGT, useMessages, Var } from "gt-react";
 
 import { ensureLocalApi } from "../../localApi";
 import { cn } from "../../lib/utils";
@@ -65,6 +66,8 @@ export function ThreadDetailsUsageCharts(props: {
   readonly nowMs: number;
 }) {
   const { environmentId, account, group, nowMs } = props;
+  const gt = useGT();
+  const messages = useMessages();
   const color = normalizeProviderAccentColor(account.accentColor) ?? barColor(account.driver);
   // The rows above already say why there are no charts.
   const windows =
@@ -86,7 +89,7 @@ export function ThreadDetailsUsageCharts(props: {
   );
   // Each chart opens under its own row, which already names the window.
   const titled = (fallback: string, window: (typeof windows)[number] | undefined) => {
-    const eta = window ? formatResetsIn(window, nowMs) : null;
+    const eta = window ? formatResetsIn(window, nowMs, messages) : null;
     return eta ? eta.charAt(0).toUpperCase() + eta.slice(1) : fallback;
   };
 
@@ -94,7 +97,7 @@ export function ThreadDetailsUsageCharts(props: {
   if (group === "session") {
     return (
       <div className="col-span-3 px-2.5 pt-1 pb-2">
-        {chart("session", windows, titled("5-hour window", windows[0]))}
+        {chart("session", windows, titled(gt("5-hour window"), windows[0]))}
       </div>
     );
   }
@@ -105,9 +108,9 @@ export function ThreadDetailsUsageCharts(props: {
   return (
     <div className="col-span-3 flex flex-col gap-3 px-2.5 pt-1 pb-2">
       {weeklyWindows.length > 0
-        ? chart("weekly", weeklyWindows, titled("Weekly windows", weeklyReference))
+        ? chart("weekly", weeklyWindows, titled(gt("Weekly windows"), weeklyReference))
         : null}
-      {otherWindows.map((window) => chart(window.id, [window], windowLongLabel(window)))}
+      {otherWindows.map((window) => chart(window.id, [window], windowLongLabel(window, messages)))}
     </div>
   );
 }
@@ -135,7 +138,10 @@ export function ThreadDetailsUsageFooter(props: {
           >
             {account.plan ? <span>{account.plan}</span> : null}
             <span>
-              Updated {formatClockTime(checkedMs)} ({formatUsageAge(checkedMs, nowMs)})
+              <T>
+                Updated <Var>{formatClockTime(checkedMs)}</Var> (
+                <Var>{formatUsageAge(checkedMs, nowMs)}</Var>)
+              </T>
             </span>
           </span>
         ) : null}
@@ -145,7 +151,7 @@ export function ThreadDetailsUsageFooter(props: {
             variant="link"
             onClick={() => void ensureLocalApi().shell.openExternal(externalUsage.url)}
           >
-            Manage usage
+            <T>Manage usage</T>
           </Button>
         ) : null}
       </div>

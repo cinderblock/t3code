@@ -20,7 +20,7 @@ import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
-import { msg, useGT, useLocale, useMessages } from "gt-react";
+import { msg, T, useGT, useLocale, useMessages, Var } from "gt-react";
 import { useState, type ReactNode } from "react";
 
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
@@ -168,6 +168,7 @@ function LimitGroupRows({
   readonly now: number;
   readonly children: ReactNode;
 }) {
+  const gt = useGT();
   const paceOptions = usePaceOptions();
   const ticks = windows.map((window) => paceRemainingPercent(window, now, paceOptions));
   const sharedTick = sharedPaceTick(ticks);
@@ -213,9 +214,16 @@ function LimitGroupRows({
         role="button"
         tabIndex={0}
         aria-expanded={toggle.expanded}
-        aria-label={`Usage history: ${windows
-          .map((window) => `${window.label} ${remainingPercent(window)}% left`)
-          .join(", ")}`}
+        aria-label={gt("Usage history: {windows}", {
+          windows: windows
+            .map((window) =>
+              gt("{window} {percent}% left", {
+                window: window.label,
+                percent: remainingPercent(window),
+              }),
+            )
+            .join(", "),
+        })}
         onClick={toggle.onToggle}
         onKeyDown={(event) => {
           if (event.key !== "Enter" && event.key !== " ") return;
@@ -248,6 +256,7 @@ export function ThreadDetailsThreadUsage({
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
 }) {
+  const gt = useGT();
   const result = useAtomValue(usageEnvironment.threadUsage({ environmentId, input: { threadId } }));
   const usage = Option.getOrNull(AsyncResult.value(result));
   if (usage === null || usage.models.length === 0) return null;
@@ -261,25 +270,37 @@ export function ThreadDetailsThreadUsage({
       {usage.models.map((model) => (
         <span key={model.model} className="text-muted-foreground">
           <span className="text-foreground">{model.model}</span>:{" "}
-          {model.costSource === "unpriced" ? "no price" : formatUsd(model.costUsd)} ·{" "}
-          {formatTokens(model.inputTokens)} in ({formatTokens(model.cachedInputTokens)} cached) ·{" "}
-          {formatTokens(model.outputTokens)} out
-          {model.turns > 0 ? ` · ${model.turns} turn${model.turns === 1 ? "" : "s"}` : ""}
+          {model.costSource === "unpriced"
+            ? gt("no price", { $context: "model usage cost" })
+            : formatUsd(model.costUsd)}{" "}
+          ·{" "}
+          {gt("{input} in ({cached} cached) · {output} out", {
+            input: formatTokens(model.inputTokens),
+            cached: formatTokens(model.cachedInputTokens),
+            output: formatTokens(model.outputTokens),
+          })}
+          {model.turns > 0
+            ? ` · ${gt("{count, plural, one {{count} turn} other {{count} turns}}", { count: model.turns })}`
+            : ""}
           {model.otherInputTokens + model.otherOutputTokens > 0
-            ? ` · subagents and compaction ${formatTokens(model.otherInputTokens)} in`
+            ? ` · ${gt("subagents and compaction {input} in", {
+                input: formatTokens(model.otherInputTokens),
+              })}`
             : ""}
         </span>
       ))}
       {unattributed ? (
         <span className="text-muted-foreground">
-          Older subagent and compaction usage without a model:{" "}
-          {formatTokens(usage.otherInputTokens)} in · {formatTokens(usage.otherOutputTokens)} out,
-          counted but not priced
+          <T>
+            Older subagent and compaction usage without a model:{" "}
+            <Var>{formatTokens(usage.otherInputTokens)}</Var> in ·{" "}
+            <Var>{formatTokens(usage.otherOutputTokens)}</Var> out, counted but not priced
+          </T>
         </span>
       ) : null}
       {usage.partial ? (
         <span className="text-muted-foreground">
-          Some turns did not report full usage, so this is a floor.
+          <T>Some turns did not report full usage, so this is a floor.</T>
         </span>
       ) : null}
     </>
@@ -288,23 +309,25 @@ export function ThreadDetailsThreadUsage({
   return (
     <ThreadDetailsSection
       headingId="thread-details-thread-usage-heading"
-      title="Thread usage"
+      title={gt("Thread usage")}
       showHeading={false}
     >
       <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
         {priced ? (
           <UsageRow
-            label="Cost"
+            label={gt("Cost", { $context: "usage row label" })}
             fill={null}
             tone={null}
             value={`${estimate ? "≥ " : ""}${formatUsd(totals.costUsd)}`}
             tooltip={
               <>
                 <span className="text-foreground">
-                  API-equivalent cost: {formatUsd(totals.costUsd)}
+                  <T>
+                    API-equivalent cost: <Var>{formatUsd(totals.costUsd)}</Var>
+                  </T>
                 </span>
                 <span className="text-muted-foreground">
-                  At list prices, like the Usage page. Not your subscription bill.
+                  <T>At list prices, like the Usage page. Not your subscription bill.</T>
                 </span>
                 {breakdown}
               </>
@@ -312,16 +335,21 @@ export function ThreadDetailsThreadUsage({
           />
         ) : null}
         <UsageRow
-          label="Tokens"
+          label={gt("Tokens", { $context: "usage row label" })}
           fill={null}
           tone={null}
-          value={`${formatTokens(totals.inputTokens)} in · ${formatTokens(totals.outputTokens)} out`}
+          value={gt("{input} in · {output} out", {
+            input: formatTokens(totals.inputTokens),
+            output: formatTokens(totals.outputTokens),
+          })}
           tooltip={
             <>
               <span className="text-foreground">
-                {totals.inputTokens.toLocaleString("en-US")} input (
-                {totals.cachedInputTokens.toLocaleString("en-US")} cached) ·{" "}
-                {totals.outputTokens.toLocaleString("en-US")} output
+                <T>
+                  <Var>{totals.inputTokens.toLocaleString("en-US")}</Var> input (
+                  <Var>{totals.cachedInputTokens.toLocaleString("en-US")}</Var> cached) ·{" "}
+                  <Var>{totals.outputTokens.toLocaleString("en-US")}</Var> output
+                </T>
               </span>
               {breakdown}
             </>

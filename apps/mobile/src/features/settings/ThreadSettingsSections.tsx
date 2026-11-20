@@ -1,4 +1,4 @@
-import { T, useGT } from "gt-react-native";
+import { msg, T, useGT, useMessages, Var } from "gt-react-native";
 import { Button } from "../../components/ui/Button";
 import {
   AuthSettingsWriteScope,
@@ -214,6 +214,7 @@ export function AutoSettleSettingsRows(props: {
 
 export function WorkingSectionSettings() {
   const gt = useGT();
+  const messages = useMessages();
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const workingShelfEnabled =
@@ -238,8 +239,10 @@ export function WorkingSectionSettings() {
         {workingShelfEnabled ? (
           <SettingsSwitchRow
             icon="clock"
-            label="Send-later messages count as working"
-            subtitle="Threads with a message waiting to send later stay in Working. They never hold off a restart or update."
+            label={gt("Send-later messages count as working")}
+            subtitle={gt(
+              "Threads with a message waiting to send later stay in Working. They never hold off a restart or update.",
+            )}
             value={scheduledMessagesWorking}
             onValueChange={(value) => savePreferences({ scheduledMessagesWorking: value })}
           />
@@ -254,11 +257,11 @@ export function WorkingSectionSettings() {
       </Text>
       {workingShelfEnabled
         ? INBOX_ORDER_GROUPS.map(({ group, title }) => (
-            <SettingsSection key={group} title={title}>
+            <SettingsSection key={group} title={messages(title)}>
               {INBOX_SORT_DIRECTION_CHOICES.map(({ direction, label }, index) => (
                 <SettingsChoiceRow
                   key={direction}
-                  label={label}
+                  label={messages(label)}
                   selected={inboxSortDirections[group] === direction}
                   separated={index > 0}
                   onPress={() =>
@@ -302,13 +305,13 @@ export function NewThreadSettingsSection() {
   );
 }
 const INBOX_ORDER_GROUPS = [
-  { group: "high", title: "High priority order" },
-  { group: "normal", title: "Normal priority order" },
-  { group: "low", title: "Low priority order" },
+  { group: "high", title: msg("High priority order") },
+  { group: "normal", title: msg("Normal priority order") },
+  { group: "low", title: msg("Low priority order") },
 ] as const;
 const INBOX_SORT_DIRECTION_CHOICES = [
-  { direction: "oldest_first", label: "Oldest waiting first" },
-  { direction: "newest_first", label: "Newest first" },
+  { direction: "oldest_first", label: msg("Oldest waiting first") },
+  { direction: "newest_first", label: msg("Newest first") },
 ] as const;
 
 type MachineBetaSetting = "linkedEnvironmentsEnabled" | "fastWorktreeCheckout";
@@ -398,6 +401,7 @@ function PlainHttpLinksSettings(props: {
   readonly writable: boolean;
   readonly update: (patch: ServerSettingsPatch) => void;
 }) {
+  const gt = useGT();
   const settings = props.environment.serverConfig?.settings;
   const policy = props.environment.serverConfig?.managedPolicy;
   const switchManaged = isManagedSettingPath(policy, "linkedEnvironmentsPrivateNetworkHttp");
@@ -407,20 +411,28 @@ function PlainHttpLinksSettings(props: {
   const review = reviewTrustedHostEntries(draft ?? saved);
   return (
     <View className="gap-3">
-      <SettingsSection title={`Plain-http links from ${props.environment.label}`}>
+      <SettingsSection
+        title={gt("Plain-http links from {machine}", { machine: props.environment.label })}
+      >
         <SettingsSwitchRow
           icon="wifi"
-          label="All private networks"
-          {...(switchManaged ? { subtitle: `Managed by ${policy?.organization}.` } : {})}
+          label={gt("All private networks")}
+          {...(switchManaged
+            ? {
+                subtitle: gt("Managed by {organization}.", { organization: policy?.organization }),
+              }
+            : {})}
           value={settings?.linkedEnvironmentsPrivateNetworkHttp === true}
           disabled={switchManaged || !props.writable}
           onValueChange={(value) => props.update({ linkedEnvironmentsPrivateNetworkHttp: value })}
         />
         <View className="gap-2 border-t border-border-subtle px-4 py-3">
-          <Text className="text-sm text-foreground-muted">Trusted plain-http addresses</Text>
+          <Text className="text-sm text-foreground-muted">
+            <T>Trusted plain-http addresses</T>
+          </Text>
           <AppTextInput
             key={saved}
-            accessibilityLabel="Trusted plain-http addresses"
+            accessibilityLabel={gt("Trusted plain-http addresses")}
             defaultValue={saved}
             placeholder="10.100.0.0/16"
             editable={!listManaged && props.writable}
@@ -439,7 +451,9 @@ function PlainHttpLinksSettings(props: {
           />
           {review.errors.map((error) => (
             <Text key={error} className="text-sm text-danger-foreground">
-              {error} Not saved.
+              <T>
+                <Var>{error}</Var> Not saved.
+              </T>
             </Text>
           ))}
           {review.expanded.map((note) => (
@@ -449,18 +463,21 @@ function PlainHttpLinksSettings(props: {
           ))}
           {review.publicEntries.length > 0 ? (
             <Text className="text-sm text-warning-foreground">
-              {review.publicEntries.join(", ")}{" "}
-              {review.publicEntries.length === 1 ? "reaches" : "reach"} beyond private networks. A
-              link's credentials would cross the internet unencrypted.
+              {gt(
+                "{count, plural, =1 {{entries} reaches} other {{entries} reach}} beyond private networks. A link''s credentials would cross the internet unencrypted.",
+                { count: review.publicEntries.length, entries: review.publicEntries.join(", ") },
+              )}
             </Text>
           ) : null}
         </View>
       </SettingsSection>
       <Text className="px-2 text-sm text-foreground-muted">
-        Links send their credentials unencrypted over plain http, so it is allowed only to loopback,
-        Tailscale, and what you allow here. One address per line: a range such as 10.100.0.0/16, a
-        single IP, or an exact hostname. Each matches the address as written in the link, never what
-        a name resolves to. Prefer https or Tailscale where you can.
+        <T>
+          Links send their credentials unencrypted over plain http, so it is allowed only to
+          loopback, Tailscale, and what you allow here. One address per line: a range such as
+          10.100.0.0/16, a single IP, or an exact hostname. Each matches the address as written in
+          the link, never what a name resolves to. Prefer https or Tailscale where you can.
+        </T>
       </Text>
     </View>
   );

@@ -1,8 +1,10 @@
 import { Link } from "@tanstack/react-router";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { CircleCheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { isElectron } from "../../env";
+import type { MessageResolver } from "../../i18n/messages";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { useDelegatedUnderParent, useProjects, useQuietThreadShells } from "../../state/entities";
@@ -28,41 +30,48 @@ import {
 import { NowThreadRequests } from "./NowThreadRequests";
 
 const SECTION_TITLE: Record<NowSection, string> = {
-  "needs-you": "Needs you",
-  unread: "New since you looked",
-  working: "Working",
-  waiting: "Waiting on other threads",
-  snoozed: "Snoozed",
+  "needs-you": msg("Needs you"),
+  unread: msg("New since you looked"),
+  working: msg("Working", { $context: "section of threads an agent is working on" }),
+  waiting: msg("Waiting on other threads"),
+  snoozed: msg("Snoozed", { $context: "section of snoozed threads" }),
 };
 
 type BadgeVariant = "warning" | "info" | "success" | "error" | "secondary" | "outline";
 
 const REASON_BADGE: Record<NowReason, { readonly label: string; readonly variant: BadgeVariant }> =
   {
-    approval: { label: "Approval", variant: "warning" },
-    question: { label: "Question", variant: "info" },
-    guest: { label: "Guest request", variant: "info" },
-    plan: { label: "Plan ready", variant: "info" },
-    done: { label: "Done", variant: "success" },
-    failed: { label: "Failed", variant: "error" },
-    limited: { label: "Usage limit", variant: "warning" },
-    woke: { label: "Woke", variant: "secondary" },
-    working: { label: "Working", variant: "outline" },
-    waiting: { label: "Blocked", variant: "outline" },
-    snoozed: { label: "Snoozed", variant: "outline" },
+    approval: { label: msg("Approval", { $context: "thread status badge" }), variant: "warning" },
+    question: { label: msg("Question", { $context: "thread status badge" }), variant: "info" },
+    guest: { label: msg("Guest request"), variant: "info" },
+    plan: { label: msg("Plan ready"), variant: "info" },
+    done: { label: msg("Done", { $context: "thread status badge" }), variant: "success" },
+    failed: { label: msg("Failed", { $context: "thread status badge" }), variant: "error" },
+    limited: { label: msg("Usage limit", { $context: "thread status badge" }), variant: "warning" },
+    woke: { label: msg("Woke", { $context: "thread status badge" }), variant: "secondary" },
+    working: { label: msg("Working", { $context: "thread status badge" }), variant: "outline" },
+    waiting: { label: msg("Blocked", { $context: "thread status badge" }), variant: "outline" },
+    snoozed: { label: msg("Snoozed", { $context: "thread status badge" }), variant: "outline" },
   };
 
 function entryTime(
   entry: NowEntry,
   nowMs: number,
   timestampFormat: Parameters<typeof formatUpcomingTimestamp>[1],
+  resolve: MessageResolver,
 ): string {
   if (entry.since === null) return "";
   switch (entry.reason) {
     case "working":
-      return `for ${formatElapsedDurationLabel(entry.since, nowMs)}`;
+      return resolve(
+        msg("for {duration}", { duration: formatElapsedDurationLabel(entry.since, nowMs) }),
+      );
     case "snoozed":
-      return `until ${formatUpcomingTimestamp(entry.since, timestampFormat, nowMs)}`;
+      return resolve(
+        msg("until {time}", {
+          time: formatUpcomingTimestamp(entry.since, timestampFormat, nowMs),
+        }),
+      );
     default:
       return formatRelativeTimeLabel(entry.since, nowMs);
   }
@@ -75,6 +84,7 @@ function NowRow(props: {
   readonly children?: ReactNode;
 }) {
   const { entry } = props;
+  const m = useMessages();
   const badge = REASON_BADGE[entry.reason];
   return (
     <li className="rounded-lg border border-border bg-card">
@@ -88,7 +98,7 @@ function NowRow(props: {
             {entry.thread.title}
           </span>
           <Badge variant={badge.variant} className="shrink-0">
-            {badge.label}
+            {m(badge.label)}
           </Badge>
         </span>
         <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
@@ -110,11 +120,12 @@ function LabelFilter(props: {
   readonly selected: string | null;
   readonly onSelect: (label: string | null) => void;
 }) {
+  const gt = useGT();
   if (props.labels.length === 0) return null;
   return (
     <div
       role="group"
-      aria-label="Show one label"
+      aria-label={gt("Show one label")}
       className="flex flex-wrap items-center gap-0.5 self-start rounded-lg bg-muted p-0.5"
     >
       <Toggle
@@ -125,7 +136,7 @@ function LabelFilter(props: {
           if (pressed) props.onSelect(null);
         }}
       >
-        All
+        <T>All</T>
       </Toggle>
       {props.labels.map((label) => {
         const count = props.counts.get(label) ?? 0;
@@ -136,7 +147,7 @@ function LabelFilter(props: {
             size="segmented"
             className="min-w-0 max-w-full"
             pressed={props.selected === label}
-            aria-label={count > 0 ? `${label}, ${count} need a look` : label}
+            aria-label={count > 0 ? gt("{label}, {count} need a look", { label, count }) : label}
             onPressedChange={(pressed) => props.onSelect(pressed ? label : null)}
           >
             <span className="truncate">{label}</span>
@@ -152,6 +163,8 @@ export function NowPage(props: {
   readonly label: string | null;
   readonly onLabelChange: (label: string | null) => void;
 }) {
+  const gt = useGT();
+  const m = useMessages();
   const threads = useQuietThreadShells();
   const projects = useProjects();
   const delegatedUnderParent = useDelegatedUnderParent();
@@ -179,9 +192,14 @@ export function NowPage(props: {
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background">
         <WorkspacePageHeader electron={isElectron} className="border-b border-border">
-          <h1 className="text-sm font-medium">Now</h1>
+          <h1 className="text-sm font-medium">
+            <T>Now</T>
+          </h1>
           {summary.attention > 0 ? (
-            <Badge variant="warning" aria-label={`${summary.attention} threads need a look`}>
+            <Badge
+              variant="warning"
+              aria-label={gt("{count} threads need a look", { count: summary.attention })}
+            >
               {summary.attention}
             </Badge>
           ) : null}
@@ -203,13 +221,13 @@ export function NowPage(props: {
                     id={`now-${section}`}
                     className="mb-2 flex items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase"
                   >
-                    {SECTION_TITLE[section]}
+                    {m(SECTION_TITLE[section])}
                     <span className="tabular-nums">{entries.length}</span>
                   </h2>
                   {nothingNeedsYou && section === "needs-you" ? (
                     <p className="flex items-center gap-2 rounded-lg border border-dashed border-border px-3 py-3 text-sm text-muted-foreground">
                       <CircleCheckIcon className="size-4 shrink-0 text-success" aria-hidden />
-                      Nothing needs you. No approvals or questions are waiting.
+                      <T>Nothing needs you. No approvals or questions are waiting.</T>
                     </p>
                   ) : (
                     <ul className="flex flex-col gap-2">
@@ -222,7 +240,7 @@ export function NowPage(props: {
                               `${entry.thread.environmentId}:${entry.thread.projectId}`,
                             ) ?? null
                           }
-                          time={entryTime(entry, nowMs, timestampFormat)}
+                          time={entryTime(entry, nowMs, timestampFormat, m)}
                         >
                           {entry.reason === "approval" || entry.reason === "question" ? (
                             <NowThreadRequests entry={entry} />

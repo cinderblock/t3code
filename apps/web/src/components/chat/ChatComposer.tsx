@@ -3884,7 +3884,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                                   variant="ghost-muted"
                                   size="icon-sm"
                                   disabled={queueDraftDisabled}
-                                  aria-label="Queue message to send later"
+                                  aria-label={gt("Queue message to send later")}
                                 />
                               }
                             />
@@ -3892,7 +3892,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                         >
                           <ClockIcon />
                         </TooltipTrigger>
-                        <TooltipPopup side="top">Send later</TooltipPopup>
+                        <TooltipPopup side="top">
+                          <T>Send later</T>
+                        </TooltipPopup>
                       </Tooltip>
                       <PopoverPopup side="top" align="end" className="w-72 max-w-none">
                         <QueuedMessageTriggerForm
@@ -3900,7 +3902,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                           preferredInstanceId={selectedInstanceId}
                           {...queueTriggerProps(scopedThreadKey(routeThreadRef))}
                           thread={routeThreadRef}
-                          confirmLabel="Queue message"
+                          confirmLabel={gt("Queue message")}
                           onConfirm={(trigger) => {
                             setIsQueueTriggerPickerOpen(false);
                             void onQueueDraft(trigger);

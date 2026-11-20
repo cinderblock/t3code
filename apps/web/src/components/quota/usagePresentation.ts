@@ -4,8 +4,10 @@ import type {
   UsageHistorySample,
 } from "@t3tools/contracts";
 import { windowScopeName } from "@t3tools/client-runtime/state/quota";
+import { msg } from "gt-react";
 import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 
+import { m, type MessageResolver } from "../../i18n/messages";
 import type { UsageAccountView } from "../../state/quota";
 
 export { windowScopeName };
@@ -106,15 +108,24 @@ export function evenPacePoints(
   return points;
 }
 
-export function windowShortLabel(window: ServerProviderUsageWindow): string {
+export function windowShortLabel(
+  window: ServerProviderUsageWindow,
+  resolve: MessageResolver = m,
+): string {
   const scope = windowScopeName(window);
   switch (window.kind) {
     case "session":
-      return windowHours(window) === 5 ? "5h" : window.label;
+      return windowHours(window) === 5
+        ? resolve(msg("5h", { $context: "5-hour usage window, abbreviated" }))
+        : window.label;
     case "weekly":
-      return scope === null ? "Week" : `Week · ${scope}`;
+      return scope === null
+        ? resolve(msg("Week", { $context: "weekly usage window" }))
+        : resolve(msg("Week · {scope}", { scope }));
     case "monthly":
-      return scope === null ? "Month" : `Month · ${scope}`;
+      return scope === null
+        ? resolve(msg("Month", { $context: "monthly usage window" }))
+        : resolve(msg("Month · {scope}", { scope }));
     case "other":
       return window.label;
   }
@@ -124,23 +135,29 @@ export function windowShortLabel(window: ServerProviderUsageWindow): string {
 export function windowSeriesLabel(
   window: ServerProviderUsageWindow,
   charted: ReadonlyArray<ServerProviderUsageWindow>,
+  resolve: MessageResolver = m,
 ): string {
   if (charted.length < 2 || charted.some((other) => other.kind !== window.kind)) {
-    return windowShortLabel(window);
+    return windowShortLabel(window, resolve);
   }
-  return windowScopeName(window) ?? "All models";
+  return windowScopeName(window) ?? resolve(msg("All models"));
 }
 
-export function windowLongLabel(window: ServerProviderUsageWindow): string {
+export function windowLongLabel(
+  window: ServerProviderUsageWindow,
+  resolve: MessageResolver = m,
+): string {
   const scope = windowScopeName(window);
-  const scopeLabel = scope === null ? "all models" : scope;
+  const scopeLabel = scope === null ? resolve(msg("all models")) : scope;
   switch (window.kind) {
     case "session":
-      return `${windowHours(window) === 5 ? "5-hour" : window.label} window · ${scopeLabel}`;
+      return windowHours(window) === 5
+        ? resolve(msg("5-hour window · {scope}", { scope: scopeLabel }))
+        : resolve(msg("{label} window · {scope}", { label: window.label, scope: scopeLabel }));
     case "weekly":
-      return `Weekly window · ${scopeLabel}`;
+      return resolve(msg("Weekly window · {scope}", { scope: scopeLabel }));
     case "monthly":
-      return `Monthly window · ${scopeLabel}`;
+      return resolve(msg("Monthly window · {scope}", { scope: scopeLabel }));
     case "other":
       return `${window.label} · ${scopeLabel}`;
   }
@@ -269,14 +286,6 @@ export function sendLaterWindowKinds(account: Pick<UsageAccountView, "limits">):
     session: !weeklySpent && windows.some((window) => window.kind === "session"),
     weekly: weeklyWindows.length > 0,
   };
-}
-
-/** Human window name for a trigger's window id, whichever generation of id it carries. */
-export function describeTriggerWindow(windowId: string): string {
-  if (windowId === "five_hour" || windowId.startsWith("session")) return "5-hour window";
-  if (windowId.startsWith("seven_day") || windowId.startsWith("weekly")) return "weekly window";
-  if (windowId.startsWith("monthly")) return "monthly window";
-  return `${windowId} window`;
 }
 
 /** Whether a trigger's window id names the weekly window. */
