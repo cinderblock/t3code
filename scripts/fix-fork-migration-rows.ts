@@ -1,26 +1,7 @@
 /**
- * One-off repair for databases migrated before the fork migrator existed.
- *
- * Background: this fork briefly carried its own migrations *inside* upstream's
- * `migrationEntries` (as ids 33/34, then 35/36). Effect's Migrator skips every
- * migration whose id is <= `MAX(migration_id)` in its tracking table, so those
- * rows leave upstream's high-water mark inflated: when upstream later adds its
- * own migrations 35 and 36, they would be **silently skipped** — no error, and
- * the missing schema only surfaces as a query failure much later.
- *
- * Fork migrations now live in their own table (see ForkMigrations.ts), so the
- * stale rows in `effect_sql_migrations` are the only thing left to remove.
- * Deleting them drops upstream's high-water mark back to 34, exactly matching a
- * database that had never run the fork's migrations.
- *
- * The fork's *tables* need no action here: fork migration 1/2 adopt the legacy
- * unprefixed tables by renaming them, preserving their rows.
- *
- * Dry run (default):  node scripts/fix-fork-migration-rows.ts
- * Apply:              node scripts/fix-fork-migration-rows.ts --apply
- * Specific database:  node scripts/fix-fork-migration-rows.ts --db <path> --apply
- *
- * Stop the desktop app first — it holds the database open in WAL mode.
+ * Removes the fork's stale rows (ids 33–36) from `effect_sql_migrations`; they inflate the
+ * high-water mark so upstream migrations at those ids would be silently skipped. Stop the app first.
+ * Dry run: `node scripts/fix-fork-migration-rows.ts`; add `--apply` (and `--db <path>`) to write.
  */
 
 // @effect-diagnostics nodeBuiltinImport:off - standalone `node scripts/...` utility, no Effect runtime

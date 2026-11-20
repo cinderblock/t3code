@@ -20,15 +20,9 @@ export function useUsageRefreshIntervalMs(environmentId: EnvironmentId): number 
 }
 
 /**
- * Keeps on-screen meters current. The server only re-probes while some client
- * holds a foreground lease (visible *and* focused or recently used, outside
- * the performance profile), so a strip left visible on a second monitor, or
- * one shown again after idle, would otherwise sit on numbers from hours ago.
- *
- * Requests go through upstream's `refreshUsageLimits` as automatic calls: they
- * join a refresh already in flight and share the Usage page's five-minute
- * floor, so a stale read the server cannot improve on is retried at most that
- * often. The Claude driver's capabilities cache bounds the endpoint further.
+ * Keeps on-screen meters current: the server only re-probes while a client holds a foreground
+ * lease, so a strip left visible on another monitor would go stale. Requests are automatic
+ * `refreshUsageLimits` calls, so they join in-flight refreshes and share the five-minute floor.
  */
 export function useUsageAutoRefresh(input: {
   readonly environmentId: EnvironmentId;
@@ -43,6 +37,7 @@ export function useUsageAutoRefresh(input: {
     reportFailure: false,
   });
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts a server usage refresh when the shown reading goes stale
   useEffect(() => {
     if (!connected || document.visibilityState !== "visible") return;
     if (!usageRefreshDue(checkedMs, nowMs, refreshIntervalMs)) return;

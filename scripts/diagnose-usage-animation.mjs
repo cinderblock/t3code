@@ -1,10 +1,6 @@
 /**
- * Diagnose why the usage bubble's expand/collapse does not animate.
- *
- * Drives the paired web app in a real Chromium, toggles the bubble, and
- * samples the animated wrapper's height every frame. If the height jumps in a
- * single step the animation is not running; if it ramps, it is.
- *
+ * Toggles the usage bubble in a real Chromium and samples its height every frame: a single-step
+ * jump means the expand/collapse animation is not running.
  * Usage: node scripts/diagnose-usage-animation.mjs "<pair-url>"
  */
 import * as NodeFS from "node:fs";

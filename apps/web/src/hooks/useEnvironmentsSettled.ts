@@ -12,20 +12,9 @@ import { useAllEnvironmentShellsBootstrapped } from "../state/entities";
 export const ENVIRONMENT_SETTLE_GRACE_MS = 2_500;
 
 /**
- * Whether a surface should keep waiting rather than render what it already knows.
- *
- * `useAllEnvironmentShellsBootstrapped` demands that *every* catalogued environment either
- * produce a shell snapshot or settle into a disconnected phase. A remote that connects but
- * never delivers a snapshot — an outdated or wedged backend answers the socket, so it is
- * neither disconnected nor bootstrapped — satisfies neither side and pins that atom to
- * `false` for the whole session. Callers gate rendering on it, so one unreachable environment
- * blanks surfaces that only ever needed the local one.
- *
- * Waiting is still right for the moment before a healthy environment reports, which is what
- * the gate exists for: a landing that renders before its projects load picks the wrong "most
- * recent" project and navigates away from under the reader. So wait, but only for `graceMs`.
- * Past the deadline, render with whatever environments did report — a down environment
- * contributes no projects whether or not we keep waiting for it.
+ * Whether a surface should keep waiting rather than render what it already knows. Waits for
+ * environments to report, but only for `graceMs`: a remote that connects and never sends a shell
+ * snapshot would otherwise blank surfaces that only needed the local environment forever.
  */
 export function shouldWaitForEnvironments(input: {
   readonly bootstrapped: boolean;
@@ -43,6 +32,7 @@ export function useEnvironmentsSettled(graceMs: number = ENVIRONMENT_SETTLE_GRAC
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
   const [graceElapsed, setGraceElapsed] = useState(false);
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a wall-clock grace timer ends the wait even if bootstrap never arrives
   useEffect(() => {
     if (bootstrapped || graceElapsed) {
       return;

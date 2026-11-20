@@ -1,22 +1,7 @@
 /**
- * Pack the built T3 server into a tarball that installs outside the monorepo,
- * for running this fork as a headless server on another machine.
- *
- * The fork is not published to npm, and `t3 service install` always installs
- * upstream's `t3@<version>` from the registry, so a fork build has to travel as
- * a tarball. See plans/sentinel-fork-backend.md.
- *
- * Build first:   vp run --filter t3 build
- * Pack:          node scripts/pack-server-tarball.ts [--out <dir>]
- *
- * The output directory holds two files, `t3-<version>.tgz` and `package.json`.
- * The manifest is the install root: it depends on the tarball and carries the
- * version pins npm only honours at the root. On the target machine, copy both
- * into one directory and run:
- *
- *   npm install --no-audit --no-fund
- *   npm approve-scripts node-pty msgpackr-extract   # npm 11+ only, then re-run install
- *   node node_modules/t3/dist/bin.mjs serve --host <addr> --port 3773
+ * Packs the built server (`vp run --filter t3 build` first) into `t3-<version>.tgz` plus an
+ * install-root `package.json`: `node scripts/pack-server-tarball.ts [--out <dir>]`. On the target:
+ * `npm install`, then `node node_modules/t3/dist/bin.mjs serve`. See plans/sentinel-fork-backend.md.
  */
 
 // @effect-diagnostics nodeBuiltinImport:off - standalone `node scripts/...` utility, no Effect runtime

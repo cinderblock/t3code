@@ -1,14 +1,6 @@
 /**
- * Per-tab overrides for "where do external links open".
- *
- * The global preference lives in client settings
- * (`previewExternalLinkBehavior`). This store holds the deliberate per-tab
- * exceptions a user makes from the preview's three-dot menu — "just this tab,
- * keep links in the panel" while following a docs trail, say.
- *
- * Deliberately not persisted: an override is a scoped exception for the tab in
- * front of you, and one silently outliving its session would be worse than
- * re-applying it. Entries are dropped when the tab closes.
+ * Per-tab exceptions to the global `previewExternalLinkBehavior` setting, set from the preview's
+ * menu. Deliberately not persisted: entries are dropped when the tab closes.
  */
 import type { PreviewExternalLinkBehavior } from "@t3tools/contracts";
 import { create } from "zustand";

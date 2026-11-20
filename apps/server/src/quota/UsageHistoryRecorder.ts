@@ -1,18 +1,7 @@
 /**
- * UsageHistoryRecorder — turns the usage limits every provider instance publishes into a
- * time series for the meter strip's history chart.
- *
- * Upstream owns the reads: adapters merge sparse turn-time rate-limit updates into the
- * instance's snapshot, and the managed provider's status probe does a full read on
- * `providerHealthRefreshInterval` (plus any client-requested refresh). Each read that changes
- * anything republishes `usageLimits` with a new `checkedAt`; a cached probe keeps the read's
- * own time. This service only watches that stream and writes one `fork_usage_samples` row per
- * window whenever `checkedAt` advances, so there is no second poller and no credentials
- * handling here.
- *
- * Rows key on the provider instance id (`account_key`), which is stable across restarts
- * because it is the settings key. Rows from the fork's earlier Claude-home-keyed poller are
- * simply never read again and age out with the retention sweep.
+ * Turns the usage limits providers publish into the history chart's time series: one
+ * `fork_usage_samples` row per window whenever `checkedAt` advances. It only watches upstream's
+ * snapshots (no poller, no credentials). Rows key on the stable provider instance id.
  */
 import type { ServerProvider, UsageHistoryInput, UsageHistoryResult } from "@t3tools/contracts";
 import { UsageHistoryError } from "@t3tools/contracts";

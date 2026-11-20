@@ -2,12 +2,8 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Effect from "effect/Effect";
 
 /**
- * Fork migration 1 — Claude usage sample history.
- *
- * Tables carry a `fork_` prefix so they can never collide with a table upstream
- * might add later. Databases created before the fork migrator existed have this
- * table under its old unprefixed name (it shipped as upstream migration 33, then
- * 35); adopt those by renaming rather than recreating, so usage history survives.
+ * Fork migration 1: usage sample history. Fork tables are `fork_`-prefixed so upstream can never
+ * collide with them; a legacy unprefixed table is renamed rather than recreated, keeping its rows.
  */
 export default Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;

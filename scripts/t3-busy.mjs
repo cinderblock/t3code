@@ -1,12 +1,10 @@
-// Prints the T3 Code work that a restart would cut off, as a JSON array:
-// runs queued or in progress and requests waiting on the user, across every
-// project. Opens the live database read-only; the app keeps it in WAL mode, so
-// a reader neither blocks it nor changes anything.
+// Prints the T3 Code work a restart would cut off (queued/running runs, requests waiting on the
+// user) as a JSON array. Opens the live WAL-mode database read-only, so it never blocks the app.
 //
 //   node scripts/t3-busy.mjs <path to statev2.sqlite>
-import { DatabaseSync } from "node:sqlite";
+import * as NodeSqlite from "node:sqlite";
 
-const db = new DatabaseSync(process.argv[2], { readOnly: true });
+const db = new NodeSqlite.DatabaseSync(process.argv[2], { readOnly: true });
 const runs = db
   .prepare(
     `SELECT r.status, t.title

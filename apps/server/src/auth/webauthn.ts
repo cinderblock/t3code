@@ -1,12 +1,7 @@
 /**
- * WebAuthn ceremony verification for passkey login.
- *
- * Registration requests `attestation: "none"`: trust in a new credential comes
- * from the authenticated session that enrolls it, not from the authenticator's
- * vendor, so attestation statements are ignored. Both ceremonies require user
- * verification and check the challenge, origin, and RP ID hash. The origin in
- * `clientDataJSON` is written by the browser and covered by the assertion
- * signature, so it does not depend on proxy headers.
+ * WebAuthn ceremony verification for passkey login. Registration uses `attestation: "none"`:
+ * trust comes from the session that enrolls the credential. Both ceremonies require user
+ * verification and check challenge, origin (browser-signed, so not proxy-dependent) and RP ID hash.
  */
 // @effect-diagnostics-next-line nodeBuiltinImport:off - WebAuthn needs JWK public keys and signature verification, which Effect Crypto does not provide.
 import * as NodeCrypto from "node:crypto";

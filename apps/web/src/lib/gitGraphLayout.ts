@@ -1,18 +1,9 @@
 import type { VcsGraphCommit } from "@t3tools/contracts";
 
 /**
- * Assigns commits to columns ("lanes") so a client can draw a GitKraken-style
- * commit graph.
- *
- * The server sends topology only — `(oid, parents[])` in git's `--date-order` —
- * and this turns it into per-row drawing instructions. Doing it here rather than
- * on the server keeps the wire payload small and lets the graph re-layout on
- * load-more without a round trip.
- *
- * The one invariant the algorithm leans on: git never emits a parent before one
- * of its children, in any of its ordering modes. So by the time a commit is
- * reached, every lane reserved for it was reserved by a commit already drawn
- * above it.
+ * Assigns commits to lanes for the commit graph, from the server's `(oid, parents[])` topology in
+ * `--date-order`. Relies on git never emitting a parent before one of its children, so every lane
+ * reserved for a commit was reserved by a commit already drawn above it.
  */
 
 /** A lane slot: the oid this lane is waiting to draw, or null when free. */

@@ -1,21 +1,7 @@
 /**
- * Diagnostics for the environment shell stream — the client-side list of projects and threads.
- *
- * Why this exists: threads have gone missing from the UI while every other layer was provably
- * healthy — the server logged 2 trivial failures in 10,194 spans, the threads were present and
- * undeleted in `state.sqlite`, and the local socket never dropped. The loss is somewhere in the
- * client's incremental view of the shell, and that path currently reports **nothing at all**:
- * `applyShellStreamEvent` silently returns the previous snapshot for a stale event, and
- * `applyItem` silently returns for an event with no cached snapshot. A view that quietly stops
- * matching the server is the hardest possible failure to diagnose after the fact.
- *
- * Sequence numbers here come from `computeSnapshotSequence`, a **min across projectors of the
- * global orchestration event-log sequence**. They are therefore NOT contiguous — most logged
- * events are not shell-relevant. Do not add gap detection on the strength of a jump; a jump is
- * the normal case. What is worth reporting is a shell view that *shrinks* or *stops advancing*.
- *
- * Emitted through the same desktop crash-log bridge as the connection diagnostics, so it lands
- * in `renderer.log` and survives trace rotation. Absent on web/mobile, hence the guard.
+ * Diagnostics for the client's shell stream (projects and threads), which otherwise drops stale or
+ * orphaned events silently. Sequences are a min across projectors, so jumps are normal: report only
+ * a view that shrinks or stops advancing. Sent via the desktop crash-log bridge (absent elsewhere).
  */
 
 import * as Effect from "effect/Effect";
@@ -69,15 +55,8 @@ export interface ShellTransition {
 }
 
 /**
- * Decide whether a shell transition is worth reporting, and as what.
- *
- * Deliberately quiet: the shell stream is busy, and a diagnostic that fires on every event is
- * one nobody reads. Only three things are reported, each of which means the client's view can
- * no longer be trusted to match the server:
- *
- * - the view lost a thread or a project,
- * - an event was ignored because it was at or behind the cached cursor,
- * - an event arrived with nothing to apply it to.
+ * Reports only transitions that mean the view no longer matches the server: a lost thread or
+ * project, an event ignored as at/behind the cursor, or an event with nothing to apply it to.
  */
 export function classifyShellTransition(
   transition: ShellTransition,
@@ -135,13 +114,8 @@ export const emitShellStreamDiagnostic = (transition: ShellTransition): Effect.E
   });
 
 /**
- * Rate limiter for the positive signal.
- *
- * The failure-only diagnostics above proved insufficient: a reproduction produced complete
- * silence, and silence could not distinguish "the stream delivered everything cleanly" from
- * "the stream delivered nothing at all". A heartbeat makes absence readable. The shell stream
- * runs at roughly five items a minute, so the first item plus every tenth is plenty to show
- * liveness without turning `renderer.log` into a firehose.
+ * Heartbeat rate limit, so silence is distinguishable from a stream that delivered nothing. At
+ * ~5 items a minute, the first item plus every tenth shows liveness without flooding `renderer.log`.
  */
 export function shouldReportApplied(appliedCount: number): boolean {
   return appliedCount === 1 || appliedCount % 10 === 0;

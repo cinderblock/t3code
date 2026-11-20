@@ -17,12 +17,8 @@ import {
 import { ProviderInteractionMode, RuntimeMode } from "./providerPolicy.ts";
 
 /**
- * Queued messages — user messages held server-side until a trigger fires,
- * then dispatched as a normal `message.dispatch`.
- *
- * These are scheduling metadata, not thread history: the thread's event log
- * only gains events when the send actually fires. The store lives outside
- * the orchestration event source on purpose — a cancelled queued message
+ * Queued messages: user messages held server-side until a trigger fires, then sent as a normal
+ * `message.dispatch`. Stored outside the orchestration event log on purpose, so a cancelled one
  * leaves no trace in the thread.
  */
 

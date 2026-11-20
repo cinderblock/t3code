@@ -4,13 +4,9 @@ import * as NodePath from "node:path";
 
 import { desktopDir, resolveElectronLaunchCommand } from "./electron-launcher.mjs";
 
-// Pin Electron's userData dir to the same location the app resolves at runtime
-// (DesktopEnvironment: <appData>/t3code, or t3code-dev in dev). An UNPACKAGED Electron
-// otherwise defaults its app name to "Electron" and binds the Chromium os_crypt /
-// safeStorage key under %APPDATA%\Electron *before* the app's setPath("userData") runs,
-// so a source build can't decrypt the connection catalog / saved environments that the
-// installed (packaged) app wrote. Passing --user-data-dir applies before any app code,
-// so os_crypt binds to the correct dir and the real profile decrypts.
+// Pin Electron's userData dir to the app's runtime location (<appData>/t3code, or t3code-dev).
+// Unpackaged Electron otherwise binds the os_crypt/safeStorage key under %APPDATA%\Electron before
+// setPath("userData") runs, and then can't decrypt the saved environments the installed app wrote.
 function resolveUserDataDir() {
   const isDevelopment = Boolean(process.env.VITE_DEV_SERVER_URL);
   const name = isDevelopment ? "t3code-dev" : "t3code";

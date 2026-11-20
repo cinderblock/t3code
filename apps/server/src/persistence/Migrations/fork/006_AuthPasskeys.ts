@@ -2,12 +2,8 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Effect from "effect/Effect";
 
 /**
- * Fork migration 6 — passkey login for public HTTPS origins.
- *
- * `fork_auth_public_access` is a single-row table holding the origins passkeys
- * may be used on and the proxies whose forwarding headers are trusted.
- * `fork_auth_passkeys` stores enrolled WebAuthn credentials; `user_handle` is
- * the WebAuthn user id the authenticator returns on discoverable login.
+ * Fork migration 6: passkey login. `fork_auth_public_access` (one row) holds allowed origins and
+ * trusted proxies; `fork_auth_passkeys` stores credentials, `user_handle` being the WebAuthn user id.
  */
 export default Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
