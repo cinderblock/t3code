@@ -63,6 +63,11 @@ staged files), but 45 errors remain in 31 fork-only files: 30 `t3code(no-low-val
 `t3code(namespace-node-imports)`. Reproduce: `vp lint` on any of them. Matters because CI lint is
 red on fork code, and the next commit touching one of these files fails its pre-commit hook.
 
+**in progress — merge-upstream-2026-11-20 thread.** The 2026-11-20 merge (`9c4fff180e`) brought
+upstream's `t3code(no-untranslated-copy)` rule (#37893): about 305 untranslated fork UI strings in
+web and mobile, on top of the counts above. The merge was committed with `--no-verify` (approved).
+Fix: wrap fork copy in `<T>`/`gt()`/`m(msg())`, then `vp run i18n:generate` and translate.
+
 ## Four test suites fail on Windows regardless of the change under test
 
 Seen 2026-10-26 on `feature/thread-priority` (base `fa45619aa5`); none of these touch the code
@@ -109,6 +114,12 @@ Seen 2026-11-15 after the next upstream merge (`eb84ed2ec5`), new upstream tests
 "... when the registry lookup fails" (assume no `powershell.exe` on the host, so a second spawn
 appears); `RepositoryIdentityResolver.test.ts` "nested workspace in \"repo \"" returns null
 (Windows strips the trailing space from the folder name).
+
+Seen 2026-11-20 after merge `9c4fff180e`: `ThreadLaunchService.test.ts` "launches from stable /
+upstream/release with the fetched commit and remote PR base" (expects `.../worktree`, gets
+`...\worktree`); `ProviderRegistry.test.ts` "persists Pi inventory removals across failed refreshes
+and registry restarts" (custom model ordered first and a removed model retained). The Pi one is not
+proven Windows-only; the fork doesn't touch that model-merge code.
 
 ## `userInputAttachments.test.ts` fails three path tests on Windows
 
@@ -204,6 +215,9 @@ budget") fails on `master` at `a02385b17a` (2026-11-10 ~4:15 PM PST (00:15Z)):
 tool description or schema change (likely the labels work) grew the list without updating the
 budget. Per the test message, run the evals that cover the changed text before either trimming it
 or raising the budget.
+
+The 2026-11-20 merge (`9c4fff180e`) set the budget to the measured 59517 so the test passes; the
+evals were not rerun.
 
 ## macOS: quitting with every window closed skips the active-threads warning
 
