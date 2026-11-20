@@ -60,7 +60,11 @@ thread-list cluster (Sidebar*, SidebarThreadRow, mobile threadListV2*), and ~25 
   - `eab6772dc6` ISSUES.md: the idle watcher waits forever on a stuck queued run.
   - Repo lint 0 errors. Typecheck clean (shared, client-runtime, web, mobile, server, desktop,
     contracts). Tests beside the changed files pass. `build:desktop` 5/5.
-- [ ] Relaunch onto `eab6772dc6` (idle watcher)
+- [x] `39802a0e53` the busy check skips queued runs: they haven't started, and boot recovery
+      resumes them. Watcher pid 14252 reads the script on every poll, so it picked this up live.
+- [ ] Relaunch onto `39802a0e53` (idle watcher). As of 11:45 AM PST (19:45Z) it is held only by
+      two threads waiting on the user's answer ("apitorrent: bulk select/edit mode", "Scope Open
+      Issues and Extra Physiology") and this thread's own turn.
 
 ## Things not to do
 
