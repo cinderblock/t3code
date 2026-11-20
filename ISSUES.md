@@ -23,6 +23,15 @@ Why it matters: the session grants shell-level control of the host. A fix probab
 origins, and the desktop renderer origins. Careful: cloudflared rewrites `Host` to the local
 service by default, so comparing `Origin` to `Host` alone would break proxied access.
 
+## Idle-relaunch watcher waits forever on a run that stays queued
+
+`scripts/restart-t3-when-idle.ps1` counts queued runs as busy. On 2026-11-20 from 1:06 to 1:39 AM PST
+(09:06–09:39Z), "Website #5: iSono scanner drawing" stayed queued the whole time (its
+thread's run never started), so the watcher never relaunched and the user restarted the app by
+hand. See `C:	emp	3runs
+estart-when-idle.log`. Matters because one stuck queued run blocks
+every post-merge relaunch with no alert.
+
 ## Web browser tests can't start on Windows when the hashed port is reserved
 
 `apps/web/vite.config.ts` hashes the checkout path into a browser-test API port in 61000–64999
