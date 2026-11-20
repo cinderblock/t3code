@@ -46,9 +46,21 @@ thread-list cluster (Sidebar*, SidebarThreadRow, mobile threadListV2*), and ~25 
 - [x] Boot: `migrate-dev-db` (migrations 99–102), built server answered 200 in ~4s
 - [x] `master` fast-forwarded to `9c4fff180e`, 2026-11-20 ~1:05 AM PST (09:05Z)
 - [x] Idle watcher started via WMI, pid 41064, 1:06 AM PST (09:06Z)
-- [ ] Confirm the relaunch landed (`C:\temp\t3runs\restart-when-idle.log`)
-- [ ] **Next:** fix fork lint debt (`no-untranslated-copy` and others), then
-      `vp run i18n:generate` + translations, in this thread
+- [x] Relaunch: the watcher never fired. A queued message ("Website #5") kept it busy from
+      1:06 to 1:39 AM PST. The user relaunched by hand at 1:36 AM PST (09:36Z), run
+      `20261120-013636`, `master @ 732544a3a4`. Watcher pid 41064 stopped.
+- [x] Fixed the fork lint debt on `fix/fork-i18n-lint`. Fast-forwarded into `master` (`eab6772dc6`):
+  - `1490254767` fix(desktop): the preview policy requires http(s). Upstream's
+    `parseSafeExternalUrl` now admits `vscode:`, which the merge had exposed.
+  - `a5ef5d1449` 26 long comments, 3 effect reasons, a `node:sqlite` namespace import, and
+    the toolbar browser test moved to `render`.
+  - `6a61517179` about 305 fork strings wrapped (4 forks), catalogs regenerated, and 316 web +
+    34 mobile keys translated into 9 locales (3 agents, validated for keys, placeholders and
+    plurals).
+  - `eab6772dc6` ISSUES.md: the idle watcher waits forever on a stuck queued run.
+  - Repo lint 0 errors. Typecheck clean (shared, client-runtime, web, mobile, server, desktop,
+    contracts). Tests beside the changed files pass. `build:desktop` 5/5.
+- [ ] Relaunch onto `eab6772dc6` (idle watcher)
 
 ## Things not to do
 
