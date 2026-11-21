@@ -101,6 +101,16 @@ with a count of hidden threads, so a filter can never produce a silent
 - [x] Docs
 - [x] Final checks + commit (web typecheck exit 0, 186 tests pass, lint clean in new code)
 - [x] Solo mode + tests (190 tests pass, typecheck exit 0)
+- [ ] **On hold (2026-11-20): upstream may replace this.** Upstream PR
+      [#25069](https://github.com/pingdotgg/t3code/pull/25069) adds a multi-select environment
+      filter to the sidebar (checkboxes in a collapsed footer of the project picker, same
+      excluded-ids model). It was open and still waiting on maintainer sign-off as of 2026-11-20.
+      Decision: no upstream issue, and no follow-up PR for now. When an upstream merge brings it
+      in, drop the fork's host filter in favour of upstream's, unless upstream lacks filtering we
+      want. Compare at that point: per-host thread counts, the "All (N hidden)" total, the empty
+      state ("N threads hidden · Show all hosts"), solo mode, and the always-visible toggle row.
+      Re-port only what's missing, on top of upstream's component. Check the counts don't
+      undercount settled threads that upstream pages in lazily.
 
 ## Open questions for the user
 
