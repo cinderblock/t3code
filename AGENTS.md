@@ -226,3 +226,46 @@ Several of these have been re-investigated more than once by different agents.
 
 Append your own attempts to it, especially negative results. A refuted hypothesis recorded
 there saves the next agent a day of work.
+
+## Fork: the developer's Windows machine
+
+- There is no global `pnpm` or Node install. `node` comes from vite-plus, and pnpm only through
+  `vp`. In scripts and instructions use `vp i` and `vp run <script>`, never bare `pnpm`: a fresh
+  process (such as the elevated shell `scripts/t3.vbs` spawns) has no `pnpm` on PATH, even when
+  an older open terminal still seems to.
+- From a non-interactive shell, install as `CI=true vp i`. Plain `vp i` aborts with
+  `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY` when the pnpm layout changed.
+- In a per-task worktree, the `vp` on PATH is the main checkout's. Run tests with the
+  worktree's own `<worktree>/node_modules/.bin/vp test run ...`; mixing the two installs fails
+  every suite with `Vitest failed to find the current suite`. `vp run typecheck` is unaffected.
+  Before the worktree's `vp i` finishes, read a typecheck log's tail, not its `error TS` count:
+  a failed task-graph load also prints zero errors.
+- Run builds without asking (`vp run build:desktop`, or
+  `scripts/start-t3.ps1 -NoElevate -BuildOnly` to also write the launcher stamp). Skip the
+  rebuild when only a launcher or script run directly by `node` changed; only compiled sources
+  (renderer, main, preload, server) need one. Launching the desktop app is different: confirm
+  the live app is closed before `start:desktop`.
+- After merging work into `master`, start `scripts/restart-t3-when-idle.ps1` yourself, without
+  asking. Launch it through WMI (`Invoke-CimMethod Win32_Process -MethodName Create`, hidden
+  `pwsh`) so it sits outside the app's process tree; its header shows the command.
+- To test a desktop build end to end without touching the live app or the screen, follow
+  [Testing a desktop build off-screen on Windows](docs/operations/windows-isolated-desktop.md).
+
+## Fork: Effect typecheck traps
+
+`vp run typecheck` treats the Effect rules in `tsconfig.effect.json` as errors, so code that
+looks fine fails it. Write server code to them from the start:
+
+- No `new Date()` or `Date.now()`, even in tests: use `DateTime` and `Clock`. A pure function
+  that needs "now" takes an ISO string or epoch-ms parameter.
+- No `JSON.parse` or `JSON.stringify`: use `Schema.fromJsonString(schema)` or
+  `Schema.UnknownFromJsonString` codecs.
+- No `try`/`catch` inside `Effect.gen`, and no constructor parameter properties
+  (`erasableSyntaxOnly`).
+- `yield* new SomeTaggedError(...)`, not `yield* Effect.fail(new SomeTaggedError(...))`.
+
+`pipe()` takes at most 20 arguments. Going over silently collapses the chain's type to
+`never` or `any`, and the errors surface far away (for example "any in requirements channel"
+in `bin.ts` after a layer was added to a chain in `server.ts`). Add new layers inside an
+existing `Layer.mergeAll(...)` slot instead of as another `pipe` argument; the same goes for
+the big `.pipe(...)` of mocks in `server.test.ts`.
