@@ -7,12 +7,13 @@ import {
   evenPacePoints,
   formatPercent,
   formatUsageAge,
+  limitGroups,
+  limitRowLabel,
   oldestUsageCheckMs,
   sendLaterWindowKinds,
   sortWindowsForDisplay,
   usageIsStale,
   usageRefreshDue,
-  windowRowLabel,
   windowScopeName,
   windowSeriesLabel,
   windowShortLabel,
@@ -68,11 +69,40 @@ describe("windowScopeName", () => {
   });
 });
 
-describe("windowRowLabel", () => {
-  it("drops the kind only beside an account-wide window of that kind", () => {
-    expect(windowRowLabel(weeklyFable, [weekly, weeklyFable])).toBe("Fable");
-    expect(windowRowLabel(weekly, [weekly, weeklyFable])).toBe("Weekly");
-    expect(windowRowLabel(geminiWeekly, [geminiWeekly, sharedWeekly])).toBe("Gemini · Weekly");
+describe("limitGroups", () => {
+  it("groups by window length in display order, each row named by its model", () => {
+    const reported = makeWindow({
+      id: "gemini-quota",
+      kind: "other",
+      label: "Gemini · Reported quota",
+    });
+    const groups = limitGroups([reported, monthly, weeklyFable, session, weekly]);
+    expect(
+      groups.map((group) => [group.title, group.windows.map((w) => limitRowLabel(w))]),
+    ).toEqual([
+      ["5-hour", ["All models"]],
+      ["Weekly", ["All models", "Fable"]],
+      ["Monthly", ["All models"]],
+      [null, ["Gemini · Reported quota"]],
+    ]);
+  });
+
+  it("names a reset in the heading only when every row shares it", () => {
+    const at = (resetsAt: string, window: ServerProviderUsageWindow) => ({ ...window, resetsAt });
+    const [together] = limitGroups([
+      at("2026-11-24T10:00:00.000Z", geminiWeekly),
+      at("2026-11-24T10:05:00.000Z", sharedWeekly),
+    ]);
+    expect(together!.sharedReset).not.toBeNull();
+    const [apart] = limitGroups([
+      at("2026-11-24T10:00:00.000Z", geminiWeekly),
+      at("2026-11-26T10:00:00.000Z", sharedWeekly),
+    ]);
+    expect(apart!.sharedReset).toBeNull();
+    expect(apart!.windows.map((w) => limitRowLabel(w))).toEqual([
+      "Claude & GPT (shared)",
+      "Gemini",
+    ]);
   });
 });
 

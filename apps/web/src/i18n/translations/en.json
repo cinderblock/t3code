@@ -4382,8 +4382,6 @@
     },
     " output"
   ],
-  "1c46f2f439e4b937": "5-hour window",
-  "08569231ff4b08d0": "Weekly windows",
   "8e3ca0e80078cc84": [
     "Updated ",
     {
@@ -7466,12 +7464,16 @@
   "14a07a8f2b0df4dc": "{closed, plural, one {Closed {closed} pull request} other {Closed {closed} pull requests}}",
   "48e3a799c1225e8d": "Unable to update the thread pull request",
   "312095b2343cb815": "{windows} usage history",
+  "3cc4ed8ad52e6db4": "5-hour",
+  "8abc08f3fbd99c9b": "Session",
+  "2121e363fd657e33": "Weekly",
+  "b39f171154a17cfc": "Monthly",
+  "bb5251fd919e346b": "All models",
   "df1b5d5cbf845017": "5h",
   "bfac56a3105d4a22": "Week",
   "4fdedc7c62a54605": "Week · {scope}",
   "0de49427234b4b04": "Month",
   "a7252434b05e1cf8": "Month · {scope}",
-  "bb5251fd919e346b": "All models",
   "112b7ea4bcf37264": "all models",
   "173e301b82f38f69": "5-hour window · {scope}",
   "6833eb194d32cfba": "{label} window · {scope}",

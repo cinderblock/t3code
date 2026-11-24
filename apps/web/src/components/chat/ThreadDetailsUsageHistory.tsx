@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, useMessages, Var } from "gt-react";
 
 import { ensureLocalApi } from "../../localApi";
 import { cn } from "../../lib/utils";
@@ -10,8 +10,8 @@ import { usageAccountsAtom, type UsageAccountView } from "../../state/quota";
 import { UsageHistoryChart } from "../quota/UsageHistoryChart";
 import {
   formatUsageAge,
+  type LimitGroup,
   oldestUsageCheckMs,
-  sortWindowsForDisplay,
   unavailableLabel,
   usageIsStale,
   windowLongLabel,
@@ -51,14 +51,7 @@ function formatClockTime(ms: number): string {
   return new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
-export type LimitGroup = "session" | "long";
-
-/** 5-hour rows chart on their own; weekly, model-scoped and longer windows share one toggle. */
-export function limitGroupOf(window: { readonly kind: string }): LimitGroup {
-  return window.kind === "session" ? "session" : "long";
-}
-
-/** History charts for one group of an account's limit windows. */
+/** History chart for one group of an account's limit windows, all on one plot. */
 export function ThreadDetailsUsageCharts(props: {
   readonly environmentId: EnvironmentId;
   readonly account: UsageAccountView;
@@ -66,51 +59,27 @@ export function ThreadDetailsUsageCharts(props: {
   readonly nowMs: number;
 }) {
   const { environmentId, account, group, nowMs } = props;
-  const gt = useGT();
   const messages = useMessages();
   const color = normalizeProviderAccentColor(account.accentColor) ?? barColor(account.driver);
   // The rows above already say why there are no charts.
-  const windows =
-    unavailableLabel(account.limits) === null
-      ? sortWindowsForDisplay(account.limits.windows).filter(
-          (window) => limitGroupOf(window) === group,
-        )
-      : [];
-  const chart = (key: string, charted: typeof windows, title: string) => (
-    <UsageHistoryChart
-      key={key}
-      environmentId={environmentId}
-      instanceId={account.instanceId}
-      windows={charted}
-      nowMs={nowMs}
-      color={color}
-      title={title}
-    />
-  );
-  // Each chart opens under its own row, which already names the window.
-  const titled = (fallback: string, window: (typeof windows)[number] | undefined) => {
-    const eta = window ? formatResetsIn(window, nowMs, messages) : null;
-    return eta ? eta.charAt(0).toUpperCase() + eta.slice(1) : fallback;
-  };
-
-  if (windows.length === 0) return null;
-  if (group === "session") {
-    return (
-      <div className="col-span-3 px-2.5 pt-1 pb-2">
-        {chart("session", windows, titled(gt("5-hour window"), windows[0]))}
-      </div>
-    );
-  }
-  const weeklyWindows = windows.filter((window) => window.kind === "weekly");
-  const otherWindows = windows.filter((window) => window.kind !== "weekly");
-  const weeklyReference =
-    weeklyWindows.find((window) => windowScopeName(window) === null) ?? weeklyWindows[0];
+  if (unavailableLabel(account.limits) !== null || group.windows.length === 0) return null;
+  const reference =
+    group.windows.find((window) => windowScopeName(window) === null) ?? group.windows[0]!;
+  const eta = formatResetsIn(reference, nowMs, messages);
   return (
-    <div className="col-span-3 flex flex-col gap-3 px-2.5 pt-1 pb-2">
-      {weeklyWindows.length > 0
-        ? chart("weekly", weeklyWindows, titled(gt("Weekly windows"), weeklyReference))
-        : null}
-      {otherWindows.map((window) => chart(window.id, [window], windowLongLabel(window, messages)))}
+    <div className="col-span-3 px-2.5 pt-1 pb-2">
+      <UsageHistoryChart
+        environmentId={environmentId}
+        instanceId={account.instanceId}
+        windows={group.windows}
+        nowMs={nowMs}
+        color={color}
+        title={
+          eta
+            ? eta.charAt(0).toUpperCase() + eta.slice(1)
+            : (group.title ?? windowLongLabel(reference, messages))
+        }
+      />
     </div>
   );
 }

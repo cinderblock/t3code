@@ -4383,8 +4383,6 @@
     },
     " Ausgabe"
   ],
-  "1c46f2f439e4b937": "5-Stunden-Fenster",
-  "08569231ff4b08d0": "Wochenfenster",
   "8e3ca0e80078cc84": [
     "Aktualisiert ",
     {
@@ -7458,12 +7456,16 @@
   "14a07a8f2b0df4dc": "{closed, plural, one {{closed} Pull Request geschlossen} other {{closed} Pull Requests geschlossen}}",
   "48e3a799c1225e8d": "Der Pull Request des Threads kann nicht aktualisiert werden",
   "312095b2343cb815": "Nutzungsverlauf {windows}",
+  "3cc4ed8ad52e6db4": "5 Stunden",
+  "8abc08f3fbd99c9b": "Sitzung",
+  "2121e363fd657e33": "Wöchentlich",
+  "b39f171154a17cfc": "Monatlich",
+  "bb5251fd919e346b": "Alle Modelle",
   "df1b5d5cbf845017": "5 Std.",
   "bfac56a3105d4a22": "Woche",
   "4fdedc7c62a54605": "Woche · {scope}",
   "0de49427234b4b04": "Monat",
   "a7252434b05e1cf8": "Monat · {scope}",
-  "bb5251fd919e346b": "Alle Modelle",
   "112b7ea4bcf37264": "alle Modelle",
   "173e301b82f38f69": "5-Stunden-Fenster · {scope}",
   "6833eb194d32cfba": "Fenster {label} · {scope}",

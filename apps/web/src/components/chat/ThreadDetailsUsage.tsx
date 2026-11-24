@@ -16,7 +16,7 @@ import {
 } from "@t3tools/shared/usageLimits";
 import { useAtomValue } from "@effect/atom-react";
 import { formatTokens, formatUsd } from "@t3tools/shared/usageFormat";
-import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
+import { formatDuration, formatResetsIn, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
@@ -33,11 +33,9 @@ import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
-import { windowRowLabel } from "../quota/usagePresentation";
+import { type LimitGroup, limitGroups, limitRowLabel } from "../quota/usagePresentation";
 import { usePaceOptions } from "../usage/UsageLimits";
 import {
-  limitGroupOf,
-  type LimitGroup,
   ThreadDetailsUsageCharts,
   ThreadDetailsUsageFooter,
   useThreadDetailsUsageRefresh,
@@ -76,7 +74,7 @@ export function ThreadDetailsUsage({
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
   const chartsMode = useClientSettings((settings) => settings.threadDetailsUsageCharts);
-  const [openedGroups, setOpenedGroups] = useState<ReadonlySet<LimitGroup>>(() => new Set());
+  const [openedGroups, setOpenedGroups] = useState<ReadonlySet<string>>(() => new Set());
   const account = useUsageAccount(environmentId, providerInstanceId);
   const { checkedMs, stale } = useThreadDetailsUsageRefresh({ environmentId, account, nowMs: now });
   const report =
@@ -90,13 +88,10 @@ export function ThreadDetailsUsage({
     providers.find((provider) => provider.instanceId === providerInstanceId)?.usageLimits;
   if (!limits) return null;
   const notice = limitsNotice(limits, m);
-  const groups = LIMIT_GROUPS.map((group) => ({
-    group,
-    windows: limits.windows.filter((window) => limitGroupOf(window) === group),
-  })).filter((entry) => entry.windows.length > 0);
-  const isOpen = (group: LimitGroup) =>
+  const groups = limitGroups(limits.windows, m);
+  const isOpen = (group: string) =>
     account !== null && (chartsMode === "always" || openedGroups.has(group));
-  const toggleFor = (group: LimitGroup): UsageRowToggle | undefined =>
+  const toggleFor = (group: string): UsageRowToggle | undefined =>
     account !== null && chartsMode === "on-click"
       ? {
           expanded: isOpen(group),
@@ -108,7 +103,7 @@ export function ThreadDetailsUsage({
             }),
         }
       : undefined;
-  const anyOpen = notice === null && groups.some((entry) => isOpen(entry.group));
+  const anyOpen = notice === null && groups.some((group) => isOpen(group.key));
 
   return (
     <ThreadDetailsSection
@@ -127,9 +122,9 @@ export function ThreadDetailsUsage({
             opensUsage
           />
         ) : (
-          groups.map(({ group, windows }) => (
-            <LimitGroupRows key={group} windows={windows} toggle={toggleFor(group)} now={now}>
-              {isOpen(group) && account ? (
+          groups.map((group) => (
+            <LimitGroupRows key={group.key} group={group} toggle={toggleFor(group.key)} now={now}>
+              {isOpen(group.key) && account ? (
                 <ThreadDetailsUsageCharts
                   environmentId={environmentId}
                   account={account}
@@ -154,22 +149,32 @@ export function ThreadDetailsUsage({
   );
 }
 
-const LIMIT_GROUPS: ReadonlyArray<LimitGroup> = ["session", "long"];
-
-/** One group's rows, then its charts. With a toggle, one button covers all the group's rows. */
+/**
+ * One group's heading, rows, then charts. The heading names the window length, and when it is
+ * shared, when it resets. With a toggle, one button covers all the group's rows.
+ */
 function LimitGroupRows({
-  windows,
+  group,
   toggle,
   now,
   children,
 }: {
-  readonly windows: ReadonlyArray<ServerProviderUsageWindow>;
+  readonly group: LimitGroup;
   readonly toggle: UsageRowToggle | undefined;
   readonly now: number;
   readonly children: ReactNode;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const paceOptions = usePaceOptions();
+  const { windows } = group;
+  const resetsIn = group.sharedReset ? formatResetsIn(group.sharedReset, now, m) : null;
+  const heading =
+    group.title === null ? null : (
+      <div className="col-span-3 truncate px-2.5 pt-1.5 text-2xs text-muted-foreground">
+        {resetsIn ? `${group.title} · ${resetsIn}` : group.title}
+      </div>
+    );
   const ticks = windows.map((window) => paceRemainingPercent(window, now, paceOptions));
   const sharedTick = sharedPaceTick(ticks);
   const rows = (
@@ -178,7 +183,7 @@ function LimitGroupRows({
         <LimitRow
           key={window.id}
           window={window}
-          label={windowRowLabel(window, windows)}
+          label={limitRowLabel(window, m)}
           now={now}
           tick={sharedTick === null ? ticks[index]! : null}
           gridRow={index + 1}
@@ -204,6 +209,7 @@ function LimitGroupRows({
   if (!toggle) {
     return (
       <>
+        {heading}
         <div className="col-span-3 grid grid-cols-subgrid">{rows}</div>
         {children}
       </>
@@ -211,6 +217,7 @@ function LimitGroupRows({
   }
   return (
     <>
+      {heading}
       <div
         role="button"
         tabIndex={0}

@@ -108,19 +108,69 @@ export function evenPacePoints(
   return points;
 }
 
-/**
- * A meter row's label. A scoped window reads as just its model beside an account-wide window of
- * the same kind (`Weekly`, then `Fable`); without one, the model alone would hide the kind.
- */
-export function windowRowLabel(
+export interface LimitGroup {
+  readonly key: string;
+  /** Null for a lone `other` window, whose own label says what it is. */
+  readonly title: string | null;
+  readonly windows: ReadonlyArray<ServerProviderUsageWindow>;
+  /** A window whose reset every window in the group shares, or null when they differ. */
+  readonly sharedReset: ServerProviderUsageWindow | null;
+}
+
+/** The meter group a window sits in: one per kind, except each `other` window, which has no common length. */
+function limitGroupKey(window: ServerProviderUsageWindow): string {
+  return window.kind === "other" ? `other:${window.id}` : window.kind;
+}
+
+/** Windows grouped by length, in display order, each group titled by its length. */
+export function limitGroups(
+  windows: ReadonlyArray<ServerProviderUsageWindow>,
+  resolve: MessageResolver = m,
+): LimitGroup[] {
+  const byKey = new Map<string, ServerProviderUsageWindow[]>();
+  for (const window of sortWindowsForDisplay(windows)) {
+    const key = limitGroupKey(window);
+    byKey.set(key, [...(byKey.get(key) ?? []), window]);
+  }
+  return [...byKey].map(([key, grouped]) => ({
+    key,
+    title: limitGroupTitle(grouped[0]!, resolve),
+    windows: grouped,
+    sharedReset: sharedResetWindow(grouped),
+  }));
+}
+
+function limitGroupTitle(window: ServerProviderUsageWindow, resolve: MessageResolver) {
+  switch (window.kind) {
+    case "session":
+      return windowHours(window) === 5
+        ? resolve(msg("5-hour", { $context: "heading over the 5-hour usage limits" }))
+        : resolve(msg("Session", { $context: "heading over the session usage limits" }));
+    case "weekly":
+      return resolve(msg("Weekly", { $context: "heading over the weekly usage limits" }));
+    case "monthly":
+      return resolve(msg("Monthly", { $context: "heading over the monthly usage limits" }));
+    case "other":
+      return null;
+  }
+}
+
+function sharedResetWindow(windows: ReadonlyArray<ServerProviderUsageWindow>) {
+  const resets = windows.map((window) => (window.resetsAt ? Date.parse(window.resetsAt) : NaN));
+  const first = resets[0]!;
+  if (Number.isNaN(first)) return null;
+  return resets.every((reset) => Math.abs(reset - first) <= SAME_RESET_TOLERANCE_MS)
+    ? windows[0]!
+    : null;
+}
+
+/** A meter row under its group's heading names only its model; a headerless row keeps its label. */
+export function limitRowLabel(
   window: ServerProviderUsageWindow,
-  rows: ReadonlyArray<ServerProviderUsageWindow>,
+  resolve: MessageResolver = m,
 ): string {
-  const scope = windowScopeName(window);
-  const besideAccountWide = rows.some(
-    (row) => row.kind === window.kind && windowScopeName(row) === null,
-  );
-  return scope !== null && besideAccountWide ? scope : window.label;
+  if (window.kind === "other") return window.label;
+  return windowScopeName(window) ?? resolve(msg("All models"));
 }
 
 export function windowShortLabel(
