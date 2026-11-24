@@ -243,3 +243,11 @@ and "restores empty checkpoints without changing paths outside the workspace" fa
 `master` (`6af92f3fdb`) and after the 2026-11-17 upstream merge, so not a merge regression.
 
 Why it matters: checkpoint cleanup may misbehave on Windows, and the failures hide new ones.
+
+## `vp run i18n:check` fails on Windows before checking anything
+
+`scripts/i18n-check.ts` prints `apps/web: gt generate failed` and `apps/mobile: gt generate failed`,
+each followed by `undefinedundefined`, then exits non-zero. Reproduce on Windows: `vp run i18n:check`
+from the repo root, even on a clean tree. `vp run i18n:generate` inside `apps/web` works.
+
+Why it matters: the catalog-drift gate can't be run locally on Windows, so drift is only caught in CI.
