@@ -1930,9 +1930,10 @@ function OpenCommandPaletteDialog(props: {
 
   const rootGroups = buildRootGroups({ actionItems, recentThreadItems }, messages);
   // Every setting goes to the palette's own matcher, so settings get the same
-  // word starts and typo tolerance as threads.
-  const settingsSearchItems: CommandPaletteActionItem[] = settingsForThisPlatform(
-    availableSettingsSearchItems,
+  // word starts and typo tolerance as threads. Only a query reads them, and formatting every
+  // setting's text costs a few hundred ms, so opening the palette skips it.
+  const settingsSearchItems: CommandPaletteActionItem[] = (
+    deferredQuery.trim().length === 0 ? [] : settingsForThisPlatform(availableSettingsSearchItems)
   ).map((item) => ({
     kind: "action",
     value: `setting:${item.id}`,

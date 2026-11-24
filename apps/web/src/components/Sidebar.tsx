@@ -29,6 +29,7 @@ import {
   type DragStartEvent,
   type Modifier,
 } from "@dnd-kit/core";
+import type { LegendListRef } from "@legendapp/list/react";
 import { SortableContext } from "@dnd-kit/sortable";
 import { restrictToFirstScrollableAncestor, restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import {
@@ -280,7 +281,6 @@ import {
   ComboboxEmpty,
   ComboboxSearchInput,
   ComboboxItem,
-  ComboboxList,
   ComboboxPopup,
   ComboboxTrigger,
   useComboboxFilter,
@@ -288,6 +288,7 @@ import {
 import { SidebarContent, SidebarGroup, useSidebar } from "./ui/sidebar";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
+import { SidebarProjectScopeList } from "./sidebar/SidebarProjectScopeList";
 import { TooltipProvider } from "./ui/tooltip";
 import {
   composerDraftHasUserContent,
@@ -1229,6 +1230,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // Safari may click after Ctrl+click opens settings; suppress that selection until the picker reopens.
   const suppressNextScopeChangeRef = useRef(false);
   const highlightedProjectScopeKeyRef = useRef<string | null>(null);
+  const projectScopeListRef = useRef<LegendListRef | null>(null);
   // Hold dropped rows until server placement is confirmed; block another pickup from replacing the hold.
   const [optimisticDrop, setOptimisticDrop] = useState<SidebarOptimisticDrop | null>(null);
   const threadSearchInputRef = useRef<HTMLInputElement>(null);
@@ -1300,6 +1302,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     showAllPersistedProjects();
     scrollSidebarToTop(sidebarContentRef.current);
   };
+  const chooseProjectScopeItem = (item: { readonly value: string }) =>
+    item.value === "all" ? showAllProjects() : setProjectScopeKeys([item.value]);
   const { environments, catalogEnvironmentIds, hiddenEnvironmentIds } = useSidebarHostFilter();
   const setPersistedEnvironmentHidden = useUiStateStore(
     (store) => store.setSidebarEnvironmentHidden,
@@ -3506,6 +3510,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   items={projectScopeItems}
                   filteredItems={filteredProjectScopeItems}
                   autoHighlight
+                  virtualized
                   itemToStringLabel={(item) => item.label}
                   isItemEqualToValue={(a, b) => a.value === b.value}
                   open={projectScopeMenuState.open}
@@ -3514,8 +3519,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     if (open) suppressNextScopeChangeRef.current = false;
                     dispatchProjectScopeMenu({ type: "open-changed", open });
                   }}
-                  onItemHighlighted={(item) => {
+                  onItemHighlighted={(item, eventDetails) => {
                     highlightedProjectScopeKeyRef.current = item?.value ?? null;
+                    if (eventDetails.reason !== "keyboard" || eventDetails.index < 0) return;
+                    void projectScopeListRef.current?.scrollIndexIntoView?.({
+                      index: eventDetails.index,
+                      animated: false,
+                    });
                   }}
                   value={selectedProjectScopeItem}
                   onValueChange={(item, eventDetails) => {
@@ -3535,7 +3545,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       if (eventDetails.event.altKey) toggleProjectHidden(item.value);
                       else toggleProjectScopeKey(item.value);
                     } else {
-                      setProjectScopeKeys([item.value]);
+                      chooseProjectScopeItem(item);
                     }
                   }}
                 >
@@ -3644,6 +3654,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           toggleProjectScopeKey(project.projectKey);
                           return;
                         }
+                        // Base UI clicks the highlighted row, which a scrolled virtual list may have unmounted.
+                        if (event.key === "Enter") {
+                          const item = filteredProjectScopeItems.find(
+                            (candidate) => candidate.value === scopeKey,
+                          );
+                          if (!item) return;
+                          (
+                            event as typeof event & { preventBaseUIHandler?: () => void }
+                          ).preventBaseUIHandler?.();
+                          event.preventDefault();
+                          chooseProjectScopeItem(item);
+                          dispatchProjectScopeMenu({ type: "open-changed", open: false });
+                          return;
+                        }
                         if (
                           event.key !== "ContextMenu" &&
                           !(event.shiftKey && event.key === "F10")
@@ -3652,18 +3676,30 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         }
                         if (project) handleProjectSettings(event, project);
                       }}
-                      onChange={(event) =>
+                      onChange={(event) => {
                         dispatchProjectScopeMenu({
                           type: "query-changed",
                           query: event.target.value,
-                        })
-                      }
+                        });
+                        void projectScopeListRef.current?.scrollToOffset?.({
+                          offset: 0,
+                          animated: false,
+                        });
+                      }}
                     />
                     <ComboboxEmpty>
                       <T>No matching projects.</T>
                     </ComboboxEmpty>
-                    <ComboboxList aria-multiselectable>
-                      {(item: (typeof projectScopeItems)[number]) => {
+                    <SidebarProjectScopeList
+                      listRef={projectScopeListRef}
+                      items={filteredProjectScopeItems}
+                      initialIndex={Math.max(
+                        0,
+                        filteredProjectScopeItems.findIndex(
+                          (item) => item.value === selectedProjectScopeItem?.value,
+                        ),
+                      )}
+                      renderItem={(item, index) => {
                         const project = projectGroupByScopeKey.get(item.value) ?? null;
                         const isHidden = project
                           ? hiddenProjectScopeKeys.includes(item.value)
@@ -3674,6 +3710,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         return (
                           <ComboboxItem
                             key={item.value}
+                            index={index}
                             hideIndicator
                             value={item}
                             aria-selected={isSelected}
@@ -3748,7 +3785,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           </ComboboxItem>
                         );
                       }}
-                    </ComboboxList>
+                    />
                     <p className="border-t px-3 py-1.5 text-2xs text-muted-foreground pointer-coarse:hidden">
                       <T>
                         Shift-click to add a project ·{" "}
