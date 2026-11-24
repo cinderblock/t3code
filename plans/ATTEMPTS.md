@@ -647,6 +647,26 @@ Read-through, not an observed incident, while preparing the queued-message relau
 - `start-t3.ps1 -BuildOnly` is not a way to check a build under a running app: it refuses, because
   the rebuild would replace the hashed web chunks and break lazy routes. Build in a sibling worktree.
 
+## Slow UI opens: project menu ~3 s, Ctrl+N ~2 s, Ctrl+K ~1.5 s (2026-11-23)
+
+Renderer-side, not backend. Plan: `plans/ui-open-latency.md`.
+
+- Rig that worked: the main checkout's built desktop app on a hidden desktop with
+  `--remote-debugging-port`, T3 home seeded by `migrate-dev-db --projects 1000
+  --threads-per-project 1000` (12 min, 4.4 GB), CDP `Profiler`/`Tracing` around a dispatched
+  click or key. Time from the input event's `timeStamp` to a double rAF after the rows exist,
+  with the profiler OFF: the profiler inflates GT i18n code ~4×, which made the settings cost
+  look like 300 ms when it was ~100 ms wall.
+- Project menu: mounting 147 rows (~3,600 elements) plus 4 forced full style recalcs (240–295 ms
+  each) inside floating-ui positioning. Fixed by virtualizing (`bd2cf16cb8`).
+- Refuted: a single expensive selector. Deleting `::highlight`, scrollbar, `*`-descendant,
+  `::before/::after` and `:has` rules barely moved recalc cost; disabling all sheets did (119 →
+  9 ms for 2k elements). The cost is the stylesheet's sheer weight (5.7k rules, 399 inherited
+  `:root` custom properties, 106 `@property`).
+- `vp run build:desktop` in the main checkout under the running app replaces the hashed web
+  chunks (see the idle-relaunch note above); a lazy route can fail to load until the app reloads
+  or the idle relaunch lands.
+
 ## Standing rules for this investigation
 
 1. **Measure before fixing.** Every blind fix here has been reverted or refuted.
