@@ -12,6 +12,7 @@ import {
   sortWindowsForDisplay,
   usageIsStale,
   usageRefreshDue,
+  windowRowLabel,
   windowScopeName,
   windowSeriesLabel,
   windowShortLabel,
@@ -35,6 +36,8 @@ const session = makeWindow({
 const weekly = makeWindow({ id: "seven_day" });
 const weeklyFable = makeWindow({ id: "seven_day_fable", label: "Fable" });
 const weeklyOpus = makeWindow({ id: "seven_day_opus", label: "Opus" });
+const geminiWeekly = makeWindow({ id: "gemini-weekly", label: "Gemini · Weekly" });
+const sharedWeekly = makeWindow({ id: "3p-weekly", label: "Claude & GPT (shared) · Weekly" });
 const monthly = makeWindow({
   id: "monthly",
   kind: "monthly",
@@ -55,6 +58,21 @@ describe("windowScopeName", () => {
     expect(windowScopeName(makeWindow({ id: "seven_day_fable", label: "Weekly · Fable" }))).toBe(
       "Fable",
     );
+    // Antigravity puts the kind last.
+    expect(windowScopeName(geminiWeekly)).toBe("Gemini");
+    expect(
+      windowScopeName(
+        makeWindow({ id: "3p-5h", kind: "session", label: "Claude & GPT (shared) · 5-hour" }),
+      ),
+    ).toBe("Claude & GPT (shared)");
+  });
+});
+
+describe("windowRowLabel", () => {
+  it("drops the kind only beside an account-wide window of that kind", () => {
+    expect(windowRowLabel(weeklyFable, [weekly, weeklyFable])).toBe("Fable");
+    expect(windowRowLabel(weekly, [weekly, weeklyFable])).toBe("Weekly");
+    expect(windowRowLabel(geminiWeekly, [geminiWeekly, sharedWeekly])).toBe("Gemini · Weekly");
   });
 });
 

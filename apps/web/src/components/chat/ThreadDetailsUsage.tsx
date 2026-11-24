@@ -33,7 +33,7 @@ import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
-import { windowScopeName } from "../quota/usagePresentation";
+import { windowRowLabel } from "../quota/usagePresentation";
 import { usePaceOptions } from "../usage/UsageLimits";
 import {
   limitGroupOf,
@@ -178,6 +178,7 @@ function LimitGroupRows({
         <LimitRow
           key={window.id}
           window={window}
+          label={windowRowLabel(window, windows)}
           now={now}
           tick={sharedTick === null ? ticks[index]! : null}
           gridRow={index + 1}
@@ -448,6 +449,7 @@ interface UsageRowToggle {
 
 function LimitRow({
   window,
+  label,
   now,
   tick,
   gridRow,
@@ -455,6 +457,7 @@ function LimitRow({
   grouped,
 }: {
   readonly window: ServerProviderUsageWindow;
+  readonly label: string;
   readonly now: number;
   /** Even pace: the share of the window's time still left, against the quota left. */
   readonly tick: number | null;
@@ -473,8 +476,7 @@ function LimitRow({
   const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
   return (
     <UsageRow
-      // A model-scoped window reads as just the model; the tooltip keeps the full label.
-      label={windowScopeName(window) ?? window.label}
+      label={label}
       fill={left}
       tone={left <= 10 ? "error" : left <= 20 ? "warning" : null}
       tick={tick}

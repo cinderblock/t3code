@@ -29,19 +29,21 @@ import type { SnoozeUsageResets } from "./threadSettled.ts";
 
 const ACCOUNT_WIDE_LABELS = new Set(["session", "weekly", "monthly", "primary", "secondary"]);
 const ACCOUNT_WIDE_IDS = new Set(["five_hour", "seven_day", "primary", "secondary"]);
+const KIND_LABELS = new Set([...ACCOUNT_WIDE_LABELS, "5-hour"]);
 
 /**
- * The model a window is scoped to, or null for an account-wide window. Claude
- * scoped weeklies extend the base id (`seven_day_<model>`) and put the model
- * after the kind in the label; everything labelled with its kind alone is
+ * The model a window is scoped to, or null for an account-wide window: the
+ * label without its kind. Claude puts the kind first (`Weekly · Fable`),
+ * Antigravity last (`Gemini · Weekly`); a label that is only a kind is
  * account-wide.
  */
 export function windowScopeName(window: ServerProviderUsageWindow): string | null {
-  if (ACCOUNT_WIDE_IDS.has(window.id) || ACCOUNT_WIDE_LABELS.has(window.label.toLowerCase())) {
-    return null;
-  }
-  const separator = window.label.lastIndexOf(" · ");
-  return separator === -1 ? window.label : window.label.slice(separator + 3);
+  if (ACCOUNT_WIDE_IDS.has(window.id)) return null;
+  const scope = window.label
+    .split(" · ")
+    .filter((part) => !KIND_LABELS.has(part.toLowerCase()))
+    .join(" · ");
+  return scope === "" ? null : scope;
 }
 
 /**

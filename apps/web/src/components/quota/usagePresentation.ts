@@ -108,6 +108,21 @@ export function evenPacePoints(
   return points;
 }
 
+/**
+ * A meter row's label. A scoped window reads as just its model beside an account-wide window of
+ * the same kind (`Weekly`, then `Fable`); without one, the model alone would hide the kind.
+ */
+export function windowRowLabel(
+  window: ServerProviderUsageWindow,
+  rows: ReadonlyArray<ServerProviderUsageWindow>,
+): string {
+  const scope = windowScopeName(window);
+  const besideAccountWide = rows.some(
+    (row) => row.kind === window.kind && windowScopeName(row) === null,
+  );
+  return scope !== null && besideAccountWide ? scope : window.label;
+}
+
 export function windowShortLabel(
   window: ServerProviderUsageWindow,
   resolve: MessageResolver = m,
