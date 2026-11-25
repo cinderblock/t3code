@@ -1948,6 +1948,100 @@ it.layer(
           ),
         ),
       );
+      it.effect("keeps a reset credit's restart mark across a registry restart", () =>
+        Effect.gen(function* () {
+          const config = yield* ServerConfig.ServerConfig;
+          const filePath = yield* resolveProviderStatusCachePath({
+            cacheDir: config.providerStatusCacheDir,
+            instanceId: cachedProvider.instanceId,
+          });
+          const weekly = (usedPercent: number, resetsAt: string, restartedAt?: string) => ({
+            id: "seven_day",
+            kind: "weekly" as const,
+            label: "Weekly",
+            usedPercent,
+            resetsAt,
+            windowDurationMins: 10_080,
+            ...(restartedAt !== undefined ? { restartedAt } : {}),
+          });
+          const restartedAt = "2026-11-23T23:02:53.084Z";
+          yield* writeProviderStatusCache({
+            filePath,
+            provider: {
+              ...cachedProvider,
+              usageLimits: {
+                checkedAt: "2026-11-24T00:00:00.000Z",
+                windows: [weekly(5, "2026-11-27T10:00:00.000Z", restartedAt)],
+              },
+            },
+          });
+          const probed = {
+            ...refreshedProvider,
+            usageLimits: {
+              checkedAt: "2026-11-25T01:20:05.435Z",
+              windows: [weekly(43, "2026-11-27T09:59:59.614Z")],
+            },
+          } satisfies ServerProvider;
+          // The first check finished before boot, so the boot upsert merges it over the cache.
+          const instance = {
+            instanceId: cachedProvider.instanceId,
+            driverKind: cachedProvider.driver,
+            continuationIdentity: {
+              driverKind: cachedProvider.driver,
+              continuationKey: "codex:instance:codex-personal",
+            },
+            displayName: undefined,
+            enabled: true,
+            snapshot: {
+              resolveMaintenance: () =>
+                Effect.succeed(
+                  makeManualOnlyProviderMaintenanceCapabilities({
+                    provider: cachedProvider.driver,
+                    packageName: null,
+                  }),
+                ),
+              getSnapshot: Effect.succeed(probed),
+              isAwaitingFirstCheck: Effect.succeed(false),
+              refresh: Effect.succeed(probed),
+              streamChanges: Stream.empty,
+              applyUsageLimits: () => Effect.void,
+            },
+            orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
+            textGeneration: {} as ProviderInstance["textGeneration"],
+          } satisfies ProviderInstance;
+          const layerInstanceRegistry = Layer.succeed(
+            ProviderInstanceRegistry.ProviderInstanceRegistry,
+            {
+              getInstance: (id) =>
+                Effect.succeed(id === instance.instanceId ? instance : undefined),
+              listInstances: Effect.succeed([instance]),
+              listUnavailable: Effect.succeed([]),
+              streamChanges: Stream.empty,
+              subscribeChanges: Effect.flatMap(PubSub.unbounded<void>(), PubSub.subscribe),
+            },
+          );
+
+          yield* Effect.gen(function* () {
+            const registry = yield* ProviderRegistry.ProviderRegistry;
+            const [refreshed] = yield* registry.getProviders;
+            assert.equal(refreshed?.usageLimits?.windows[0]?.restartedAt, restartedAt);
+          }).pipe(
+            Effect.provide(
+              ProviderRegistry.layer.pipe(
+                Layer.provide(layerInstanceRegistry),
+                Layer.provide(layerUnusedMutator),
+              ),
+            ),
+            Effect.scoped,
+          );
+        }).pipe(
+          Effect.provide(
+            ServerConfig.layerTest(process.cwd(), {
+              prefix: "t3-usage-restart-cache-",
+            }).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+          ),
+        ),
+      );
       it.effect("keeps a check that finished before boot over the cached status", () =>
         Effect.gen(function* () {
           const config = yield* ServerConfig.ServerConfig;

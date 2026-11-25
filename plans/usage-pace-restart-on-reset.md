@@ -33,6 +33,12 @@ the restart.
 - Real reset in history: `seven_day` 100% → 0% at 2026-11-15 6:22 PM PST (11-16 02:22Z),
   `resetsAt` unchanged (11-20 10:00Z). `resetsAt` jitters ±1 s between reads.
 - Account switches can drop 73% → 33% with the same `resetsAt`; the ≤5% floor excludes them.
+- 2026-11-24: meter tick ignored the 2026-11-23 3:02 PM PST (23:02Z) reset while the chart showed
+  it. History had the drop (100 → 0, same reset), but `~/.t3/caches/claudeAgent.json` had no
+  `restartedAt`: `hydrateCachedProvider` drops cached `usageLimits` on server restart, and the
+  boot fallback snapshot's own usage then served as "previous". Fix: the registry keeps each
+  instance's cached usage as a baseline and carries marks from it into the first live usage read
+  (display stays live-only, so stale cached usage can't release queued messages).
 
 ## Progress
 
@@ -40,4 +46,6 @@ the restart.
 - [x] `restartedAt` contract field + server carry (provider snapshots, usage-limit sources)
 - [x] Shared pace math + web call sites honour the setting
 - [x] Tests, typecheck, lint; committed; relaunch on idle queued
-- [ ] Look at it in the running app after the relaunch
+- [x] Restart marks survive server restarts (registry boot baseline)
+- [ ] Look at it in the running app after the relaunch (the current window's 11-23 mark is
+      already lost from the cache; the tick corrects from the next reset credit or the 11-27 rollover)

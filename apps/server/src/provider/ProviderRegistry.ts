@@ -7,6 +7,7 @@ import {
   type SecretReference,
   type ServerProvider,
   type ServerProviderUpdateState,
+  type ServerProviderUsageLimits,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -341,6 +342,8 @@ const retainsReadyCatalog = (
 export const mergeProviderSnapshot = (
   previousProvider: ServerProvider | undefined,
   nextProvider: ServerProvider,
+  /** Usage cached before a server restart, so reset-credit restart marks survive it. */
+  usageBaseline?: ServerProviderUsageLimits,
 ): ServerProvider => {
   if (!previousProvider) {
     return nextProvider;
@@ -374,7 +377,12 @@ export const mergeProviderSnapshot = (
     ...savedAccount,
     models,
     ...(nextProvider.usageLimits !== undefined
-      ? { usageLimits: carryUsageRestarts(previousProvider.usageLimits, nextProvider.usageLimits) }
+      ? {
+          usageLimits: carryUsageRestarts(
+            previousProvider.usageLimits,
+            carryUsageRestarts(usageBaseline, nextProvider.usageLimits),
+          ),
+        }
       : {}),
     ...(retainsReadyCatalog(
       previousProvider,
@@ -478,6 +486,9 @@ export const layer = Layer.effect(
       }
     }
 
+    // Hydration shows no cached usage (it may be stale), but a reset credit's restart mark lives
+    // there; the first live usage read carries it from this baseline.
+    const bootUsageBaselines = new Map<ProviderInstanceId, ServerProviderUsageLimits>();
     const bootProviders = yield* Effect.forEach(
       bootSources,
       (source, index) =>
@@ -512,6 +523,9 @@ export const layer = Layer.effect(
                   driver: source.driverKind,
                   cachedDriver: cachedProvider.driver ?? null,
                 }).pipe(Effect.as(placeholder));
+              }
+              if (cachedProvider.usageLimits !== undefined) {
+                bootUsageBaselines.set(source.instanceId, cachedProvider.usageLimits);
               }
               return Effect.succeed(hydrateCachedProvider(correlation));
             }),
@@ -624,8 +638,15 @@ export const layer = Layer.effect(
               key,
               options?.replace === true
                 ? provider
-                : mergeProviderSnapshot(mergedProviders.get(key), provider),
+                : mergeProviderSnapshot(
+                    mergedProviders.get(key),
+                    provider,
+                    bootUsageBaselines.get(key),
+                  ),
             );
+            if (provider.usageLimits !== undefined) {
+              bootUsageBaselines.delete(key);
+            }
           }
 
           const providers = orderProviderSnapshots(
