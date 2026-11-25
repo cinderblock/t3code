@@ -121,6 +121,11 @@ upstream/release with the fetched commit and remote PR base" (expects `.../workt
 and registry restarts" (custom model ordered first and a removed model retained). The Pi one is not
 proven Windows-only; the fork doesn't touch that model-merge code.
 
+Seen 2026-11-24 in `vp run check:changed`: `ClaudeAdapterV2.test.ts` "forks a session from its
+original directory after the workspace root changes" (expects `C:\workspace`, gets `/workspace`).
+Also `ProviderRegistry.test.ts` "persists removals across failed refreshes and registry restarts"
+(Codex) fails when run alone with `-t`, but passes in a full-file run.
+
 ## `userInputAttachments.test.ts` fails three path tests on Windows
 
 `question answer paths`: the "extracts notebook cells", "preserves corrupt documents" and "keeps
