@@ -731,6 +731,8 @@ export function ComposerQueuedAttachmentRow({
   );
 }
 
+// Kept outside the composer footer: on mobile the picker blurs the editor and the
+// footer unmounts, and a detached input never delivers its change event.
 export function ComposerAttachInput({
   ref,
   addComposerAttachments,
@@ -760,7 +762,7 @@ export function ComposerAttachInput({
   );
 }
 
-export function ComposerAttachButton({ onClick }: { readonly onClick: () => void }) {
+export function ComposerAttachButton({ onOpenPicker }: { readonly onOpenPicker: () => void }) {
   const gt = useGT();
   return (
     <Tooltip>
@@ -771,7 +773,7 @@ export function ComposerAttachButton({ onClick }: { readonly onClick: () => void
             variant="ghost"
             size="icon-sm"
             onPointerDown={(event) => event.preventDefault()}
-            onClick={onClick}
+            onClick={onOpenPicker}
             aria-label={gt("Attach files")}
           />
         }

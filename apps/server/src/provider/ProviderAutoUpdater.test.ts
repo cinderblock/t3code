@@ -134,6 +134,7 @@ describe("ProviderAutoUpdater.poll", () => {
         refresh: () => unused,
         refreshInstance: () => Effect.succeed(providers),
         refreshAfterUpdate: () => unused,
+        rebuildMissingAndRefresh: unused,
         refreshWorkspaceSnapshot: () => unused,
         getProviderMaintenanceCapabilitiesForInstance: () => unused,
         setProviderMaintenanceActionState: () => unused,

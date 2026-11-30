@@ -8,8 +8,8 @@ import type {
   UsageLimitSourceSnapshots,
 } from "@t3tools/contracts";
 import {
-  collectProviderUsageLimits,
   type LimitPace,
+  type LimitPoolWindow,
   paceOf,
   paceRemainingPercent,
   remainingPercent,
@@ -41,6 +41,12 @@ import {
   useThreadDetailsUsageRefresh,
   useUsageAccount,
 } from "./ThreadDetailsUsageHistory";
+import {
+  nextPoolReset,
+  poolSources,
+  resolveThreadDetailsLimits,
+  resolveThreadHttpQuotas,
+} from "./ThreadDetailsUsage.logic";
 
 const PACE_LABEL: Record<LimitPace, string> = {
   ahead: msg("Ahead of pace"),
@@ -51,12 +57,19 @@ const PACE_LABEL: Record<LimitPace, string> = {
 export interface ThreadDetailsUsageInput {
   readonly environmentId: EnvironmentId;
   readonly providerInstanceId: ProviderInstanceId | null;
+  readonly model: string | null;
   readonly providers: readonly ServerProvider[];
   readonly sources: UsageLimitSourceSnapshots;
   readonly contextWindow: ContextWindowSnapshot | null;
 }
 
 type UsageTone = "error" | "warning" | null;
+
+function limitTone(left: number): UsageTone {
+  if (left <= 10) return "error";
+  if (left <= 20) return "warning";
+  return null;
+}
 
 /**
  * The selected provider's limit windows. Each row reads as room left and opens the usage page; when
@@ -66,29 +79,29 @@ type UsageTone = "error" | "warning" | null;
 export function ThreadDetailsUsage({
   environmentId,
   providerInstanceId,
+  model,
   providers,
   sources,
 }: Omit<ThreadDetailsUsageInput, "contextWindow">) {
   const gt = useGT();
-  const m = useMessages();
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
+  const m = useMessages();
   const chartsMode = useClientSettings((settings) => settings.threadDetailsUsageCharts);
   const [openedGroups, setOpenedGroups] = useState<ReadonlySet<string>>(() => new Set());
   const account = useUsageAccount(environmentId, providerInstanceId);
   const { checkedMs, stale } = useThreadDetailsUsageRefresh({ environmentId, account, nowMs: now });
-  const report =
-    providerInstanceId !== null
-      ? collectProviderUsageLimits(providerInstanceId, providers, sources, now)
+  const resolved = resolveThreadDetailsLimits(providerInstanceId, model, providers, sources, now);
+  const quotas = resolveThreadHttpQuotas(providerInstanceId, sources);
+  if (!resolved && quotas.length === 0) return null;
+  // HTTP quota rows replace an instance's "Unavailable" row rather than sit under it.
+  const instanceLimits =
+    resolved?.kind === "instance" &&
+    (quotas.length === 0 || limitsNotice(resolved.limits, m) === null)
+      ? resolved.limits
       : null;
-  // Only this instance's data: the report keeps one instance per login, and any other entry may be
-  // a different login or workspace, so fall back to the instance's own snapshot.
-  const limits =
-    report?.accounts.find((entry) => entry.instanceId === providerInstanceId)?.limits ??
-    providers.find((provider) => provider.instanceId === providerInstanceId)?.usageLimits;
-  if (!limits) return null;
-  const notice = limitsNotice(limits, m);
-  const groups = limitGroups(limits.windows, m);
+  const notice = instanceLimits ? limitsNotice(instanceLimits, m) : null;
+  const groups = instanceLimits && notice === null ? limitGroups(instanceLimits.windows, m) : [];
   const isOpen = (group: string) =>
     account !== null && (chartsMode === "always" || openedGroups.has(group));
   const toggleFor = (group: string): UsageRowToggle | undefined =>
@@ -103,7 +116,7 @@ export function ThreadDetailsUsage({
             }),
         }
       : undefined;
-  const anyOpen = notice === null && groups.some((group) => isOpen(group.key));
+  const anyOpen = groups.some((group) => isOpen(group.key));
 
   return (
     <ThreadDetailsSection
@@ -112,6 +125,9 @@ export function ThreadDetailsUsage({
       showHeading={false}
     >
       <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
+        {resolved?.kind === "pool"
+          ? resolved.windows.map((window) => <PoolRow key={window.id} window={window} now={now} />)
+          : null}
         {notice ? (
           <UsageRow
             label={gt("Limits", { $context: "usage limits row label" })}
@@ -135,6 +151,15 @@ export function ThreadDetailsUsage({
             </LimitGroupRows>
           ))
         )}
+        {quotas.map(({ key, accountLabel, window }) => (
+          <LimitRow
+            key={key}
+            window={window}
+            label={limitRowLabel(window, m)}
+            now={now}
+            accountLabel={accountLabel}
+          />
+        ))}
       </div>
       {anyOpen && account ? (
         <ThreadDetailsUsageFooter
@@ -461,17 +486,19 @@ function LimitRow({
   tick,
   gridRow,
   expanded,
-  grouped,
+  grouped = false,
+  accountLabel,
 }: {
   readonly window: ServerProviderUsageWindow;
   readonly label: string;
   readonly now: number;
   /** Even pace: the share of the window's time still left, against the quota left. */
-  readonly tick: number | null;
-  readonly gridRow: number;
+  readonly tick?: number | null;
+  readonly gridRow?: number | undefined;
   /** Whether the group's history is open, when the group toggles it. */
-  readonly expanded: boolean | undefined;
-  readonly grouped: boolean;
+  readonly expanded?: boolean | undefined;
+  readonly grouped?: boolean;
+  readonly accountLabel?: string;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -485,9 +512,9 @@ function LimitRow({
     <UsageRow
       label={label}
       fill={left}
-      tone={left <= 10 ? "error" : left <= 20 ? "warning" : null}
-      tick={tick}
-      gridRow={gridRow}
+      tone={limitTone(left)}
+      tick={tick === undefined ? timeLeft : tick}
+      {...(gridRow === undefined ? {} : { gridRow })}
       value={`${left}%`}
       ariaValue={gt("{left}% left", { left })}
       opensUsage={!grouped}
@@ -496,6 +523,7 @@ function LimitRow({
           <span className="text-foreground">
             {gt("{label}: {left}% left", { label: window.label, left })}
           </span>
+          {accountLabel ? <span className="text-muted-foreground">{accountLabel}</span> : null}
           {pace && timeLeft !== null ? (
             <span className="text-muted-foreground">
               {m(PACE_LABEL[pace])} · {gt("{timeLeft}% of the window left", { timeLeft })}
@@ -517,6 +545,66 @@ function LimitRow({
         </>
       }
       grouped={grouped}
+    />
+  );
+}
+
+function PoolRow({ window, now }: { readonly window: LimitPoolWindow; readonly now: number }) {
+  const gt = useGT();
+  const m = useMessages();
+  const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
+  const left = window.remainingPercent;
+  const accounts = window.members.length;
+  const from = poolSources(window);
+  const sourceLabels = [...from.hubs, ...(from.signedIn ? [gt("Signed-in accounts")] : [])];
+  const next = nextPoolReset(window, now);
+  const resetsAt = next?.member.window.resetsAt;
+  const reset =
+    next && resetsAt
+      ? {
+          duration: formatDuration(next.at - now, m),
+          time: formatUpcomingTimestamp(resetsAt, timestampFormat, now, undefined, m),
+        }
+      : null;
+  return (
+    <UsageRow
+      label={window.label}
+      fill={left}
+      tone={limitTone(left)}
+      value={`${left}%`}
+      ariaValue={gt("{left}% left", { left })}
+      opensUsage
+      tooltip={
+        <>
+          <span className="text-foreground">
+            {accounts > 1
+              ? gt("{label}: {left}% left across {accounts} accounts", {
+                  label: window.label,
+                  left,
+                  accounts,
+                })
+              : gt("{label}: {left}% left", { label: window.label, left })}
+          </span>
+          {window.pace ? (
+            <span className="text-muted-foreground">{m(PACE_LABEL[window.pace])}</span>
+          ) : null}
+          {next && reset ? (
+            <span className="text-muted-foreground">
+              {accounts > 1
+                ? gt("+{percent}% in {duration} · {time}", {
+                    percent: next.restoresPercent,
+                    ...reset,
+                  })
+                : gt("Resets in {duration} · {time}", reset)}
+            </span>
+          ) : null}
+          {sourceLabels.length > 0 ? (
+            <span className="text-muted-foreground">
+              {gt("From {sources}", { sources: sourceLabels.join(", ") })}
+            </span>
+          ) : null}
+        </>
+      }
     />
   );
 }
