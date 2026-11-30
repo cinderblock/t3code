@@ -97,6 +97,7 @@ function composerProps(): ChatComposerProps {
     onCompactContext: noop,
     onSend: noop,
     onQueueDraft: noop,
+    onSteerNextQueuedMessage: () => false,
     onResume: noop,
     onInterrupt: noop,
     onSelectActivePendingUserInputOption: noop,

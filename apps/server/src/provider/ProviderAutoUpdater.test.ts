@@ -142,6 +142,8 @@ describe("ProviderAutoUpdater.poll", () => {
         applySecretAndRefresh: () => unused,
         invalidateModelCaches: () => unused,
         refreshModelCatalog: unused,
+        runtimeModeLimits: () => unused,
+        refreshUsageLimits: () => unused,
         streamChanges: Stream.empty,
       };
       const layer = Layer.mergeAll(

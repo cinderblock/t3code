@@ -220,6 +220,7 @@ export function createInboxReturnTracker() {
       target: InboxShelf | null;
       deadline: number | null;
       placement: string | null;
+      endedAt: number | null;
     }
   >();
   const returns = new Map<string, number>();
@@ -332,8 +333,12 @@ export function createInboxReturnTracker() {
         // Leaving Working holds even onto Scheduled, and a sent message holds until its run starts.
         // A run that ended long ago has no continuation coming, so leaving Working is not held.
         const endedAt = toSortableTimestamp(thread.latestRun?.completedAt ?? undefined);
+        // A run end already seen while the thread kept working (background subagents) is not stale.
         const endedLongAgo =
-          from === "working" && endedAt !== null && endedAt <= at - STALE_EXIT_MS;
+          from === "working" &&
+          endedAt !== null &&
+          endedAt <= at - STALE_EXIT_MS &&
+          previous?.endedAt !== endedAt;
         const deadline =
           from !== null &&
           from !== actual &&
@@ -347,7 +352,13 @@ export function createInboxReturnTracker() {
         const held = deadline !== null && deadline > at;
         const shelf = held ? from : actual;
         if (from !== null && shelf === null) returns.set(key, at);
-        states.set(key, { shelf, target: actual, deadline: held ? deadline : null, placement });
+        states.set(key, {
+          shelf,
+          target: actual,
+          deadline: held ? deadline : null,
+          placement,
+          endedAt,
+        });
       }
       for (const key of states.keys()) {
         if (!present.has(key)) {

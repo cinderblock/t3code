@@ -130,7 +130,7 @@ describe("observeLimitLift", () => {
     windows: ReadonlyArray<readonly [string, number]>,
     unavailable = false,
   ) => ({
-    checkedAt: new Date(failedAtMs + minutesAfterFailure * 60_000).toISOString(),
+    checkedAt: DateTime.formatIso(DateTime.makeUnsafe(failedAtMs + minutesAfterFailure * 60_000)),
     windows: windows.map(([id, usedPercent]) => ({
       id,
       kind: "other" as const,

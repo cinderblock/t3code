@@ -5,7 +5,6 @@ import {
   scopeProjectRef,
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
-import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -65,7 +64,7 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import {
   buildExpiredTerminalContextToastCopy,
   deriveComposerSendState,
-  sendTitleFallbackLabels,
+  deriveComposerSendTitle,
   snapshotComposerSend,
 } from "../ChatView.logic";
 import { toastManager, stackedThreadToast } from "../ui/toast";
@@ -346,11 +345,7 @@ export function useQueuedMessageComposer(input: {
                   ? {
                       launch: {
                         projectId: firstSend.projectId,
-                        title: deriveThreadTitleSeed({
-                          text: snapshot.messageText,
-                          attachments: snapshot.attachments,
-                          fallbackLabels: sendTitleFallbackLabels(snapshot),
-                        }),
+                        title: deriveComposerSendTitle(snapshot),
                         workspaceStrategy: launchStrategy,
                       },
                     }

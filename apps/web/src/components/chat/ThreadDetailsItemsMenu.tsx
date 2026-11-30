@@ -14,7 +14,9 @@ import {
   MenuSeparator,
 } from "../ui/menu";
 import {
+  isDefaultThreadDetailsOrder,
   isDefaultThreadDetailsVisibility,
+  resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
   RESET_THREAD_DETAILS_ITEMS,
   setThreadDetailsItem,
@@ -26,6 +28,7 @@ export function ThreadDetailsItemsMenuItems() {
   const visibility = useClientSettings(resolveThreadDetailsVisibility);
   const usageCharts = useClientSettings((settings) => settings.threadDetailsUsageCharts);
   const paceRestarts = useClientSettings((settings) => settings.usagePaceRestartsOnReset);
+  const order = useClientSettings(resolveThreadDetailsOrder);
   const m = useMessages();
   return (
     <>
@@ -81,7 +84,10 @@ export function ThreadDetailsItemsMenuItems() {
       ) : null}
       <MenuSeparator />
       <MenuItem
-        disabled={isDefaultThreadDetailsVisibility(visibility, usageCharts, paceRestarts)}
+        disabled={
+          isDefaultThreadDetailsVisibility(visibility, usageCharts, paceRestarts) &&
+          isDefaultThreadDetailsOrder(order)
+        }
         onClick={() => updateClientSettings(RESET_THREAD_DETAILS_ITEMS)}
       >
         <T>Reset to default</T>
