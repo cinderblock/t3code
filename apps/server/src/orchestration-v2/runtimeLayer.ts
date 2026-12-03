@@ -1,6 +1,7 @@
 import * as WorktreeBranchSync from "./WorktreeBranchSync.ts";
 import * as GuestShareService from "../guest/GuestShareService.ts";
 import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
+import * as ResetTriggerPacer from "../scheduling/ResetTriggerPacer.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as Layer from "effect/Layer";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
@@ -481,6 +482,6 @@ export const layerProduction = Layer.mergeAll(
     ),
   ),
   Layer.provideMerge(layerProjectService),
-  Layer.provide(Scheduler.layer),
+  Layer.provide(Layer.merge(Scheduler.layer, ResetTriggerPacer.layer)),
   Layer.provideMerge(layerEventInfrastructure),
 );

@@ -28,6 +28,7 @@ import addQueuedMessageRestore from "../../../persistence/Migrations/fork/009_Qu
 import * as DocumentText from "../../../provider/DocumentText.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as QueuedMessageService from "../../../queue/QueuedMessageService.ts";
+import * as ResetTriggerPacer from "../../../scheduling/ResetTriggerPacer.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as McpHttpServer from "../../McpHttpServer.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -85,6 +86,7 @@ const layerFor = (
       ),
     ),
     Layer.provide(providers),
+    Layer.provide(ResetTriggerPacer.layer),
     Layer.provide(Layer.mock(ThreadLaunch.ThreadLaunchService)({})),
     Layer.provide(Layer.mock(DocumentText.DocumentText)({})),
     Layer.provide(ServerSettings.layerTest()),

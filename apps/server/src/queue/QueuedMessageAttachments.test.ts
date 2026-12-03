@@ -40,6 +40,7 @@ import addQueuedMessageContent from "../persistence/Migrations/fork/008_QueuedMe
 import addQueuedMessageRestore from "../persistence/Migrations/fork/009_QueuedMessageRestore.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import * as ResetTriggerPacer from "../scheduling/ResetTriggerPacer.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as QueuedMessageService from "./QueuedMessageService.ts";
 
@@ -100,6 +101,7 @@ const layerFor = (
       ),
     ),
     Layer.provide(providers),
+    Layer.provide(ResetTriggerPacer.layer),
     Layer.provide(threads),
     Layer.provide(Layer.mock(ThreadLaunch.ThreadLaunchService)({})),
     Layer.provide(documents),

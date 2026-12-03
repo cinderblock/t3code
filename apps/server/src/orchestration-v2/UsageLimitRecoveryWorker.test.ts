@@ -5,10 +5,12 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
+import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
+import * as ResetTriggerPacer from "../scheduling/ResetTriggerPacer.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as Orchestrator from "./Orchestrator.ts";
@@ -27,6 +29,7 @@ it.effect("idle sweeps skip SQL until the next wake time or a relevant event", (
       Layer.provide(
         Layer.mergeAll(
           Scheduler.layer,
+          ResetTriggerPacer.layer,
           Layer.mock(ProjectionStore.ProjectionStoreV2)({
             getLimitRecoveryCandidates: () =>
               Clock.currentTimeMillis.pipe(
@@ -72,6 +75,192 @@ it.effect("idle sweeps skip SQL until the next wake time or a relevant event", (
       yield* TestClock.adjust("5 seconds");
       // A streaming item at 90s does not wake it; the failed run does on the 95s tick.
       assert.equal(yield* Queue.take(queries), 95_000);
+    }).pipe(Effect.provide(layer));
+  }),
+);
+
+it.effect("resumes multiple threads serially every 30 seconds without delaying arming", () =>
+  Effect.gen(function* () {
+    const startMs = Date.parse("2026-07-01T09:00:00.000Z");
+    yield* TestClock.setTime(startMs);
+    const failedAt = DateTime.makeUnsafe(startMs - 60_000);
+    const resetAt = DateTime.formatIso(DateTime.makeUnsafe(startMs));
+    const armedCandidate = (id: string): ProjectionStore.ProjectionLimitRecoveryCandidate => ({
+      id: ThreadId.make(id),
+      status: "failed",
+      lastErrorClass: "usage_limit",
+      usageLimitResetAt: resetAt,
+      latestRunId: RunId.make(`run:${id}`),
+      latestRunCompletedAt: failedAt,
+      updatedAt: failedAt,
+      archivedAt: null,
+      settledOverride: null,
+      pendingRuntimeRequest: null,
+      limitRecovery: {
+        runId: RunId.make(`run:${id}`),
+        resetAt,
+        autoResume: true,
+        snooze: false,
+      },
+      snoozedUntil: null,
+    });
+    const unarmedCandidate: ProjectionStore.ProjectionLimitRecoveryCandidate = {
+      ...armedCandidate("thread:unarmed"),
+      usageLimitResetAt: DateTime.formatIso(DateTime.makeUnsafe(startMs + 10 * 60_000)),
+      limitRecovery: null,
+    };
+    const pending = yield* Ref.make<
+      ReadonlyArray<ProjectionStore.ProjectionLimitRecoveryCandidate>
+    >([
+      armedCandidate("thread:1"),
+      armedCandidate("thread:2"),
+      armedCandidate("thread:3"),
+      unarmedCandidate,
+    ]);
+    const resumed = yield* Queue.unbounded<readonly [string, number]>();
+    const armed = yield* Queue.unbounded<readonly [string, number]>();
+    const layer = UsageLimitRecoveryWorker.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          Scheduler.layer,
+          ResetTriggerPacer.layer,
+          Layer.mock(ProjectionStore.ProjectionStoreV2)({
+            getLimitRecoveryCandidates: () => Ref.get(pending),
+            getLimitRecoveryWakeAt: () => Effect.succeed(null),
+            getLimitLiftWatches: () => Effect.succeed([]),
+          }),
+          Layer.mock(ProviderRegistry)({
+            getProviders: Effect.succeed([]),
+            streamChanges: Stream.never,
+          }),
+          Layer.mock(ThreadManagement.ThreadManagementService)({
+            dispatch: (command) =>
+              Effect.gen(function* () {
+                assert.equal(command.type, "message.dispatch");
+                if (command.type !== "message.dispatch") {
+                  return { sequence: 1, storedEvents: [] } as never;
+                }
+                const elapsedMs = (yield* Clock.currentTimeMillis) - startMs;
+                yield* Ref.update(pending, (rows) =>
+                  rows.filter((row) => row.id !== command.threadId),
+                );
+                yield* Queue.offer(resumed, [command.threadId, elapsedMs] as const);
+                return { sequence: 1, storedEvents: [] } as never;
+              }),
+          }),
+          Layer.mock(Orchestrator.OrchestratorV2)({
+            streamDomainEvents: Stream.never,
+            autoArmLimitRecovery: (input) =>
+              Effect.gen(function* () {
+                const elapsedMs = (yield* Clock.currentTimeMillis) - startMs;
+                yield* Ref.update(pending, (rows) =>
+                  rows.filter((row) => row.id !== input.threadId),
+                );
+                yield* Queue.offer(armed, [input.threadId, elapsedMs] as const);
+                return { sequence: 1, storedEvents: [] } as never;
+              }),
+          }),
+          Layer.mock(ServerSettings.ServerSettingsService)({
+            getSettings: Effect.succeed({
+              autoResumeLimitedThreads: true,
+              snoozeLimitedThreads: false,
+            } as never),
+            streamChanges: Stream.never,
+          }),
+        ),
+      ),
+    );
+    yield* Effect.gen(function* () {
+      assert.deepEqual(yield* Queue.take(resumed), ["thread:1", 0]);
+      assert.deepEqual(yield* Queue.take(armed), ["thread:unarmed", 0]);
+      yield* TestClock.adjust("25 seconds");
+      assert.equal(yield* Queue.size(resumed), 0);
+      yield* TestClock.adjust("5 seconds");
+      assert.deepEqual(yield* Queue.take(resumed), ["thread:2", 30_000]);
+      yield* TestClock.adjust("25 seconds");
+      assert.equal(yield* Queue.size(resumed), 0);
+      yield* TestClock.adjust("5 seconds");
+      assert.deepEqual(yield* Queue.take(resumed), ["thread:3", 60_000]);
+    }).pipe(Effect.provide(layer));
+  }),
+);
+
+it.effect("releases the pacing slot when a resume dispatch fails so the next thread can go", () =>
+  Effect.gen(function* () {
+    const startMs = Date.parse("2026-07-01T09:00:00.000Z");
+    yield* TestClock.setTime(startMs);
+    const failedAt = DateTime.makeUnsafe(startMs - 60_000);
+    const resetAt = DateTime.formatIso(DateTime.makeUnsafe(startMs));
+    const candidate = (id: string): ProjectionStore.ProjectionLimitRecoveryCandidate => ({
+      id: ThreadId.make(id),
+      status: "failed",
+      lastErrorClass: "usage_limit",
+      usageLimitResetAt: resetAt,
+      latestRunId: RunId.make(`run:${id}`),
+      latestRunCompletedAt: failedAt,
+      updatedAt: failedAt,
+      archivedAt: null,
+      settledOverride: null,
+      pendingRuntimeRequest: null,
+      limitRecovery: {
+        runId: RunId.make(`run:${id}`),
+        resetAt,
+        autoResume: true,
+        snooze: false,
+      },
+      snoozedUntil: null,
+    });
+    const pending = yield* Ref.make<
+      ReadonlyArray<ProjectionStore.ProjectionLimitRecoveryCandidate>
+    >([candidate("thread:broken"), candidate("thread:healthy")]);
+    const resumed = yield* Queue.unbounded<readonly [string, number]>();
+    const layer = UsageLimitRecoveryWorker.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          Scheduler.layer,
+          ResetTriggerPacer.layer,
+          Layer.mock(ProjectionStore.ProjectionStoreV2)({
+            getLimitRecoveryCandidates: () => Ref.get(pending),
+            getLimitRecoveryWakeAt: () => Effect.succeed(null),
+            getLimitLiftWatches: () => Effect.succeed([]),
+          }),
+          Layer.mock(ProviderRegistry)({
+            getProviders: Effect.succeed([]),
+            streamChanges: Stream.never,
+          }),
+          Layer.mock(ThreadManagement.ThreadManagementService)({
+            dispatch: (command) =>
+              Effect.gen(function* () {
+                assert.equal(command.type, "message.dispatch");
+                if (command.type !== "message.dispatch") {
+                  return { sequence: 1, storedEvents: [] } as never;
+                }
+                if (command.threadId === ThreadId.make("thread:broken")) {
+                  return yield* Effect.die("dispatch failed");
+                }
+                const elapsedMs = (yield* Clock.currentTimeMillis) - startMs;
+                yield* Ref.update(pending, (rows) =>
+                  rows.filter((row) => row.id !== command.threadId),
+                );
+                yield* Queue.offer(resumed, [command.threadId, elapsedMs] as const);
+                return { sequence: 1, storedEvents: [] } as never;
+              }),
+          }),
+          Layer.mock(Orchestrator.OrchestratorV2)({
+            streamDomainEvents: Stream.never,
+          }),
+          Layer.mock(ServerSettings.ServerSettingsService)({
+            getSettings: Effect.succeed({
+              autoResumeLimitedThreads: true,
+              snoozeLimitedThreads: false,
+            } as never),
+            streamChanges: Stream.never,
+          }),
+        ),
+      ),
+    );
+    yield* Effect.gen(function* () {
+      assert.deepEqual(yield* Queue.take(resumed), ["thread:healthy", 0]);
     }).pipe(Effect.provide(layer));
   }),
 );

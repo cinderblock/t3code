@@ -52,6 +52,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as QueuedMessageService from "../queue/QueuedMessageService.ts";
+import * as ResetTriggerPacer from "../scheduling/ResetTriggerPacer.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -1198,6 +1199,7 @@ it.effect("runs a first message queued before its thread existed through the lau
     });
     const threadId = ThreadId.make("thread:launch:queued-before-it-existed");
     const layer = QueuedMessageService.layer.pipe(
+      Layer.provide(ResetTriggerPacer.layer),
       Layer.provide(Layer.mock(DocumentText.DocumentText)({})),
       Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-queued-launch-" })),
       Layer.provide(NodeServices.layer),

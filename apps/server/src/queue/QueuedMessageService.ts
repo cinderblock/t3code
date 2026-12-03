@@ -65,6 +65,7 @@ import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
+import * as ResetTriggerPacer from "../scheduling/ResetTriggerPacer.ts";
 import * as ServerSettings from "../serverSettings.ts";
 
 const REACTOR_TICK = Duration.seconds(15);
@@ -400,9 +401,12 @@ const make = Effect.gen(function* () {
   const providerRegistry = yield* ProviderRegistry;
   const config = yield* ServerConfig.ServerConfig;
   const settings = yield* ServerSettings.ServerSettingsService;
+  const resetPacer = yield* ResetTriggerPacer.ResetTriggerPacer;
   const attachmentServices = yield* Effect.context<
     FileSystem.FileSystem | ServerConfig.ServerConfig | DocumentText.DocumentText
   >();
+  // Remembers window-reset rows whose reset already fired while they waited on the pacer.
+  const triggeredResetIds = new Set<string>();
 
   const withBaseline = Effect.fn("QueuedMessageService.withBaseline")(function* (
     trigger: QueuedMessageTrigger,
@@ -664,6 +668,9 @@ const make = Effect.gen(function* () {
       SET trigger_json = ${encodeTrigger(nextTrigger)}, text = ${nextText}, updated_at = ${now}
       WHERE id = ${input.id} AND status = 'pending'
     `.pipe(Effect.mapError(toQueuedError("Failed to update queued message")));
+    if (input.trigger !== undefined) {
+      triggeredResetIds.delete(input.id);
+    }
     const message = yield* loadById(input.id);
     yield* publishUpsert(message);
     return message;
@@ -693,6 +700,7 @@ const make = Effect.gen(function* () {
     if (updated.length === 0) {
       return yield* refused((yield* loadById(id)).status);
     }
+    triggeredResetIds.delete(id);
     const message = yield* loadById(id);
     yield* publishUpsert(message);
     return message;
@@ -984,15 +992,16 @@ const make = Effect.gen(function* () {
     const dispatched = yield* sendMessage(message).pipe(Effect.exit);
     if (Exit.isSuccess(dispatched)) {
       yield* markSent(message.id);
-    } else {
-      const error = Option.getOrUndefined(Cause.findErrorOption(dispatched.cause));
-      yield* markFailed(
-        message.id,
-        error?._tag === "OrchestratorThreadNotActiveError" && error.state === "archived"
-          ? ARCHIVED_WHEN_DUE
-          : String(dispatched.cause),
-      );
+      return true;
     }
+    const error = Option.getOrUndefined(Cause.findErrorOption(dispatched.cause));
+    yield* markFailed(
+      message.id,
+      error?._tag === "OrchestratorThreadNotActiveError" && error.state === "archived"
+        ? ARCHIVED_WHEN_DUE
+        : String(dispatched.cause),
+    );
+    return false;
   });
 
   // The orchestrator refuses both states too. Reading first leaves a row unclaimed, and cancels
@@ -1004,14 +1013,32 @@ const make = Effect.gen(function* () {
       .getThreadShell(message.threadId)
       .pipe(Effect.mapError(toQueuedError("Failed to read a queued message's thread")));
     if (thread === null) {
+      triggeredResetIds.delete(message.id);
       return yield* cancelForDeletedThread(message.threadId);
     }
     if (thread.archivedAt !== null) {
+      triggeredResetIds.delete(message.id);
       return yield* markFailed(message.id, ARCHIVED_WHEN_DUE);
     }
+    let resetToken: number | null = null;
+    if (message.trigger.type === "window-reset") {
+      const slot = yield* resetPacer.tryAcquire;
+      if (!slot.acquired) {
+        triggeredResetIds.add(message.id);
+        return;
+      }
+      resetToken = slot.token;
+    }
     const claimed = yield* claim(message.id);
-    if (claimed !== null) {
-      yield* dispatchMessage(claimed);
+    if (claimed === null) {
+      if (resetToken !== null) yield* resetPacer.release(resetToken);
+      triggeredResetIds.delete(message.id);
+      return;
+    }
+    triggeredResetIds.delete(message.id);
+    const sent = yield* dispatchMessage(claimed);
+    if (!sent && resetToken !== null) {
+      yield* resetPacer.release(resetToken);
     }
   });
 
@@ -1030,7 +1057,12 @@ const make = Effect.gen(function* () {
   const reactorTick = Effect.gen(function* () {
     const rows = yield* selectRows(undefined, "pending");
     if (rows.length === 0) {
+      triggeredResetIds.clear();
       return;
+    }
+    const pendingIds = new Set(rows.map((row) => row.id));
+    for (const id of triggeredResetIds) {
+      if (!pendingIds.has(id)) triggeredResetIds.delete(id);
     }
     const limitsByInstance = usageLimitsByInstance(yield* providerRegistry.getProviders);
     const nowMs = yield* Clock.currentTimeMillis;
@@ -1039,6 +1071,7 @@ const make = Effect.gen(function* () {
       const decoded = decodeQueuedMessageRow(row);
       if ("error" in decoded) {
         // Retire it visibly instead of re-evaluating it forever.
+        triggeredResetIds.delete(row.id);
         yield* markFailed(row.id, decoded.error);
         continue;
       }
@@ -1049,7 +1082,10 @@ const make = Effect.gen(function* () {
       if (trigger.type === "thread" && !awaitedThreads.has(trigger.threadId)) {
         awaitedThreads.set(trigger.threadId, yield* threads.getThreadShell(trigger.threadId));
       }
-      if (!isTriggerDue(trigger, nowMs, limitsByInstance, awaitedThreads)) {
+      const due =
+        (trigger.type === "window-reset" && triggeredResetIds.has(row.id)) ||
+        isTriggerDue(trigger, nowMs, limitsByInstance, awaitedThreads);
+      if (!due) {
         continue;
       }
       yield* sendIfThreadIsLive(decoded.message);

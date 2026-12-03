@@ -1,0 +1,364 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assert, it } from "@effect/vitest";
+import {
+  MessageId,
+  QueuedMessageId,
+  RunId,
+  ThreadId,
+  type OrchestrationV2ServerCommand,
+  type ServerProvider,
+  type ServerProviderUsageWindow,
+} from "@t3tools/contracts";
+import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as Clock from "effect/Clock";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Queue from "effect/Queue";
+import * as Ref from "effect/Ref";
+import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
+
+import * as ServerConfig from "../config.ts";
+import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import * as UsageLimitRecoveryWorker from "../orchestration-v2/UsageLimitRecoveryWorker.ts";
+import createQueuedMessages from "../persistence/Migrations/fork/002_QueuedMessages.ts";
+import addQueuedMessageContent from "../persistence/Migrations/fork/008_QueuedMessageContent.ts";
+import addQueuedMessageRestore from "../persistence/Migrations/fork/009_QueuedMessageRestore.ts";
+import * as DocumentText from "../provider/DocumentText.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import * as ResetTriggerPacer from "../scheduling/ResetTriggerPacer.ts";
+import * as Scheduler from "../scheduling/Scheduler.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as QueuedMessageService from "./QueuedMessageService.ts";
+
+const START_MS = Date.parse("2026-07-01T09:00:00.000Z");
+
+const providerWithWindow = (window: Partial<ServerProviderUsageWindow>): ServerProvider =>
+  ({
+    instanceId: "claude-main",
+    usageLimits: {
+      checkedAt: DateTime.formatIso(DateTime.makeUnsafe(START_MS)),
+      windows: [
+        {
+          id: "five_hour",
+          kind: "session",
+          label: "5-hour",
+          usedPercent: 80,
+          resetsAt: DateTime.formatIso(DateTime.makeUnsafe(START_MS + 60_000)),
+          ...window,
+        },
+      ],
+    },
+  }) as unknown as ServerProvider;
+
+const sendContext = {
+  runtimeMode: "full-access" as const,
+  interactionMode: "default" as const,
+};
+
+const makeHarness = (options: {
+  readonly providers: Ref.Ref<ReadonlyArray<ServerProvider>>;
+  readonly dispatches: Queue.Queue<readonly [string, number]>;
+  readonly pacer?: Layer.Layer<ResetTriggerPacer.ResetTriggerPacer>;
+  readonly awaitedStatus?: Ref.Ref<"running" | "completed">;
+}) => {
+  const threads = Layer.mock(ThreadManagement.ThreadManagementService)({
+    dispatch: (command: OrchestrationV2ServerCommand) =>
+      Clock.currentTimeMillis.pipe(
+        Effect.flatMap((nowMs) =>
+          Queue.offer(options.dispatches, [
+            command.type === "message.dispatch" ? command.messageId : command.type,
+            nowMs - START_MS,
+          ] as const),
+        ),
+        Effect.as({ sequence: 1, storedEvents: [] } as never),
+      ),
+    getThreadShell: (threadId) =>
+      Effect.gen(function* () {
+        const status =
+          threadId === ThreadId.make("thread-awaited") && options.awaitedStatus !== undefined
+            ? yield* Ref.get(options.awaitedStatus)
+            : "completed";
+        return {
+          id: threadId,
+          archivedAt: null,
+          settledOverride: null,
+          status,
+          latestRunCompletedAt: null,
+          blockedOn: null,
+        } as never;
+      }),
+    getThreadRecords: () => Effect.succeed({ thread: { id: "t" }, runs: [] } as never),
+  });
+  const providers = Layer.mock(ProviderRegistry.ProviderRegistry)({
+    getProviders: Ref.get(options.providers),
+    streamChanges: Stream.never,
+  });
+  return QueuedMessageService.layer.pipe(
+    Layer.provideMerge(
+      Layer.effectDiscard(
+        createQueuedMessages.pipe(
+          Effect.andThen(addQueuedMessageContent),
+          Effect.andThen(addQueuedMessageRestore),
+        ),
+      ),
+    ),
+    Layer.provide(providers),
+    Layer.provide(options.pacer ?? ResetTriggerPacer.layer),
+    Layer.provide(threads),
+    Layer.provide(Layer.mock(ThreadLaunch.ThreadLaunchService)({})),
+    Layer.provide(Layer.mock(DocumentText.DocumentText)({})),
+    Layer.provide(ServerSettings.layerTest()),
+    Layer.provide(NodeSqliteClient.layer({ filename: ":memory:" })),
+    Layer.provideMerge(
+      ServerConfig.layerTest(process.cwd(), { prefix: "t3-queued-reset-pacing-" }).pipe(
+        Layer.provideMerge(NodeServices.layer),
+      ),
+    ),
+  );
+};
+
+it.effect(
+  "paces window-reset queued messages serially every 30s without delaying other triggers",
+  () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(START_MS);
+      const providers = yield* Ref.make<ReadonlyArray<ServerProvider>>([
+        providerWithWindow({ usedPercent: 80 }),
+      ]);
+      const awaitedStatus = yield* Ref.make<"running" | "completed">("running");
+      const dispatches = yield* Queue.unbounded<readonly [string, number]>();
+      const layer = makeHarness({ providers, dispatches, awaitedStatus });
+
+      yield* Effect.gen(function* () {
+        const queue = yield* QueuedMessageService.QueuedMessageService;
+        const resetTrigger = {
+          type: "window-reset" as const,
+          accountKey: "claude-main",
+          windowId: "five_hour",
+        };
+        for (const n of [1, 2, 3]) {
+          yield* queue.enqueue({
+            id: QueuedMessageId.make(`reset-${n}`),
+            threadId: ThreadId.make(`thread-${n}`),
+            messageId: MessageId.make(`msg-reset-${n}`),
+            text: `Reset message ${n}`,
+            trigger: resetTrigger,
+            sendContext,
+            origin: "user",
+          });
+        }
+        yield* queue.enqueue({
+          id: QueuedMessageId.make("at-1"),
+          threadId: ThreadId.make("thread-at"),
+          messageId: MessageId.make("msg-at-1"),
+          text: "Timed message",
+          trigger: {
+            type: "at",
+            at: DateTime.formatIso(DateTime.makeUnsafe(START_MS + 30_000)),
+          },
+          sendContext,
+          origin: "user",
+        });
+        yield* queue.enqueue({
+          id: QueuedMessageId.make("headroom-1"),
+          threadId: ThreadId.make("thread-headroom"),
+          messageId: MessageId.make("msg-headroom-1"),
+          text: "Headroom message",
+          trigger: {
+            type: "headroom",
+            accountKey: "claude-main",
+            windowId: "five_hour",
+            minRemainingPercent: 50,
+            leadMinutes: 120,
+          },
+          sendContext,
+          origin: "user",
+        });
+        yield* queue.enqueue({
+          id: QueuedMessageId.make("thread-1"),
+          threadId: ThreadId.make("thread-after"),
+          messageId: MessageId.make("msg-thread-1"),
+          text: "After-thread message",
+          trigger: {
+            type: "thread",
+            threadId: ThreadId.make("thread-awaited"),
+            until: "finished",
+          },
+          sendContext,
+          origin: "user",
+        });
+
+        // Let the initial t=0 and t=15s ticks observe the pre-reset state with nothing due.
+        yield* TestClock.adjust("15 seconds");
+        assert.equal(yield* Queue.size(dispatches), 0);
+
+        // Early reset plus awaited thread finishing before the t=30s tick.
+        yield* Ref.set(providers, [
+          providerWithWindow({
+            usedPercent: 0,
+            resetsAt: DateTime.formatIso(DateTime.makeUnsafe(START_MS + 30 * 60_000)),
+          }),
+        ]);
+        yield* Ref.set(awaitedStatus, "completed");
+        yield* TestClock.adjust("15 seconds");
+
+        // First window-reset fires together with all due non-reset triggers (`at`, `headroom`, `thread`).
+        const firstBatch = [
+          yield* Queue.take(dispatches),
+          yield* Queue.take(dispatches),
+          yield* Queue.take(dispatches),
+          yield* Queue.take(dispatches),
+        ].toSorted((a, b) => a[0].localeCompare(b[0]));
+        assert.deepEqual(firstBatch, [
+          ["msg-at-1", 30_000],
+          ["msg-headroom-1", 30_000],
+          ["msg-reset-1", 30_000],
+          ["msg-thread-1", 30_000],
+        ]);
+        assert.equal(yield* Queue.size(dispatches), 0);
+
+        // Even if the first thread already pushed usage above 5%, the deferred reset rows
+        // remembered their reset and still release at 30s intervals.
+        yield* Ref.set(providers, [
+          providerWithWindow({
+            usedPercent: 25,
+            resetsAt: DateTime.formatIso(DateTime.makeUnsafe(START_MS + 30 * 60_000)),
+          }),
+        ]);
+        yield* TestClock.adjust("15 seconds");
+        assert.equal(yield* Queue.size(dispatches), 0);
+
+        yield* TestClock.adjust("15 seconds");
+        assert.deepEqual(yield* Queue.take(dispatches), ["msg-reset-2", 60_000]);
+        assert.equal(yield* Queue.size(dispatches), 0);
+
+        yield* TestClock.adjust("15 seconds");
+        assert.equal(yield* Queue.size(dispatches), 0);
+
+        yield* TestClock.adjust("15 seconds");
+        assert.deepEqual(yield* Queue.take(dispatches), ["msg-reset-3", 90_000]);
+      }).pipe(Effect.provide(layer));
+    }),
+);
+
+it.effect("shares the 30s cooldown between auto-resume and window-reset queued messages", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(START_MS);
+    const failedAt = DateTime.makeUnsafe(START_MS - 60_000);
+    const resetAt = DateTime.formatIso(DateTime.makeUnsafe(START_MS + 15_000));
+    const providers = yield* Ref.make<ReadonlyArray<ServerProvider>>([
+      providerWithWindow({ usedPercent: 100, resetsAt: resetAt }),
+    ]);
+    const dispatches = yield* Queue.unbounded<readonly [string, number]>();
+    const pendingRecovery = yield* Ref.make<
+      ReadonlyArray<ProjectionStore.ProjectionLimitRecoveryCandidate>
+    >([
+      {
+        id: ThreadId.make("thread-auto"),
+        status: "failed",
+        lastErrorClass: "usage_limit",
+        usageLimitResetAt: resetAt,
+        latestRunId: RunId.make("run:auto"),
+        latestRunCompletedAt: failedAt,
+        updatedAt: failedAt,
+        archivedAt: null,
+        settledOverride: null,
+        pendingRuntimeRequest: null,
+        limitRecovery: {
+          runId: RunId.make("run:auto"),
+          resetAt,
+          autoResume: true,
+          snooze: false,
+        },
+        snoozedUntil: null,
+      },
+    ]);
+
+    const sharedPacer = ResetTriggerPacer.layer;
+    const queueLayer = makeHarness({ providers, dispatches, pacer: sharedPacer });
+    const recoveryLayer = UsageLimitRecoveryWorker.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          Scheduler.layer,
+          sharedPacer,
+          Layer.mock(ProjectionStore.ProjectionStoreV2)({
+            getLimitRecoveryCandidates: () => Ref.get(pendingRecovery),
+            getLimitRecoveryWakeAt: (now) =>
+              Effect.succeed(
+                DateTime.toEpochMillis(now) < START_MS + 15_000 ? START_MS + 15_000 : null,
+              ),
+            getLimitLiftWatches: () => Effect.succeed([]),
+          }),
+          Layer.mock(ProviderRegistry.ProviderRegistry)({
+            getProviders: Ref.get(providers),
+            streamChanges: Stream.never,
+          }),
+          Layer.mock(ThreadManagement.ThreadManagementService)({
+            dispatch: (command) =>
+              Effect.gen(function* () {
+                assert.equal(command.type, "message.dispatch");
+                if (command.type !== "message.dispatch") {
+                  return { sequence: 1, storedEvents: [] } as never;
+                }
+                const nowMs = yield* Clock.currentTimeMillis;
+                yield* Ref.update(pendingRecovery, (rows) =>
+                  rows.filter((row) => row.id !== command.threadId),
+                );
+                yield* Queue.offer(dispatches, [
+                  `auto:${command.threadId}`,
+                  nowMs - START_MS,
+                ] as const);
+                return { sequence: 1, storedEvents: [] } as never;
+              }),
+          }),
+          Layer.mock(Orchestrator.OrchestratorV2)({
+            streamDomainEvents: Stream.never,
+          }),
+          Layer.mock(ServerSettings.ServerSettingsService)({
+            getSettings: Effect.succeed({
+              autoResumeLimitedThreads: true,
+              snoozeLimitedThreads: false,
+            } as never),
+            streamChanges: Stream.never,
+          }),
+        ),
+      ),
+    );
+
+    yield* Effect.gen(function* () {
+      const queue = yield* QueuedMessageService.QueuedMessageService;
+      yield* queue.enqueue({
+        id: QueuedMessageId.make("queued-reset"),
+        threadId: ThreadId.make("thread-queued"),
+        messageId: MessageId.make("msg-queued-reset"),
+        text: "Queued after reset",
+        trigger: {
+          type: "window-reset",
+          accountKey: "claude-main",
+          windowId: "five_hour",
+        },
+        sendContext,
+        origin: "user",
+      });
+
+      // Both become due at +15s; only one may start, and the other waits 30s.
+      yield* TestClock.adjust("15 seconds");
+      const first = yield* Queue.take(dispatches);
+      assert.equal(first[1], 15_000);
+      assert.equal(yield* Queue.size(dispatches), 0);
+
+      yield* TestClock.adjust("15 seconds");
+      assert.equal(yield* Queue.size(dispatches), 0);
+
+      yield* TestClock.adjust("15 seconds");
+      const second = yield* Queue.take(dispatches);
+      assert.equal(second[1], 45_000);
+      assert.deepEqual([first[0], second[0]].sort(), ["auto:thread-auto", "msg-queued-reset"]);
+    }).pipe(Effect.provide(Layer.merge(queueLayer, recoveryLayer)));
+  }),
+);

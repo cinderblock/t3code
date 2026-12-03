@@ -12,6 +12,7 @@ import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import type { OrchestrationV2DomainEvent } from "@t3tools/contracts";
 import * as DueHint from "../scheduling/DueHint.ts";
+import * as ResetTriggerPacer from "../scheduling/ResetTriggerPacer.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
 import { forkParked } from "../serverActivation.ts";
@@ -144,6 +145,7 @@ const makeSweep = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const settings = yield* ServerSettings.ServerSettingsService;
   const providers = yield* ProviderRegistry;
+  const resetPacer = yield* ResetTriggerPacer.ResetTriggerPacer;
   const scope = yield* Effect.scope;
   const due = DueHint.make();
   const liftObservations = new Map<string, ReadonlySet<string>>();
@@ -226,6 +228,7 @@ const makeSweep = Effect.gen(function* () {
       snooze: preferences.snoozeLimitedThreads,
     });
     let acted = false;
+    let deferredUntilMs: number | null = null;
     for (const thread of candidates) {
       const command = limitRecoveryCommand(
         thread,
@@ -234,23 +237,43 @@ const makeSweep = Effect.gen(function* () {
         preferences.snoozeLimitedThreads,
       );
       if (command === null) continue;
-      acted = true;
-      yield* Effect.gen(function* () {
-        if (command.type === "thread.metadata.update" && command.limitRecovery != null) {
-          yield* orchestrator.autoArmLimitRecovery({
+      if (command.type === "thread.metadata.update" && command.limitRecovery != null) {
+        acted = true;
+        yield* orchestrator
+          .autoArmLimitRecovery({
             commandId: command.commandId,
             threadId: command.threadId,
             limitRecovery: command.limitRecovery,
-          });
-        } else {
-          yield* threads.dispatch(command);
-        }
-      }).pipe(
+          })
+          .pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("orchestration-v2.limit-recovery.dispatch-failed", {
+                threadId: thread.id,
+                cause,
+              }),
+            ),
+          );
+        continue;
+      }
+      const slot = yield* resetPacer.tryAcquire;
+      if (!slot.acquired) {
+        deferredUntilMs =
+          deferredUntilMs === null
+            ? slot.nextAllowedAtMs
+            : Math.min(deferredUntilMs, slot.nextAllowedAtMs);
+        continue;
+      }
+      acted = true;
+      yield* threads.dispatch(command).pipe(
         Effect.catchCause((cause) =>
-          Effect.logWarning("orchestration-v2.limit-recovery.dispatch-failed", {
-            threadId: thread.id,
-            cause,
-          }),
+          resetPacer.release(slot.token).pipe(
+            Effect.andThen(
+              Effect.logWarning("orchestration-v2.limit-recovery.dispatch-failed", {
+                threadId: thread.id,
+                cause,
+              }),
+            ),
+          ),
         ),
       );
     }
@@ -259,7 +282,11 @@ const makeSweep = Effect.gen(function* () {
     if (acted || lifts.acted) return;
     const wakeAt = yield* projections.getLimitRecoveryWakeAt(now);
     const pollAt = lifts.watching ? nowMs + LIFT_POLL_MS : Infinity;
-    yield* due.record(readVersion, Math.min(wakeAt ?? Infinity, pollAt), nowMs);
+    yield* due.record(
+      readVersion,
+      Math.min(wakeAt ?? Infinity, pollAt, deferredUntilMs ?? Infinity),
+      nowMs,
+    );
   });
 });
 
