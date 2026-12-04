@@ -113,6 +113,7 @@ export function AutoSettleSettingsRows(props: {
     patch: Partial<AutoSettleSettings> & {
       autoResumeLimitedThreads?: boolean;
       snoozeLimitedThreads?: boolean;
+      usagePaceGateEnabled?: boolean;
     },
   ) => props.write(patch);
 
@@ -158,6 +159,16 @@ export function AutoSettleSettingsRows(props: {
             value={uniformMobileSetting(displayTargets, "snoozeLimitedThreads")}
             disabled={disabledFor("snoozeLimitedThreads")}
             onValueChange={(value) => writeToAll({ snoozeLimitedThreads: value })}
+          />
+          <SettingsSwitchRow
+            icon="clock"
+            label={gt("Hold messages over usage pace")}
+            subtitle={gt(
+              "Queue sends and auto-resumes when usage exceeds a thread priority's pace cap.",
+            )}
+            value={uniformMobileSetting(displayTargets, "usagePaceGateEnabled")}
+            disabled={disabledFor("usagePaceGateEnabled")}
+            onValueChange={(value) => writeToAll({ usagePaceGateEnabled: value })}
           />
         </SettingsSection>
       ) : null}

@@ -516,6 +516,30 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("usage quota rate limit reset recover continue")],
   },
   {
+    id: "usage-pace-gating",
+    title: msg("Hold messages over usage pace"),
+    to: "/settings/threads",
+    searchTerms: [msg("usage pace quota priority low normal high queue throttle allowance budget")],
+  },
+  {
+    id: "usage-pace-cap-high",
+    title: msg("High-priority pace allowance"),
+    to: "/settings/threads",
+    searchTerms: [msg("usage pace quota priority high cap allowance")],
+  },
+  {
+    id: "usage-pace-cap-normal",
+    title: msg("Normal-priority pace allowance"),
+    to: "/settings/threads",
+    searchTerms: [msg("usage pace quota priority normal cap allowance")],
+  },
+  {
+    id: "usage-pace-cap-low",
+    title: msg("Low-priority pace allowance"),
+    to: "/settings/threads",
+    searchTerms: [msg("usage pace quota priority low cap allowance")],
+  },
+  {
     id: "working-shelf",
     title: msg("Working section"),
     to: "/settings/general",

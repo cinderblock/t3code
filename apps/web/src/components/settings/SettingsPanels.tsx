@@ -591,6 +591,12 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.snoozeLimitedThreads !== DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads
       ? [gt("Snooze until limits reset")]
       : []),
+    ...(settings.usagePaceGateEnabled !== DEFAULT_UNIFIED_SETTINGS.usagePaceGateEnabled
+      ? [gt("Hold messages over usage pace")]
+      : []),
+    ...(!Equal.equals(settings.usagePaceCaps, DEFAULT_UNIFIED_SETTINGS.usagePaceCaps)
+      ? [gt("Usage pace allowances")]
+      : []),
     ...(!Equal.equals(settings.snoozePresets, DEFAULT_UNIFIED_SETTINGS.snoozePresets)
       ? [gt("Snooze options")]
       : []),
@@ -779,6 +785,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
       autoResumeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.autoResumeLimitedThreads,
       snoozeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads,
+      usagePaceGateEnabled: DEFAULT_UNIFIED_SETTINGS.usagePaceGateEnabled,
+      usagePaceCaps: DEFAULT_UNIFIED_SETTINGS.usagePaceCaps,
       snoozePresets: DEFAULT_UNIFIED_SETTINGS.snoozePresets,
       responseStreamingMode: DEFAULT_UNIFIED_SETTINGS.responseStreamingMode,
       enableProviderUpdateChecks: DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks,
@@ -2313,6 +2321,138 @@ export function ThreadsSettingsPanel() {
             />
           }
         />
+        <SettingsRow
+          serverScoped
+          {...setting("usage-pace-gating")}
+          description={gt(
+            "Queue sends and auto-resumes when a provider's 5-hour or longer-term usage exceeds a thread priority's pace cap. Press Ctrl+Enter or click Send now to override.",
+          )}
+          settingKeys={["usagePaceGateEnabled"]}
+          resetAction={
+            settings.usagePaceGateEnabled !== DEFAULT_UNIFIED_SETTINGS.usagePaceGateEnabled ? (
+              <SettingResetButton
+                ariaLabel={gt("Reset usage pace gating to default")}
+                onClick={() =>
+                  updateSettings({
+                    usagePaceGateEnabled: DEFAULT_UNIFIED_SETTINGS.usagePaceGateEnabled,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <ScopedSwitch
+              settingKeys={["usagePaceGateEnabled"]}
+              checked={settings.usagePaceGateEnabled}
+              onCheckedChange={(checked) =>
+                updateSettings({ usagePaceGateEnabled: Boolean(checked) })
+              }
+              aria-label={gt("Hold messages over usage pace")}
+            />
+          }
+        />
+        {settings.usagePaceGateEnabled
+          ? (
+              [
+                {
+                  group: "high" as const,
+                  searchId: "usage-pace-cap-high" as const,
+                  label: gt("High priority"),
+                },
+                {
+                  group: "normal" as const,
+                  searchId: "usage-pace-cap-normal" as const,
+                  label: gt("Normal priority"),
+                },
+                {
+                  group: "low" as const,
+                  searchId: "usage-pace-cap-low" as const,
+                  label: gt("Low priority"),
+                },
+              ] as const
+            ).map(({ group, searchId, label }) => {
+              const cap = settings.usagePaceCaps[group];
+              const defaultCap = DEFAULT_UNIFIED_SETTINGS.usagePaceCaps[group];
+              const formatCap = (value: number | null) =>
+                value === null
+                  ? gt("Unlimited")
+                  : value === 0
+                    ? gt("At pace (0%)")
+                    : value > 0
+                      ? gt("+{percent}% ahead", { percent: value })
+                      : gt("{percent}% under", { percent: value });
+              const capOptions: ReadonlyArray<number | null> = [
+                null,
+                -10,
+                -5,
+                0,
+                5,
+                10,
+                15,
+                20,
+                30,
+                50,
+              ];
+              const setCap = (next: number | null) =>
+                updateSettings({
+                  usagePaceCaps: { ...settings.usagePaceCaps, [group]: next },
+                });
+              return (
+                <SettingsRow
+                  key={group}
+                  serverScoped
+                  {...setting(searchId)}
+                  description={gt(
+                    "Maximum usage ahead of even pace allowed before {label} threads queue.",
+                    { label: label.toLowerCase() },
+                  )}
+                  settingKeys={["usagePaceCaps"]}
+                  resetAction={
+                    cap !== defaultCap ? (
+                      <SettingResetButton
+                        ariaLabel={gt("Reset {label} pace allowance to default", { label })}
+                        onClick={() => setCap(defaultCap)}
+                      />
+                    ) : null
+                  }
+                  control={
+                    <Select
+                      value={cap === null ? "unlimited" : String(cap)}
+                      onValueChange={(value) => {
+                        if (value === "unlimited") {
+                          setCap(null);
+                          return;
+                        }
+                        const parsed = Number(value);
+                        if (Number.isFinite(parsed) && parsed >= -100 && parsed <= 100) {
+                          setCap(parsed);
+                        }
+                      }}
+                    >
+                      <SelectTrigger
+                        size="sm"
+                        className="w-full sm:w-44"
+                        aria-label={gt("Usage pace allowance for {label}", { label })}
+                      >
+                        <SelectValue>{formatCap(cap)}</SelectValue>
+                      </SelectTrigger>
+                      <SelectPopup align="end" alignItemWithTrigger={false}>
+                        {capOptions.map((option) => (
+                          <SelectItem
+                            hideIndicator
+                            key={option === null ? "unlimited" : String(option)}
+                            value={option === null ? "unlimited" : String(option)}
+                          >
+                            {formatCap(option)}
+                          </SelectItem>
+                        ))}
+                      </SelectPopup>
+                    </Select>
+                  }
+                />
+              );
+            })
+          : null}
       </SettingsSection>
 
       {hasServerTargets ? (

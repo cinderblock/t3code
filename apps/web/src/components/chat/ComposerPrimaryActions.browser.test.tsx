@@ -194,3 +194,32 @@ it("swaps the collapsed composer's send button for Stop while a turn can be stop
   await screen.rerender(collapsed({ canInterrupt: false }));
   await expect.element(screen.getByRole("button", { name: "Send message" })).toBeVisible();
 });
+
+it("shows the pace-queue action when held over pace and swaps to Send now while Ctrl is held", async () => {
+  const props = setup();
+  await using screen = await render(
+    <ComposerPrimaryActions
+      {...props}
+      isRunning={false}
+      canInterrupt={false}
+      hasSendableContent
+      isPaceHeld
+      paceHoldReason="Queue until Weekly usage is under pace (62% vs 50% allowed)"
+    />,
+  );
+  await expect
+    .element(screen.getByRole("button", { name: "Queue until under pace" }))
+    .toBeVisible();
+  await act(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Control", ctrlKey: true }));
+  });
+  await expect
+    .element(screen.getByRole("button", { name: "Send now (bypass usage pace)" }))
+    .toBeVisible();
+  await act(() => {
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "Control", ctrlKey: false }));
+  });
+  await expect
+    .element(screen.getByRole("button", { name: "Queue until under pace" }))
+    .toBeVisible();
+});
