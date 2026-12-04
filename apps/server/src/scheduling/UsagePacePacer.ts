@@ -175,13 +175,12 @@ const makeWithActivity = Effect.fnUntraced(function* (
     if (nowMs - lastMs < minIntervalMs) return;
     refreshing.add(instanceId);
     refreshRequestedAt.set(instanceId, nowMs);
-    yield* providerRegistry
-      .refreshInstance(instanceId)
-      .pipe(
-        Effect.ensuring(Effect.sync(() => refreshing.delete(instanceId))),
-        Effect.forkIn(scope),
-        Effect.asVoid,
-      );
+    yield* Effect.suspend(() => providerRegistry.refreshInstance(instanceId)).pipe(
+      Effect.ignoreCause,
+      Effect.ensuring(Effect.sync(() => refreshing.delete(instanceId))),
+      Effect.forkIn(scope),
+      Effect.asVoid,
+    );
   });
 
   const setWaitingPriorities: UsagePacePacer["Service"]["setWaitingPriorities"] = Effect.fnUntraced(

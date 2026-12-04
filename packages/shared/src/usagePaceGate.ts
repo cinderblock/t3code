@@ -95,14 +95,14 @@ export function resolvePaceAccount(
   if (!instanceId) return null;
   const target = providers.find((provider) => provider.instanceId === instanceId);
   if (target === undefined) return null;
-  const email = target.auth.email?.trim().toLowerCase();
+  const email = target.auth?.email?.trim().toLowerCase();
   const members = providers.filter(
     (provider) =>
       provider.instanceId === target.instanceId ||
       (email !== undefined &&
         email !== "" &&
         provider.driver === target.driver &&
-        provider.auth.email?.trim().toLowerCase() === email),
+        provider.auth?.email?.trim().toLowerCase() === email),
   );
   const defined = members.flatMap((provider) =>
     provider.usageLimits === undefined ? [] : [provider.usageLimits],
@@ -157,11 +157,11 @@ function windowAppliesToModel(
 
 function isPaceableOrIdleWindow(window: ServerProviderUsageWindow): boolean {
   if (window.usedPercent >= 100) return true;
-  if (window.resetsAt !== undefined && (window.windowDurationMins ?? 0) > 0) return true;
+  if ((window.windowDurationMins ?? 0) <= 0) return false;
+  if (window.resetsAt !== undefined) return true;
   return (
     (window.kind === "session" || window.kind === "weekly" || window.kind === "monthly") &&
-    window.usedPercent === 0 &&
-    window.resetsAt === undefined
+    window.usedPercent === 0
   );
 }
 
@@ -221,16 +221,16 @@ export function evaluateUsagePaceGate(input: {
   if (limits.unavailable?.reason === "probeFailed" || limits.needsUsageAccess === true) {
     return { status: "hold", reason: "usage-unavailable", capPercent };
   }
-  const checkedAtMs = Date.parse(limits.checkedAt);
-  const maxAgeMs = input.maxUsageAgeMs ?? USAGE_PACE_MAX_AGE_MS;
-  if (!Number.isFinite(checkedAtMs) || input.nowMs - checkedAtMs > maxAgeMs) {
-    return { status: "hold", reason: "usage-stale", capPercent };
-  }
   const windows = selectPaceGateWindows(account.driver, limits, input.model);
   if (windows.length === 0) {
     return limits.windows.length === 0
       ? { status: "hold", reason: "usage-unavailable", capPercent }
       : { status: "allow", reason: "no-quota" };
+  }
+  const checkedAtMs = Date.parse(limits.checkedAt);
+  const maxAgeMs = input.maxUsageAgeMs ?? USAGE_PACE_MAX_AGE_MS;
+  if (!Number.isFinite(checkedAtMs) || input.nowMs - checkedAtMs > maxAgeMs) {
+    return { status: "hold", reason: "usage-stale", capPercent };
   }
 
   let worst: { readonly window: UsagePaceBlockingWindow; readonly excess: number } | null = null;
