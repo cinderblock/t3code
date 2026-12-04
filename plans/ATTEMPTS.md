@@ -647,6 +647,32 @@ Read-through, not an observed incident, while preparing the queued-message relau
 - `start-t3.ps1 -BuildOnly` is not a way to check a build under a running app: it refuses, because
   the rebuild would replace the hashed web chunks and break lazy routes. Build in a sibling worktree.
 
+## Idle relaunch died in "Wait for idle": exit 0xC000013A (2026-12-03)
+
+Run `C:\temp\t3runs\20261203-195339`. The watcher saw idle at 7:53 PM PST and started the launcher,
+which built, then waited in its own `Wait-T3Idle` while a Gemini thread was busy for 30 minutes.
+Between 8:23:59 and 8:24:19 PM PST (04:23:59–04:24:19Z) the launcher exited -1073741510
+(`0xC000013A`, STATUS_CONTROL_C_EXIT: Ctrl+C reached its console, or the console was closed). The
+transcript ends mid-wait, so the alert said "Reason: not recorded". The next watcher, started
+8:46 PM, relaunched fine at 8:50 PM (HEAD `0c561d82f6`, backend in 6s).
+
+- Cause: the console was on screen. A pwsh started with `Start-Process -WindowStyle Hidden`, the
+  way the watcher starts the launcher, gets a real conhost window, not a ConPTY stand-in. Probed
+  2026-12-04: class `ConsoleWindowClass`, owner `pwsh`, even with Windows Terminal set as default
+  terminal (`HKCU\Console\%%Startup` `DelegationConsole` is WT). So the build's
+  `Set-ConsoleVisible $true` really showed it, and nothing hid it again until after the app came
+  up. It stayed on screen through the whole idle wait, which has no deadline. The user was at the
+  machine then, closing an unrelated app with no window, so a close of that stray console fits.
+- Ruled out: Security log has no process-exit audit (4689) to name a killer; Application/System
+  logs are empty for that window. No Claude session was active then. The Gemini threads' commands
+  at that time were `vp test run`, typecheck and `git grep`; no kill commands in their task logs.
+  Neither the repo nor `~/.claude/bin` calls `GenerateConsoleCtrlEvent` or `AttachConsole`.
+- Fix: `start-t3.ps1 -WaitForIdle` (unattended) never shows install or build progress, and an
+  interactive launch hides the console again once install or build finishes. The watcher now names
+  a `0xC000013A` exit in its log and alert.
+- The 2026-10-30 note above says a hidden-started console "cannot be shown". That is wrong for
+  `Start-Process -WindowStyle Hidden` today; it has a real window that `ShowWindow` shows.
+
 ## Slow UI opens: project menu ~3 s, Ctrl+N ~2 s, Ctrl+K ~1.5 s (2026-11-23)
 
 Renderer-side, not backend. Plan: `plans/ui-open-latency.md`.

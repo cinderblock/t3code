@@ -193,10 +193,12 @@ foreach ($try in 1..2) {
     Show-Failure 'The backend has not answered after 5 minutes. The app may still come up.' $previousRun
     exit 1
   }
-  Write-Log "launcher failed (exit $($launcher.ExitCode)), run $(Get-LatestRun)"
+  # 0xC000013A: Ctrl+C reached the launcher's console, or the console was closed.
+  $cause = if ($launcher.ExitCode -eq -1073741510) { ' Its console was closed or got Ctrl+C.' } else { '' }
+  Write-Log "launcher failed (exit $($launcher.ExitCode)), run $(Get-LatestRun)$cause"
   if (Test-T3Running) {
     Write-Log 'the running app is still up; not launching again'
-    Show-Failure 'The relaunch failed, so the update was not applied.' $previousRun
+    Show-Failure "The relaunch failed, so the update was not applied.$cause" $previousRun
     exit 1
   }
   if ($try -eq 1) { Write-Log 'no app is running; launching once more' }

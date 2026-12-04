@@ -418,6 +418,12 @@ try { Start-Transcript -Path (Join-Path $RunDir 'launcher.log') -Force | Out-Nul
 # runs or when something fails; both re-show it explicitly below.
 if ($Config.HideConsole -and -not $DryRun) { Set-ConsoleVisible $false }
 
+# Install and build progress is shown only to a launch someone is watching. An
+# idle relaunch builds first and then waits for idle, which can take hours; its
+# console stayed on screen all that time, and closing it killed the relaunch
+# (exit 0xC000013A, 2026-12-03).
+$ShowProgress = $Config.HideConsole -and -not $WaitForIdle
+
 Write-Host ''
 Write-Host "===== T3 RUN BEGIN $stamp =====" -ForegroundColor Cyan
 Write-Host "  repo    : $RepoRoot"
@@ -462,7 +468,7 @@ $didInstall = $false
 if ($needsInstall -and $Config.Build -ne 'never' -and $DryRun) {
   Write-Host '  install : needed - node_modules is older than pnpm-lock.yaml (dry run, skipped)' -ForegroundColor Yellow
 } elseif ($needsInstall -and $Config.Build -ne 'never') {
-  Set-ConsoleVisible $true
+  if ($ShowProgress) { Set-ConsoleVisible $true }
   if ($appRunning) {
     if ($BuildOnly) {
       throw 'Dependencies need reinstalling, which cannot happen under the running app. Quit it, then re-run.'
@@ -501,6 +507,7 @@ if ($needsInstall -and $Config.Build -ne 'never' -and $DryRun) {
     $env:CI = $previousCI
   }
   [T3.Watchdog]::Disarm()
+  if ($ShowProgress) { Set-ConsoleVisible $false }
   $didInstall = $true
   Write-Host '  install : done' -ForegroundColor Green
 }
@@ -606,9 +613,9 @@ if ($needsBuild -and $Config.Build -eq 'never') {
   Write-Host "  build   : stale ($reason) - would rebuild (dry run, skipped)" -ForegroundColor Yellow
 } elseif ($needsBuild) {
   # A build takes minutes; show the console so it does not look hung, then
-  # hide it again before the app launches. The running app, if any, keeps
-  # running meanwhile and is stopped only once there is a build to replace it.
-  if ($Config.HideConsole) { Set-ConsoleVisible $true }
+  # hide it again once it is done. The running app, if any, keeps running
+  # meanwhile and is stopped only once there is a build to replace it.
+  if ($ShowProgress) { Set-ConsoleVisible $true }
   Start-Phase 'building' 1200
   Write-Host "  build   : stale ($reason) - rebuilding..." -ForegroundColor Yellow
   # The build is the heaviest thing this launcher does, and it runs elevated on
@@ -636,6 +643,7 @@ if ($needsBuild -and $Config.Build -eq 'never') {
     throw "build:desktop failed ($LASTEXITCODE)$(if ($appRunning) { '. The running app was left alone.' })"
   }
   [T3.Watchdog]::Disarm()
+  if ($ShowProgress) { Set-ConsoleVisible $false }
   $didBuild = $true
   # After the build, so a wiped dist-electron can't take the stamp with it.
   [ordered]@{
