@@ -256,3 +256,15 @@ each followed by `undefinedundefined`, then exits non-zero. Reproduce on Windows
 from the repo root, even on a clean tree. `vp run i18n:generate` inside `apps/web` works.
 
 Why it matters: the catalog-drift gate can't be run locally on Windows, so drift is only caught in CI.
+
+## Agent shells inherit a PATH too long for cmd, so the pre-commit hook can't find `vp`
+
+On 2026-12-04, agent shells under the running desktop app had an 8,341-character PATH holding ~70
+`%TEMP%\takkel-dotnet-home-*\.dotnet\tools` entries. Neither the user nor the machine PATH in the
+registry has them, so they come from the app's own environment. `git commit` then fails in the
+pre-commit hook with `'vp' is not recognized as an internal or external command` (cmd drops the
+over-long PATH). Reproduce: from an agent shell, `pwsh -c '$env:PATH.Length'` and
+`git commit` on a staged file. Filtering those entries out of PATH lets the commit through.
+
+Why it matters: every agent committing in this repo hits a hook failure that looks like a missing
+install, and the PATH keeps growing with each takkel run.
