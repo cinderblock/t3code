@@ -27,6 +27,7 @@ const EXHAUSTED_PERCENT = 95;
 const EMPTIED_PERCENT = 5;
 // Status polling stops while no client is connected, which is when auto-resume matters.
 const LIFT_POLL_MS = 15 * 60 * 1000;
+const AUTO_RESUME_PACER_SOURCE = "usage-limit-recovery";
 
 /**
  * Folds one usage reading into what is known about a limited run. A window full after the failure
@@ -229,6 +230,11 @@ const makeSweep = Effect.gen(function* () {
     });
     let acted = false;
     let deferredUntilMs: number | null = null;
+    const resumeItems: Array<{
+      readonly thread: ProjectionStore.ProjectionLimitRecoveryCandidate;
+      readonly command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>;
+      readonly priority: number;
+    }> = [];
     for (const thread of candidates) {
       const command = limitRecoveryCommand(
         thread,
@@ -255,12 +261,25 @@ const makeSweep = Effect.gen(function* () {
           );
         continue;
       }
-      const slot = yield* resetPacer.tryAcquire;
+      if (command.type === "message.dispatch") {
+        resumeItems.push({ thread, command, priority: thread.priority ?? 0 });
+      }
+    }
+    const orderedResumes = resumeItems.toSorted((left, right) => right.priority - left.priority);
+    yield* resetPacer.setWaitingPriority(
+      AUTO_RESUME_PACER_SOURCE,
+      orderedResumes[0]?.priority ?? null,
+    );
+    let remainingMaxPriority: number | null = null;
+    for (const { thread, command, priority } of orderedResumes) {
+      const slot = yield* resetPacer.tryAcquire(AUTO_RESUME_PACER_SOURCE, priority);
       if (!slot.acquired) {
         deferredUntilMs =
           deferredUntilMs === null
             ? slot.nextAllowedAtMs
             : Math.min(deferredUntilMs, slot.nextAllowedAtMs);
+        remainingMaxPriority =
+          remainingMaxPriority === null ? priority : Math.max(remainingMaxPriority, priority);
         continue;
       }
       acted = true;
@@ -277,6 +296,7 @@ const makeSweep = Effect.gen(function* () {
         ),
       );
     }
+    yield* resetPacer.setWaitingPriority(AUTO_RESUME_PACER_SOURCE, remainingMaxPriority);
     const lifts = yield* watchLimitLifts(now);
     // A sweep that acted, or failed to, re-checks on the next tick.
     if (acted || lifts.acted) return;

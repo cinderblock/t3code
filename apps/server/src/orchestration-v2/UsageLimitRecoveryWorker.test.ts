@@ -85,7 +85,10 @@ it.effect("resumes multiple threads serially every 30 seconds without delaying a
     yield* TestClock.setTime(startMs);
     const failedAt = DateTime.makeUnsafe(startMs - 60_000);
     const resetAt = DateTime.formatIso(DateTime.makeUnsafe(startMs));
-    const armedCandidate = (id: string): ProjectionStore.ProjectionLimitRecoveryCandidate => ({
+    const armedCandidate = (
+      id: string,
+      priority: number | null = null,
+    ): ProjectionStore.ProjectionLimitRecoveryCandidate => ({
       id: ThreadId.make(id),
       status: "failed",
       lastErrorClass: "usage_limit",
@@ -103,6 +106,7 @@ it.effect("resumes multiple threads serially every 30 seconds without delaying a
         snooze: false,
       },
       snoozedUntil: null,
+      priority,
     });
     const unarmedCandidate: ProjectionStore.ProjectionLimitRecoveryCandidate = {
       ...armedCandidate("thread:unarmed"),
@@ -112,9 +116,9 @@ it.effect("resumes multiple threads serially every 30 seconds without delaying a
     const pending = yield* Ref.make<
       ReadonlyArray<ProjectionStore.ProjectionLimitRecoveryCandidate>
     >([
-      armedCandidate("thread:1"),
-      armedCandidate("thread:2"),
-      armedCandidate("thread:3"),
+      armedCandidate("thread:low", -1),
+      armedCandidate("thread:normal", null),
+      armedCandidate("thread:high", 1),
       unarmedCandidate,
     ]);
     const resumed = yield* Queue.unbounded<readonly [string, number]>();
@@ -171,16 +175,16 @@ it.effect("resumes multiple threads serially every 30 seconds without delaying a
       ),
     );
     yield* Effect.gen(function* () {
-      assert.deepEqual(yield* Queue.take(resumed), ["thread:1", 0]);
+      assert.deepEqual(yield* Queue.take(resumed), ["thread:high", 0]);
       assert.deepEqual(yield* Queue.take(armed), ["thread:unarmed", 0]);
       yield* TestClock.adjust("25 seconds");
       assert.equal(yield* Queue.size(resumed), 0);
       yield* TestClock.adjust("5 seconds");
-      assert.deepEqual(yield* Queue.take(resumed), ["thread:2", 30_000]);
+      assert.deepEqual(yield* Queue.take(resumed), ["thread:normal", 30_000]);
       yield* TestClock.adjust("25 seconds");
       assert.equal(yield* Queue.size(resumed), 0);
       yield* TestClock.adjust("5 seconds");
-      assert.deepEqual(yield* Queue.take(resumed), ["thread:3", 60_000]);
+      assert.deepEqual(yield* Queue.take(resumed), ["thread:low", 60_000]);
     }).pipe(Effect.provide(layer));
   }),
 );

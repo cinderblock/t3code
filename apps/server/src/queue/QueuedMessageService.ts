@@ -74,6 +74,7 @@ const ARCHIVED_WHEN_DUE = "The thread was archived when this message came due";
 const RESTORE_WINDOW = Duration.days(7);
 /** A window that falls to this percent from above it has reset. */
 const RESET_EPSILON_PERCENT = 5;
+const QUEUED_RESET_PACER_SOURCE = "queued-messages";
 
 const TriggerJson = Schema.fromJsonString(QueuedMessageTrigger);
 const SendContextJson = Schema.fromJsonString(QueuedMessageSendContext);
@@ -670,6 +671,9 @@ const make = Effect.gen(function* () {
     `.pipe(Effect.mapError(toQueuedError("Failed to update queued message")));
     if (input.trigger !== undefined) {
       triggeredResetIds.delete(input.id);
+      if (triggeredResetIds.size === 0) {
+        yield* resetPacer.setWaitingPriority(QUEUED_RESET_PACER_SOURCE, null);
+      }
     }
     const message = yield* loadById(input.id);
     yield* publishUpsert(message);
@@ -701,6 +705,9 @@ const make = Effect.gen(function* () {
       return yield* refused((yield* loadById(id)).status);
     }
     triggeredResetIds.delete(id);
+    if (triggeredResetIds.size === 0) {
+      yield* resetPacer.setWaitingPriority(QUEUED_RESET_PACER_SOURCE, null);
+    }
     const message = yield* loadById(id);
     yield* publishUpsert(message);
     return message;
@@ -1004,28 +1011,16 @@ const make = Effect.gen(function* () {
     return false;
   });
 
-  // The orchestrator refuses both states too. Reading first leaves a row unclaimed, and cancels
-  // rather than fails one whose thread is gone.
-  const sendIfThreadIsLive = Effect.fn("QueuedMessageService.sendIfThreadIsLive")(function* (
+  const claimAndDispatch = Effect.fn("QueuedMessageService.claimAndDispatch")(function* (
     message: QueuedMessage,
+    priority: number,
   ) {
-    const thread = yield* threads
-      .getThreadShell(message.threadId)
-      .pipe(Effect.mapError(toQueuedError("Failed to read a queued message's thread")));
-    if (thread === null) {
-      triggeredResetIds.delete(message.id);
-      return yield* cancelForDeletedThread(message.threadId);
-    }
-    if (thread.archivedAt !== null) {
-      triggeredResetIds.delete(message.id);
-      return yield* markFailed(message.id, ARCHIVED_WHEN_DUE);
-    }
     let resetToken: number | null = null;
     if (message.trigger.type === "window-reset") {
-      const slot = yield* resetPacer.tryAcquire;
+      const slot = yield* resetPacer.tryAcquire(QUEUED_RESET_PACER_SOURCE, priority);
       if (!slot.acquired) {
         triggeredResetIds.add(message.id);
-        return;
+        return "deferred" as const;
       }
       resetToken = slot.token;
     }
@@ -1033,13 +1028,14 @@ const make = Effect.gen(function* () {
     if (claimed === null) {
       if (resetToken !== null) yield* resetPacer.release(resetToken);
       triggeredResetIds.delete(message.id);
-      return;
+      return "skipped" as const;
     }
     triggeredResetIds.delete(message.id);
     const sent = yield* dispatchMessage(claimed);
     if (!sent && resetToken !== null) {
       yield* resetPacer.release(resetToken);
     }
+    return "dispatched" as const;
   });
 
   /** Silent: clients have no use for it, and a busy window would write to every stream. */
@@ -1058,6 +1054,7 @@ const make = Effect.gen(function* () {
     const rows = yield* selectRows(undefined, "pending");
     if (rows.length === 0) {
       triggeredResetIds.clear();
+      yield* resetPacer.setWaitingPriority(QUEUED_RESET_PACER_SOURCE, null);
       return;
     }
     const pendingIds = new Set(rows.map((row) => row.id));
@@ -1066,7 +1063,22 @@ const make = Effect.gen(function* () {
     }
     const limitsByInstance = usageLimitsByInstance(yield* providerRegistry.getProviders);
     const nowMs = yield* Clock.currentTimeMillis;
-    const awaitedThreads = new Map<string, Parameters<typeof threadBlockReleased>[1]>();
+    const threadShells = new Map<string, OrchestrationV2ThreadShell | null>();
+    // Cached per tick inside reactorTick so awaited and target threads are read once.
+    const loadThreadShell = Effect.fnUntraced(function* (threadId: ThreadId) {
+      if (threadShells.has(threadId)) {
+        return threadShells.get(threadId) ?? null;
+      }
+      const shell = yield* threads
+        .getThreadShell(threadId)
+        .pipe(Effect.mapError(toQueuedError("Failed to read a queued message's thread")));
+      threadShells.set(threadId, shell);
+      return shell;
+    });
+    const dueEntries: Array<{
+      readonly message: QueuedMessage;
+      readonly priority: number;
+    }> = [];
     for (const row of rows) {
       const decoded = decodeQueuedMessageRow(row);
       if ("error" in decoded) {
@@ -1079,17 +1091,44 @@ const make = Effect.gen(function* () {
       if (trigger !== decoded.message.trigger) {
         yield* saveObservedTrigger(row, trigger);
       }
-      if (trigger.type === "thread" && !awaitedThreads.has(trigger.threadId)) {
-        awaitedThreads.set(trigger.threadId, yield* threads.getThreadShell(trigger.threadId));
+      if (trigger.type === "thread") {
+        yield* loadThreadShell(trigger.threadId);
       }
       const due =
         (trigger.type === "window-reset" && triggeredResetIds.has(row.id)) ||
-        isTriggerDue(trigger, nowMs, limitsByInstance, awaitedThreads);
+        isTriggerDue(trigger, nowMs, limitsByInstance, threadShells);
       if (!due) {
         continue;
       }
-      yield* sendIfThreadIsLive(decoded.message);
+      // The orchestrator refuses both states too. Reading first leaves a row unclaimed, and cancels
+      // rather than fails one whose thread is gone.
+      const thread = yield* loadThreadShell(decoded.message.threadId);
+      if (thread === null) {
+        triggeredResetIds.delete(decoded.message.id);
+        yield* cancelForDeletedThread(decoded.message.threadId);
+        continue;
+      }
+      if (thread.archivedAt !== null) {
+        triggeredResetIds.delete(decoded.message.id);
+        yield* markFailed(decoded.message.id, ARCHIVED_WHEN_DUE);
+        continue;
+      }
+      dueEntries.push({ message: decoded.message, priority: thread.priority ?? 0 });
     }
+    // Highest thread priority first; `selectRows` already breaks ties by created_at ASC.
+    const orderedDue = dueEntries.toSorted((left, right) => right.priority - left.priority);
+    const initialResetPriority =
+      orderedDue.find((entry) => entry.message.trigger.type === "window-reset")?.priority ?? null;
+    yield* resetPacer.setWaitingPriority(QUEUED_RESET_PACER_SOURCE, initialResetPriority);
+    let remainingResetPriority: number | null = null;
+    for (const { message, priority } of orderedDue) {
+      const outcome = yield* claimAndDispatch(message, priority);
+      if (outcome === "deferred") {
+        remainingResetPriority =
+          remainingResetPriority === null ? priority : Math.max(remainingResetPriority, priority);
+      }
+    }
+    yield* resetPacer.setWaitingPriority(QUEUED_RESET_PACER_SOURCE, remainingResetPriority);
   });
 
   const sweepRestorable = Effect.gen(function* () {

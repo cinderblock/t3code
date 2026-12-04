@@ -211,6 +211,7 @@ export type ProjectionLimitRecoveryCandidate = Pick<
   | "updatedAt"
   | "limitRecovery"
   | "snoozedUntil"
+  | "priority"
 >;
 
 /** An armed recovery still waiting on its reset, which polled usage may show lifted early. */
@@ -5219,7 +5220,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               SELECT 1 FROM orchestration_v2_projection_runtime_requests request
               WHERE request.thread_id = t.thread_id AND request.status = 'pending'
             )
-          ORDER BY t.thread_id
+          ORDER BY COALESCE(json_extract(t.payload_json, '$.priority'), 0) DESC,
+            COALESCE(r.completed_at, json_extract(t.payload_json, '$.updatedAt')) ASC,
+            t.thread_id ASC
         `;
         const candidates: Array<ProjectionLimitRecoveryCandidate> = [];
         for (const row of rows) {
@@ -5244,6 +5247,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             pendingRuntimeRequest: null,
             limitRecovery: thread.limitRecovery ?? null,
             snoozedUntil: thread.snoozedUntil ?? null,
+            priority: thread.priority ?? null,
           });
         }
         return candidates;
