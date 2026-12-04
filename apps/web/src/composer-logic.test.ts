@@ -278,6 +278,40 @@ describe("composerSubmissionIntentForKey", () => {
   ])("does not submit with %j", (override) => {
     expect(composerSubmissionIntentForKey({ ...input, event: enter, ...override })).toBeNull();
   });
+
+  it("treats Ctrl/Cmd+Enter as alternate override on an idle pace-held thread", () => {
+    const paceHeld = {
+      ...input,
+      keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
+      isPaceHeld: true,
+      sendShortcut: "enter" as const,
+    };
+    expect(composerSubmissionIntentForKey({ ...paceHeld, event: enter })).toBe("foreground");
+    expect(
+      composerSubmissionIntentForKey({ ...paceHeld, event: { ...enter, ctrlKey: true } }),
+    ).toBe("alternate");
+    expect(
+      composerSubmissionIntentForKey({
+        ...paceHeld,
+        platform: "MacIntel",
+        event: { ...enter, metaKey: true },
+      }),
+    ).toBe("alternate");
+    expect(
+      composerSubmissionIntentForKey({
+        ...paceHeld,
+        sendShortcut: "mod-enter",
+        event: { ...enter, ctrlKey: true },
+      }),
+    ).toBe("foreground");
+    expect(
+      composerSubmissionIntentForKey({
+        ...paceHeld,
+        sendShortcut: "mod-enter",
+        event: { ...enter, ctrlKey: true, shiftKey: true },
+      }),
+    ).toBe("alternate");
+  });
 });
 
 describe("detectComposerTrigger", () => {

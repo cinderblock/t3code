@@ -299,6 +299,10 @@ interface ComposerSendInput {
   }) => Promise<AtomCommandResult<void, unknown>>;
   /** Links a checked-out pull request to its thread; best effort, failures only logged. */
   readonly linkCheckoutPullRequest: (threadRef: ScopedThreadRef, url: string) => void;
+  /** Returns true when a normal send should be queued under usage-pace gating. */
+  readonly shouldHoldForPace?: ((selection: ModelSelection | null) => boolean) | undefined;
+  /** Enqueues the current composer draft with `{ type: "pace" }`; resolves true when queued. */
+  readonly onQueueForPace?: (() => Promise<boolean>) | undefined;
 }
 
 /**
@@ -383,6 +387,8 @@ export function useComposerSend(input: ComposerSendInput) {
     handleNewThreadInActiveProject,
     persistThreadSettingsForNextTurn,
     linkCheckoutPullRequest,
+    shouldHoldForPace,
+    onQueueForPace,
   } = input;
   const linkedEnvironments = useLinkedEnvironments(environmentId);
   const handleNewThread = useNewThreadHandler();
@@ -985,6 +991,20 @@ export function useComposerSend(input: ComposerSendInput) {
           description: m(msg("This draft no longer points to an available project.")),
         }),
       );
+      return;
+    }
+    if (
+      !directAnnotation &&
+      !detachedOverride &&
+      submissionIntent !== "alternate" &&
+      freshArm === undefined &&
+      onQueueForPace !== undefined &&
+      shouldHoldForPace?.(sendCtx?.selectedModelSelection ?? null) === true
+    ) {
+      const queued = await onQueueForPace();
+      if (queued && submissionIntent === "next-waiting") {
+        goToNextWaitingThread();
+      }
       return;
     }
     const threadIdForSend = activeThread.id;

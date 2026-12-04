@@ -1,12 +1,18 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, QueuedMessage, ThreadId } from "@t3tools/contracts";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { EnvironmentId, QueuedMessage, ServerProvider, ThreadId } from "@t3tools/contracts";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
-import { BanIcon, CircleAlertIcon, ClockIcon } from "lucide-react";
+import { evaluateUsagePaceGate, type UsagePaceGateDecision } from "@t3tools/shared/usagePaceGate";
+import { ArrowUpIcon, BanIcon, CircleAlertIcon, ClockIcon } from "lucide-react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { memo, useState } from "react";
 import { cn } from "~/lib/utils";
 import type { MessageResolver } from "../../i18n/messages";
+import { useEnvironmentSettings } from "../../hooks/useSettings";
+import { useNowMinute } from "../../hooks/useNowMinute";
 import { useStableCallback } from "../../hooks/useStableCallback";
+import { useThreadShell } from "../../state/entities";
+import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { queuedMessagesAtom, usageAccountsAtom, usageEnvironment } from "../../state/quota";
 import { Button } from "../ui/button";
@@ -32,10 +38,48 @@ function describeAttachments(message: QueuedMessage, resolve: MessageResolver): 
       )}`;
 }
 
+const EMPTY_PROVIDERS: ReadonlyArray<ServerProvider> = [];
+
+function describePendingMessage(
+  message: QueuedMessage,
+  paceDecision: UsagePaceGateDecision,
+  resolve: MessageResolver,
+): string {
+  if (message.trigger.type === "pace") {
+    if (paceDecision.status === "hold") {
+      if (paceDecision.reason === "over-pace") {
+        return resolve(
+          msg("Waiting for {window} usage to fall under pace ({used}% vs {allowed}% allowed)", {
+            window: paceDecision.blockingWindow.label,
+            used: Math.round(paceDecision.blockingWindow.usedPercent),
+            allowed: Math.round(paceDecision.blockingWindow.allowedPercent),
+          }),
+        );
+      }
+      return resolve(msg("Waiting for fresh usage limits before sending"));
+    }
+    return resolve(msg("Waiting for usage pace cooldown before sending"));
+  }
+  const base =
+    message.origin === "cap-hit-auto"
+      ? resolve(
+          msg("Queued after a usage cap hit: {trigger}", {
+            trigger: describeQueuedMessageTrigger(message.trigger, resolve),
+          }),
+        )
+      : describeQueuedMessageTrigger(message.trigger, resolve);
+  if (paceDecision.status !== "hold") return base;
+  const suffix =
+    paceDecision.reason === "over-pace"
+      ? resolve(msg("held by usage pace"))
+      : resolve(msg("waiting for usage limits"));
+  return `${base} · ${suffix}`;
+}
+
 /**
- * Rows above the composer for the active thread's queued messages. Pending rows can retarget
- * their trigger or go back to the composer. Failed rows, and cancelled rows nobody took back such
- * as an agent's cancel, can go back to the composer or be dismissed.
+ * Rows above the composer for the active thread's queued messages. Pending rows can send now,
+ * retarget their trigger, or go back to the composer. Failed rows, and cancelled rows nobody took
+ * back such as an agent's cancel, can go back to the composer or be dismissed.
  */
 export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
   environmentId: EnvironmentId;
@@ -48,6 +92,10 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
   const messages = useMessages();
   const queuedMessages = useAtomValue(queuedMessagesAtom(environmentId));
   const usageAccounts = useAtomValue(usageAccountsAtom(environmentId));
+  const providers =
+    useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? EMPTY_PROVIDERS;
+  const settings = useEnvironmentSettings(environmentId);
+  const thread = useThreadShell(scopeThreadRef(environmentId, props.threadId));
   const updateQueuedMessage = useAtomCommand(
     usageEnvironment.updateQueuedMessage,
     "queued message update",
@@ -56,15 +104,28 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
     usageEnvironment.discardQueuedMessage,
     "queued message dismiss",
   );
+  const sendNowQueuedMessage = useAtomCommand(
+    usageEnvironment.sendNowQueuedMessage,
+    "queued message send now",
+  );
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   // Attachments download before the cancel, so a click can take a while to land.
   const [takingBackMessageId, setTakingBackMessageId] = useState<string | null>(null);
+  const [sendingNowMessageId, setSendingNowMessageId] = useState<string | null>(null);
   const takeBack = useStableCallback((message: QueuedMessage) => {
-    if (takingBackMessageId !== null) return;
+    if (takingBackMessageId !== null || sendingNowMessageId !== null) return;
     setTakingBackMessageId(message.id);
     void props.onTakeBack(message).finally(() => setTakingBackMessageId(null));
   });
+  const sendNow = useStableCallback((message: QueuedMessage) => {
+    if (takingBackMessageId !== null || sendingNowMessageId !== null) return;
+    setSendingNowMessageId(message.id);
+    void sendNowQueuedMessage({ environmentId, input: { id: message.id } }).finally(() =>
+      setSendingNowMessageId(null),
+    );
+  });
 
+  const nowMinute = useNowMinute();
   const threadQueuedMessages = panelQueuedMessages(
     queuedMessages,
     props.threadId,
@@ -75,7 +136,8 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
     return null;
   }
 
-  const busy = takingBackMessageId !== null;
+  const busy = takingBackMessageId !== null || sendingNowMessageId !== null;
+  const nowMs = Date.parse(`${nowMinute}:00Z`);
   const dismiss = (message: QueuedMessage) =>
     void discardQueuedMessage({ environmentId, input: { id: message.id } });
   const items = threadQueuedMessages.map((message): ComposerBannerStackItem => {
@@ -110,19 +172,26 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
         ...(busy ? {} : { onDismiss: () => dismiss(message) }),
       };
     }
+    const paceDecision = evaluateUsagePaceGate({
+      providers,
+      instanceId:
+        message.sendContext.modelSelection?.instanceId ??
+        thread?.runtime?.providerInstanceId ??
+        thread?.modelSelection.instanceId ??
+        null,
+      model: message.sendContext.modelSelection?.model ?? thread?.modelSelection.model ?? null,
+      priority: thread?.priority ?? null,
+      nowMs,
+      settings,
+      pace: { restartsOnReset: settings.usagePaceRestartsOnReset },
+    });
     return {
       ...base,
       variant: "default",
       icon: <ClockIcon />,
-      description: `${
-        message.origin === "cap-hit-auto"
-          ? gt("Queued after a usage cap hit: {trigger}", {
-              trigger: describeQueuedMessageTrigger(message.trigger, messages),
-            })
-          : describeQueuedMessageTrigger(message.trigger, messages)
-      }${describeAttachments(message, messages)}`,
+      description: `${describePendingMessage(message, paceDecision, messages)}${describeAttachments(message, messages)}`,
       actions:
-        message.status === "sending" ? (
+        message.status === "sending" || sendingNowMessageId === message.id ? (
           // Claimed by the server: the turn is starting, so there is nothing left to
           // edit or cancel. The row disappears once the send settles.
           <span className="text-muted-foreground">
@@ -130,6 +199,15 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
           </span>
         ) : (
           <>
+            <Button
+              size="xs"
+              variant="ghost-muted"
+              disabled={busy}
+              onClick={() => sendNow(message)}
+            >
+              <ArrowUpIcon />
+              <T>Send now</T>
+            </Button>
             <Button
               size="xs"
               variant="ghost-muted"

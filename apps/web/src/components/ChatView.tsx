@@ -360,6 +360,7 @@ import {
   useProviderStatusBannerDismissed,
 } from "./chat/ProviderStatusBanner";
 import { queuedMessagesAtom } from "../state/quota";
+import { evaluateUsagePaceGate } from "@t3tools/shared/usagePaceGate";
 import { QueuedMessagesPanel } from "./chat/QueuedMessagesPanel";
 import { pendingQueuedLaunch } from "./chat/queuedMessageRestore";
 import { useQueuedMessageComposer } from "./chat/useQueuedMessageComposer";
@@ -3217,6 +3218,51 @@ export default function ChatView(props: ChatViewProps) {
   });
   const onQueueDraftStable = useStableCallback(queueDraft);
   const onTakeBackQueuedMessage = useStableCallback(takeBack);
+  const environmentProviders =
+    useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? [];
+  const activePaceSelection =
+    composerSelectedModelSelection ??
+    activeThread?.modelSelection ??
+    activeProjectDefaultModelSelection;
+  const paceNowMs = Date.parse(`${nowMinute}:00Z`);
+  const paceGateDecision = evaluateUsagePaceGate({
+    providers: environmentProviders,
+    instanceId:
+      activePaceSelection?.instanceId ?? activeThread?.runtime?.providerInstanceId ?? null,
+    model: activePaceSelection?.model ?? null,
+    priority: activeThread?.priority ?? null,
+    nowMs: paceNowMs,
+    settings,
+    pace: { restartsOnReset: settings.usagePaceRestartsOnReset },
+  });
+  const isPaceHeld = paceGateDecision.status === "hold";
+  const paceHoldReason =
+    paceGateDecision.status === "hold"
+      ? paceGateDecision.reason === "over-pace"
+        ? gt("Queue until {window} usage is under pace ({used}% vs {allowed}% allowed)", {
+            window: paceGateDecision.blockingWindow.label,
+            used: Math.round(paceGateDecision.blockingWindow.usedPercent),
+            allowed: Math.round(paceGateDecision.blockingWindow.allowedPercent),
+          })
+        : gt("Queue until fresh usage limits are available")
+      : null;
+  const shouldHoldForPaceStable = useStableCallback((selection: ModelSelection | null) => {
+    const resolved = selection ?? activePaceSelection;
+    const latestProviders =
+      appAtomRegistry.get(serverEnvironment.providersValueAtom(environmentId)) ?? [];
+    return (
+      evaluateUsagePaceGate({
+        providers: latestProviders,
+        instanceId: resolved?.instanceId ?? activeThread?.runtime?.providerInstanceId ?? null,
+        model: resolved?.model ?? null,
+        priority: activeThread?.priority ?? null,
+        nowMs: Date.now(),
+        settings,
+        pace: { restartsOnReset: settings.usagePaceRestartsOnReset },
+      }).status === "hold"
+    );
+  });
+  const onQueueForPaceStable = useStableCallback(() => queueDraft({ type: "pace" }));
   const { onSend, captureDetachedSend } = useComposerSend({
     environmentId,
     routeThreadKey,
@@ -3295,6 +3341,8 @@ export default function ChatView(props: ChatViewProps) {
     handleNewThreadInActiveProject,
     persistThreadSettingsForNextTurn,
     linkCheckoutPullRequest,
+    shouldHoldForPace: shouldHoldForPaceStable,
+    onQueueForPace: onQueueForPaceStable,
   });
 
   const onWorktreeSetupWorkLocally = () => {
@@ -4090,6 +4138,8 @@ export default function ChatView(props: ChatViewProps) {
                                 captureDetachedSend={captureDetachedSend}
                                 onResume={onComposerResumeStable}
                                 onQueueDraft={onQueueDraftStable}
+                                isPaceHeld={isPaceHeld}
+                                paceHoldReason={paceHoldReason}
                                 onInterrupt={onInterruptStable}
                                 onSelectActivePendingUserInputOption={
                                   onSelectActivePendingUserInputOptionStable

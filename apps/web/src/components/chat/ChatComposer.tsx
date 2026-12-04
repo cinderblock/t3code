@@ -529,7 +529,11 @@ export interface ChatComposerProps {
   ) => void;
   onResume: () => void;
   /** Queue the current draft to send later when `trigger` fires. */
-  onQueueDraft: (trigger: QueuedMessageTrigger) => void | Promise<void>;
+  onQueueDraft: (trigger: QueuedMessageTrigger) => void | Promise<unknown>;
+  /** True when the current thread/provider is over its priority usage pace cap. */
+  isPaceHeld?: boolean;
+  /** Short human explanation shown on the send button when `isPaceHeld` is true. */
+  paceHoldReason?: string | null;
   onInterrupt: () => void;
   onSelectActivePendingUserInputOption: (questionId: string, optionValue: string) => void;
   onAdvanceActivePendingUserInput: () => void;
@@ -632,6 +636,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onCompactContext,
     onSend,
     onQueueDraft,
+    isPaceHeld = false,
+    paceHoldReason = null,
     onSteerNextQueuedMessage,
     captureDetachedSend,
     onResume,
@@ -2546,6 +2552,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         isSoftwareKeyboardOpen,
         isDraftThread: routeKind === "draft",
         isRunning: phase === "running" || phase === "connecting",
+        isPaceHeld: isPaceHeld && !draftRunsLocally,
         sendShortcut: settings.sendShortcut,
         prompt: promptRef.current,
       });
@@ -2576,7 +2583,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         activeTurnDefault: followUpBehavior,
         canSteer,
       }),
-      running && alternateModifier ? "alternate" : undefined,
+      (running || isPaceHeld) && alternateModifier ? "alternate" : undefined,
     );
   };
   const handleSubmitMessageStable = useStableCallback(handleSubmitMessage);
@@ -2674,6 +2681,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerRichTextEnabled: settings.composerRichTextEnabled,
       routeKind,
       phase,
+      isPaceHeld: isPaceHeld && !draftRunsLocally,
       canSteer,
       followUpBehavior,
       isSoftwareKeyboardOpen,
@@ -4342,6 +4350,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     canResume={showResumeAction}
                     preserveComposerFocusOnPointerDown={isMobileViewport}
                     isEditingQueuedMessage={isEditingQueuedMessage}
+                    isPaceHeld={isPaceHeld && !draftRunsLocally}
+                    paceHoldReason={paceHoldReason}
                     onSubmitMessage={handleSubmitMessageStable}
                     onResume={onResume}
                     onPreviousPendingQuestion={onPreviousActivePendingUserInputQuestion}

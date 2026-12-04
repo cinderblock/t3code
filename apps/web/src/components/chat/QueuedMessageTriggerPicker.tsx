@@ -17,7 +17,7 @@ import { Toggle, ToggleGroup } from "../ui/toggle-group";
 const DEFAULT_HEADROOM_PERCENT = 20;
 const DEFAULT_HEADROOM_LEAD_MINUTES = 60;
 
-type TriggerChoice = "session-reset" | "weekly-reset" | "at" | "headroom" | "thread";
+type TriggerChoice = "pace" | "session-reset" | "weekly-reset" | "at" | "headroom" | "thread";
 type HeadroomWindowChoice = "session" | "weekly";
 type WindowKinds = { readonly session: boolean; readonly weekly: boolean };
 
@@ -109,6 +109,8 @@ export function describeQueuedMessageTrigger(
       return trigger.until === "settled"
         ? resolve(msg("Sends when another thread settles"))
         : resolve(msg("Sends when another thread finishes"));
+    case "pace":
+      return resolve(msg("Sends when usage is under pace"));
   }
 }
 
@@ -125,6 +127,7 @@ function initialChoiceForTrigger(
   windowKinds: WindowKinds,
 ): TriggerChoice {
   if (trigger?.type === "thread") return "thread";
+  if (trigger?.type === "pace") return "pace";
   if (!hasUsageAccount) return "at";
   if (!trigger) {
     if (windowKinds.session) return "session-reset";
@@ -203,6 +206,9 @@ export function QueuedMessageTriggerForm(props: {
   const offers = (value: TriggerChoice, available: boolean) =>
     hasUsageAccount && (available || initialChoice === value);
   const choiceOptions: Array<{ value: TriggerChoice; label: string }> = [
+    ...(offers("pace", hasUsageAccount)
+      ? [{ value: "pace" as const, label: gt("When usage is under pace") }]
+      : []),
     ...(offers("session-reset", windowKinds.session)
       ? [{ value: "session-reset" as const, label: gt("When the 5-hour window resets") }]
       : []),
@@ -231,10 +237,14 @@ export function QueuedMessageTriggerForm(props: {
     atInvalid ||
     percentInvalid ||
     threadInvalid ||
-    (!hasUsageAccount && choice !== "at" && choice !== "thread");
+    (!hasUsageAccount && choice !== "at" && choice !== "thread" && choice !== "pace");
 
   const confirm = () => {
     if (confirmDisabled) return;
+    if (choice === "pace") {
+      onConfirm({ type: "pace" });
+      return;
+    }
     if (choice === "at") {
       onConfirm({ type: "at", at: new Date(parsedAtTime).toISOString() });
       return;

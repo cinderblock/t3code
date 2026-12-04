@@ -73,6 +73,7 @@ export function composerSubmissionIntentForKey(input: {
   isSoftwareKeyboardOpen: boolean;
   isDraftThread: boolean;
   isRunning?: boolean;
+  isPaceHeld?: boolean;
   sendShortcut?: ClientSettings["sendShortcut"];
   prompt?: string;
 }): ComposerSubmissionIntent | null {
@@ -80,6 +81,7 @@ export function composerSubmissionIntentForKey(input: {
   if (event.isComposing || event.keyCode === 229 || event.repeat) return null;
   if (input.isSoftwareKeyboardOpen && event.key === "Enter" && !event.metaKey && !event.ctrlKey)
     return null;
+  const requiresModifier = composerRequiresModifier(input.sendShortcut, input.prompt ?? "");
   const command = resolveShortcutCommand(event, input.keybindings, {
     ...(input.platform === undefined ? {} : { platform: input.platform }),
     context: {
@@ -87,20 +89,31 @@ export function composerSubmissionIntentForKey(input: {
       composerFocus: true,
       draftThreadRoute: input.isDraftThread,
       turnRunning: input.isRunning === true,
-      composerRequiresModifier: composerRequiresModifier(input.sendShortcut, input.prompt ?? ""),
+      composerRequiresModifier: requiresModifier,
     },
   });
-  if (command === "composer.sendAlternate" && input.isRunning) return "alternate";
+  if (command === "composer.sendAlternate" && (input.isRunning || input.isPaceHeld)) {
+    return "alternate";
+  }
   if (command === "composer.sendBackground" && input.isDraftThread) return "background";
   if (command === "composer.sendAndNewThread" && !input.isDraftThread) return "background";
   if (command === "composer.sendAndNextWaiting" && !input.isDraftThread) return "next-waiting";
-  if (command !== null || event.key !== "Enter" || event.shiftKey || event.altKey) return null;
+  // On a pace-held idle thread, Ctrl/Cmd+Enter (or Shift+Mod+Enter when Mod+Enter is normal send)
+  // overrides the pace gate and sends immediately.
   if (
-    composerRequiresModifier(input.sendShortcut, input.prompt ?? "") &&
-    !event.metaKey &&
-    !event.ctrlKey
-  )
-    return null;
+    input.isPaceHeld &&
+    !input.isRunning &&
+    event.key === "Enter" &&
+    !event.altKey &&
+    (event.metaKey || event.ctrlKey) &&
+    (requiresModifier
+      ? Boolean(event.shiftKey) && (command === null || command === "thread.steerQueuedMessage")
+      : !event.shiftKey && command === null)
+  ) {
+    return "alternate";
+  }
+  if (command !== null || event.key !== "Enter" || event.shiftKey || event.altKey) return null;
+  if (requiresModifier && !event.metaKey && !event.ctrlKey) return null;
   return "foreground";
 }
 

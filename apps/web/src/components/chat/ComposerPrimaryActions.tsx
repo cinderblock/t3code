@@ -10,6 +10,7 @@ import { msg, useGT, useMessages } from "gt-react";
 import {
   CheckIcon,
   ChevronLeftIcon,
+  ClockIcon,
   Minimize2Icon,
   PlayIcon,
   CornerUpRightIcon,
@@ -62,6 +63,8 @@ interface ComposerPrimaryActionsProps {
   canResume?: boolean;
   preserveComposerFocusOnPointerDown?: boolean;
   isEditingQueuedMessage?: boolean;
+  isPaceHeld?: boolean;
+  paceHoldReason?: string | null;
   onSubmitMessage?: MouseEventHandler<HTMLButtonElement>;
   onResume?: () => void;
   onPreviousPendingQuestion: () => void;
@@ -253,6 +256,8 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   canResume = false,
   preserveComposerFocusOnPointerDown = false,
   isEditingQueuedMessage = false,
+  isPaceHeld = false,
+  paceHoldReason = null,
   onSubmitMessage,
   onResume,
   onPreviousPendingQuestion,
@@ -270,13 +275,16 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     : undefined;
   const environmentIdentificationMode = useEnvironmentIdentificationMode();
   const shortcutModifiers = useShortcutModifierState();
+  const modifierHeld = shortcutModifiers.metaKey || shortcutModifiers.ctrlKey;
+  const paceQueueActive = isPaceHeld && !isEditingQueuedMessage && !modifierHeld;
+  const paceBypassActive = isPaceHeld && !isEditingQueuedMessage && modifierHeld;
   const isQueuing =
     !isEditingQueuedMessage &&
     resolveComposerDispatchMode({
       running: isRunning,
       activeTurnDefault: followUpBehavior,
       canSteer,
-      alternateModifier: shortcutModifiers.metaKey || shortcutModifiers.ctrlKey,
+      alternateModifier: modifierHeld,
     }) === "queue";
   const alternateAction = alternateComposerDispatchAction(followUpBehavior);
   const isSendDisabled = !canOperateThread || sendDisabledReason !== null;
@@ -393,13 +401,17 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     ? gt("Resume thread")
     : isEditingQueuedMessage
       ? gt("Update queued message")
-      : compactsBeforeSend
-        ? gt("Compact and send")
-        : isQueuing
-          ? gt("Queue message")
-          : isRunning
-            ? gt("Steer message")
-            : gt("Submit message");
+      : paceQueueActive
+        ? gt("Queue until under pace")
+        : paceBypassActive
+          ? gt("Send now (bypass usage pace)")
+          : compactsBeforeSend
+            ? gt("Compact and send")
+            : isQueuing
+              ? gt("Queue message")
+              : isRunning
+                ? gt("Steer message")
+                : gt("Submit message");
   const submitStatus = isEnvironmentUnavailable
     ? gt("Environment disconnected")
     : isSendHeld
@@ -427,13 +439,25 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
             shortcut: alternateShortcutLabel,
           })
         : gt("Click to queue, {modifier}-click to steer", { modifier });
+  const paceHoldTooltip = paceHoldReason
+    ? gt("{reason}. {modifier}+Enter or {modifier}-click to send now", {
+        reason: paceHoldReason,
+        modifier,
+      })
+    : gt("Queue until usage is under pace. {modifier}+Enter or {modifier}-click to send now", {
+        modifier,
+      });
   const submitTooltip =
     submitStatus ??
-    (compactsBeforeSend
-      ? gt("Summarize {tokens} tokens of history, then send", { tokens: compactTokens })
-      : isRunning && !isEditingQueuedMessage && canSteer
-        ? dispatchTooltip
-        : submitLabel);
+    (paceQueueActive
+      ? paceHoldTooltip
+      : paceBypassActive
+        ? gt("Send now (bypass usage pace)")
+        : compactsBeforeSend
+          ? gt("Summarize {tokens} tokens of history, then send", { tokens: compactTokens })
+          : isRunning && !isEditingQueuedMessage && canSteer
+            ? dispatchTooltip
+            : submitLabel);
 
   const isBusyOrHeld = isSendBusy || isSendHeld;
   const sendButton = (
@@ -474,6 +498,8 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
         <PlayIcon className="size-4 fill-current" aria-hidden="true" />
       ) : isEditingQueuedMessage ? (
         <CheckIcon className="size-4" aria-hidden="true" />
+      ) : paceQueueActive ? (
+        <ClockIcon className="size-4" aria-hidden="true" />
       ) : isRunning && isQueuing ? (
         <ListPlusIcon className="size-4" aria-hidden="true" />
       ) : isRunning ? (

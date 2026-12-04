@@ -166,24 +166,24 @@ export function useQueuedMessageComposer(input: {
   const queueInFlightRef = useRef(false);
   const linkedEnvironments = useLinkedEnvironments(environmentId);
 
-  const queueDraft = async (trigger: QueuedMessageTrigger) => {
-    if (!canQueue || threadRef === null || queueInFlightRef.current) return;
+  const queueDraft = async (trigger: QueuedMessageTrigger): Promise<boolean> => {
+    if (!canQueue || threadRef === null || queueInFlightRef.current) return false;
     if (awaitingMachine) {
       warn(
         m(msg("Choose a machine to continue")),
         m(msg("Pick one in the composer, then queue this again.")),
       );
-      return;
+      return false;
     }
     const sendContext = composerRef.current?.getSendContext();
-    if (!sendContext) return;
+    if (!sendContext) return false;
     if (pendingDraftWork.has(composerTargetKey(composerDraftTarget))) {
       toastManager.add({
         type: "info",
         title: m(msg("Still bringing attached context into this message.")),
         description: m(msg("Queue it again once its chip resolves.")),
       });
-      return;
+      return false;
     }
     const contents = {
       prompt: sendContext.prompt,
@@ -216,7 +216,7 @@ export function useQueuedMessageComposer(input: {
     };
     if (!hasSendableContent) {
       warnExpiredContexts("empty");
-      return;
+      return false;
     }
     if (
       parseSideChatCommand(contents.prompt) !== null ||
@@ -227,7 +227,7 @@ export function useQueuedMessageComposer(input: {
         m(msg("This command can't be queued")),
         m(msg("It takes effect here instead of going to the agent. Send it now.")),
       );
-      return;
+      return false;
     }
     const replyTo =
       useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;
@@ -243,7 +243,7 @@ export function useQueuedMessageComposer(input: {
     });
     if (stranded) {
       warn(stranded.title, stranded.description);
-      return;
+      return false;
     }
     const snapshot = snapshotComposerSend({
       ...contents,
@@ -251,7 +251,7 @@ export function useQueuedMessageComposer(input: {
       replyTo,
       sendableTerminalContexts,
     });
-    if (composerRef.current?.validateProviderInput(snapshot.messageText) === false) return;
+    if (composerRef.current?.validateProviderInput(snapshot.messageText) === false) return false;
     const { threadId } = threadRef;
     const launchStrategy = resolveQueuedLaunchStrategy(firstSend);
     if (launchStrategy === "missing-base-branch") {
@@ -259,11 +259,11 @@ export function useQueuedMessageComposer(input: {
         threadId,
         m(msg("Select a base branch before queueing in New worktree mode.")),
       );
-      return;
+      return false;
     }
     if (launchStrategy !== null && firstSend.projectId === null) {
       warn("Choose a project first", "This draft no longer points to an available project.");
-      return;
+      return false;
     }
     const fileBlockReason = () => {
       const config = appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId) ?? null;
@@ -278,7 +278,7 @@ export function useQueuedMessageComposer(input: {
     const blocked = fileBlockReason();
     if (blocked !== null) {
       setThreadError(threadId, blocked);
-      return;
+      return false;
     }
 
     queueInFlightRef.current = true;
@@ -294,7 +294,7 @@ export function useQueuedMessageComposer(input: {
       const attachments = getUploadedAttachments({ environmentId, images: snapshot.attachments });
       if (attachments === null) {
         setThreadError(threadId, m(msg("Retry or remove failed uploads before queueing.")));
-        return;
+        return false;
       }
       const context = buildMessageContext({
         terminalContexts: snapshot.terminalContexts,
@@ -356,7 +356,7 @@ export function useQueuedMessageComposer(input: {
           }),
       });
       // The draft stays until the server has the message, so a failure loses nothing.
-      if (result === null || result._tag === "Failure") return;
+      if (result === null || result._tag === "Failure") return false;
       warnExpiredContexts("omitted");
       forgetQueueTrigger(threadKey);
       setKeepFullHistory(threadKey, false);
@@ -385,6 +385,7 @@ export function useQueuedMessageComposer(input: {
       }
       // No message or run will appear to finalize this draft, which is what a send waits for.
       if (firstSend.isLocalDraftThread) finalizePromotedDraftThreadByRef(threadRef);
+      return true;
     } finally {
       queueInFlightRef.current = false;
     }
