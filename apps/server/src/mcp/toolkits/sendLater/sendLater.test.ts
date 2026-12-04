@@ -29,6 +29,7 @@ import * as DocumentText from "../../../provider/DocumentText.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as QueuedMessageService from "../../../queue/QueuedMessageService.ts";
 import * as ResetTriggerPacer from "../../../scheduling/ResetTriggerPacer.ts";
+import * as UsagePacePacer from "../../../scheduling/UsagePacePacer.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as McpHttpServer from "../../McpHttpServer.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -85,6 +86,7 @@ const layerFor = (
         ),
       ),
     ),
+    Layer.provide(UsagePacePacer.layer),
     Layer.provide(providers),
     Layer.provide(ResetTriggerPacer.layer),
     Layer.provide(Layer.mock(ThreadLaunch.ThreadLaunchService)({})),

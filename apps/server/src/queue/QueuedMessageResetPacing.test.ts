@@ -31,6 +31,7 @@ import addQueuedMessageRestore from "../persistence/Migrations/fork/009_QueuedMe
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ResetTriggerPacer from "../scheduling/ResetTriggerPacer.ts";
+import * as UsagePacePacer from "../scheduling/UsagePacePacer.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as QueuedMessageService from "./QueuedMessageService.ts";
@@ -109,6 +110,7 @@ const makeHarness = (options: {
         ),
       ),
     ),
+    Layer.provide(UsagePacePacer.layer),
     Layer.provide(providers),
     Layer.provide(options.pacer ?? ResetTriggerPacer.layer),
     Layer.provide(threads),
@@ -293,6 +295,7 @@ it.effect("shares the 30s cooldown between auto-resume and window-reset queued m
     const sharedPacer = ResetTriggerPacer.layer;
     const queueLayer = makeHarness({ providers, dispatches, pacer: sharedPacer });
     const recoveryLayer = UsageLimitRecoveryWorker.layer.pipe(
+      Layer.provide(UsagePacePacer.layer),
       Layer.provide(
         Layer.mergeAll(
           Scheduler.layer,
@@ -425,6 +428,7 @@ it.effect(
         priorities: { "thread-queued-high": 2 },
       });
       const recoveryLayer = UsageLimitRecoveryWorker.layer.pipe(
+        Layer.provide(UsagePacePacer.layer),
         Layer.provide(
           Layer.mergeAll(
             Scheduler.layer,

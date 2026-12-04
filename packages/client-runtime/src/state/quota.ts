@@ -172,6 +172,10 @@ export function createUsageEnvironmentAtoms<R, E>(
       label: "environment-data:queue:discard",
       tag: WS_METHODS.queueDiscardMessage,
     }),
+    sendNowQueuedMessage: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:queue:send-now",
+      tag: WS_METHODS.queueSendNowMessage,
+    }),
     queuedMessagesProjection: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:queue:projection",
       tag: WS_METHODS.subscribeQueuedMessages,

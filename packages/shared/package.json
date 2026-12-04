@@ -451,6 +451,10 @@
       "types": "./src/usageLimits.ts",
       "import": "./src/usageLimits.ts"
     },
+    "./usagePaceGate": {
+      "types": "./src/usagePaceGate.ts",
+      "import": "./src/usagePaceGate.ts"
+    },
     "./desktopAppControl": {
       "types": "./src/desktopAppControl.ts",
       "import": "./src/desktopAppControl.ts"

@@ -40,6 +40,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ResetTriggerPacer from "../scheduling/ResetTriggerPacer.ts";
+import * as UsagePacePacer from "../scheduling/UsagePacePacer.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
@@ -155,6 +156,7 @@ const makeLayer = (
     ),
   );
   const layerRecovery = UsageLimitRecoveryWorker.layer.pipe(
+    Layer.provide(UsagePacePacer.layer),
     Layer.provide(
       Layer.mergeAll(
         Layer.succeed(Scheduler.Scheduler, {

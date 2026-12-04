@@ -212,7 +212,10 @@ export type ProjectionLimitRecoveryCandidate = Pick<
   | "limitRecovery"
   | "snoozedUntil"
   | "priority"
->;
+> & {
+  readonly providerInstanceId?: ProviderInstanceId | undefined;
+  readonly model?: string | undefined;
+};
 
 /** An armed recovery still waiting on its reset, which polled usage may show lifted early. */
 export interface ProjectionLimitLiftWatch {
@@ -5248,6 +5251,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             limitRecovery: thread.limitRecovery ?? null,
             snoozedUntil: thread.snoozedUntil ?? null,
             priority: thread.priority ?? null,
+            providerInstanceId: thread.providerInstanceId,
+            model: thread.modelSelection.model,
           });
         }
         return candidates;

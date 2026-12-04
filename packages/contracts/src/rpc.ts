@@ -520,6 +520,7 @@ import {
   QueuedMessageError,
   QueuedMessageListInput,
   QueuedMessageListResult,
+  QueuedMessageSendNowInput,
   QueuedMessageStreamEvent,
   QueuedMessageUpdateInput,
 } from "./queuedMessage.ts";
@@ -784,6 +785,7 @@ export const WS_METHODS = {
   queueUpdateMessage: "queue.updateMessage",
   queueCancelMessage: "queue.cancelMessage",
   queueDiscardMessage: "queue.discardMessage",
+  queueSendNowMessage: "queue.sendNowMessage",
   queueListMessages: "queue.listMessages",
   subscribeQueuedMessages: "subscribeQueuedMessages",
   subscribeVcsStatus: "subscribeVcsStatus",
@@ -2643,6 +2645,12 @@ const WsQueueDiscardMessageRpc = Rpc.make(WS_METHODS.queueDiscardMessage, {
   error: Schema.Union([QueuedMessageError, EnvironmentAuthorizationError]),
 });
 
+const WsQueueSendNowMessageRpc = Rpc.make(WS_METHODS.queueSendNowMessage, {
+  payload: QueuedMessageSendNowInput,
+  success: QueuedMessage,
+  error: Schema.Union([QueuedMessageError, EnvironmentAuthorizationError]),
+});
+
 const WsQueueListMessagesRpc = Rpc.make(WS_METHODS.queueListMessages, {
   payload: QueuedMessageListInput,
   success: QueuedMessageListResult,
@@ -2949,6 +2957,7 @@ export const ForkWsRpcGroup = RpcGroup.make(
   WsQueueUpdateMessageRpc,
   WsQueueCancelMessageRpc,
   WsQueueDiscardMessageRpc,
+  WsQueueSendNowMessageRpc,
   WsQueueListMessagesRpc,
   WsSubscribeQueuedMessagesRpc,
   WsVcsGraphSnapshotRpc,

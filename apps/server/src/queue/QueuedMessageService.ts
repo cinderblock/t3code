@@ -40,6 +40,7 @@ import {
   type QueuedMessageId,
   type QueuedMessageListInput,
   type QueuedMessageListResult,
+  type QueuedMessageSendNowInput,
   type QueuedMessageStreamEvent,
   type QueuedMessageUpdateInput,
   type OrchestrationV2ThreadShell,
@@ -66,6 +67,7 @@ import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.t
 import * as DocumentText from "../provider/DocumentText.ts";
 import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
 import * as ResetTriggerPacer from "../scheduling/ResetTriggerPacer.ts";
+import * as UsagePacePacer from "../scheduling/UsagePacePacer.ts";
 import * as ServerSettings from "../serverSettings.ts";
 
 const REACTOR_TICK = Duration.seconds(15);
@@ -75,6 +77,7 @@ const RESTORE_WINDOW = Duration.days(7);
 /** A window that falls to this percent from above it has reset. */
 const RESET_EPSILON_PERCENT = 5;
 const QUEUED_RESET_PACER_SOURCE = "queued-messages";
+const QUEUED_PACE_PACER_SOURCE = "queued-messages";
 
 const TriggerJson = Schema.fromJsonString(QueuedMessageTrigger);
 const SendContextJson = Schema.fromJsonString(QueuedMessageSendContext);
@@ -198,6 +201,8 @@ export function isTriggerDue(
         )
       );
     }
+    case "pace":
+      return true;
   }
 }
 
@@ -376,6 +381,10 @@ export class QueuedMessageService extends Context.Service<
     readonly discard: (
       input: QueuedMessageDiscardInput,
     ) => Effect.Effect<QueuedMessage, QueuedMessageError>;
+    /** Dispatches a pending queued message immediately, bypassing its trigger and usage pace. */
+    readonly sendNow: (
+      input: QueuedMessageSendNowInput,
+    ) => Effect.Effect<QueuedMessage, QueuedMessageError>;
     /**
      * Takes back everything not yet sent on a thread that is gone, files included. A failed row
      * goes too: its files are the thread's or nobody's, and either way nothing else removes them.
@@ -403,6 +412,7 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const settings = yield* ServerSettings.ServerSettingsService;
   const resetPacer = yield* ResetTriggerPacer.ResetTriggerPacer;
+  const pacePacer = yield* UsagePacePacer.UsagePacePacer;
   const attachmentServices = yield* Effect.context<
     FileSystem.FileSystem | ServerConfig.ServerConfig | DocumentText.DocumentText
   >();
@@ -771,6 +781,29 @@ const make = Effect.gen(function* () {
     return yield* loadById(id);
   });
 
+  const sendNow: QueuedMessageService["Service"]["sendNow"] = Effect.fn(
+    "QueuedMessageService.sendNow",
+  )(function* ({ id }) {
+    const existing = yield* loadById(id);
+    if (existing.status !== "pending") {
+      return yield* new QueuedMessageError({
+        message: `Queued message ${id} is ${existing.status}; only pending messages can be sent now`,
+      });
+    }
+    const claimed = yield* claim(id);
+    if (claimed === null) {
+      return yield* new QueuedMessageError({
+        message: `Queued message ${id} is no longer pending`,
+      });
+    }
+    triggeredResetIds.delete(id);
+    if (triggeredResetIds.size === 0) {
+      yield* resetPacer.setWaitingPriority(QUEUED_RESET_PACER_SOURCE, null);
+    }
+    yield* dispatchMessage(claimed);
+    return yield* loadById(id);
+  });
+
   const cancelForThread: QueuedMessageService["Service"]["cancelForThread"] = Effect.fn(
     "QueuedMessageService.cancelForThread",
   )(function* ({ id, threadId }) {
@@ -1013,29 +1046,51 @@ const make = Effect.gen(function* () {
 
   const claimAndDispatch = Effect.fn("QueuedMessageService.claimAndDispatch")(function* (
     message: QueuedMessage,
+    thread: OrchestrationV2ThreadShell,
     priority: number,
   ) {
+    const instanceId = message.sendContext.modelSelection?.instanceId ?? thread.providerInstanceId;
+    const model = message.sendContext.modelSelection?.model ?? thread.modelSelection?.model;
+    const paceSlot = yield* pacePacer.tryAcquire({
+      source: QUEUED_PACE_PACER_SOURCE,
+      instanceId,
+      model,
+      priority,
+    });
+    if (!paceSlot.acquired) {
+      if (message.trigger.type === "window-reset") {
+        triggeredResetIds.add(message.id);
+      }
+      return {
+        outcome: "pace-deferred" as const,
+        accountKey: paceSlot.accountKey,
+      };
+    }
+    const paceToken = paceSlot.token;
     let resetToken: number | null = null;
     if (message.trigger.type === "window-reset") {
       const slot = yield* resetPacer.tryAcquire(QUEUED_RESET_PACER_SOURCE, priority);
       if (!slot.acquired) {
+        if (paceToken !== null) yield* pacePacer.release(paceToken);
         triggeredResetIds.add(message.id);
-        return "deferred" as const;
+        return { outcome: "reset-deferred" as const, accountKey: null };
       }
       resetToken = slot.token;
     }
     const claimed = yield* claim(message.id);
     if (claimed === null) {
       if (resetToken !== null) yield* resetPacer.release(resetToken);
+      if (paceToken !== null) yield* pacePacer.release(paceToken);
       triggeredResetIds.delete(message.id);
-      return "skipped" as const;
+      return { outcome: "skipped" as const, accountKey: null };
     }
     triggeredResetIds.delete(message.id);
     const sent = yield* dispatchMessage(claimed);
-    if (!sent && resetToken !== null) {
-      yield* resetPacer.release(resetToken);
+    if (!sent) {
+      if (resetToken !== null) yield* resetPacer.release(resetToken);
+      if (paceToken !== null) yield* pacePacer.release(paceToken);
     }
-    return "dispatched" as const;
+    return { outcome: "dispatched" as const, accountKey: null };
   });
 
   /** Silent: clients have no use for it, and a busy window would write to every stream. */
@@ -1055,6 +1110,7 @@ const make = Effect.gen(function* () {
     if (rows.length === 0) {
       triggeredResetIds.clear();
       yield* resetPacer.setWaitingPriority(QUEUED_RESET_PACER_SOURCE, null);
+      yield* pacePacer.setWaitingPriorities(QUEUED_PACE_PACER_SOURCE, new Map());
       return;
     }
     const pendingIds = new Set(rows.map((row) => row.id));
@@ -1077,6 +1133,7 @@ const make = Effect.gen(function* () {
     });
     const dueEntries: Array<{
       readonly message: QueuedMessage;
+      readonly thread: OrchestrationV2ThreadShell;
       readonly priority: number;
     }> = [];
     for (const row of rows) {
@@ -1113,7 +1170,7 @@ const make = Effect.gen(function* () {
         yield* markFailed(decoded.message.id, ARCHIVED_WHEN_DUE);
         continue;
       }
-      dueEntries.push({ message: decoded.message, priority: thread.priority ?? 0 });
+      dueEntries.push({ message: decoded.message, thread, priority: thread.priority ?? 0 });
     }
     // Highest thread priority first; `selectRows` already breaks ties by created_at ASC.
     const orderedDue = dueEntries.toSorted((left, right) => right.priority - left.priority);
@@ -1121,14 +1178,22 @@ const make = Effect.gen(function* () {
       orderedDue.find((entry) => entry.message.trigger.type === "window-reset")?.priority ?? null;
     yield* resetPacer.setWaitingPriority(QUEUED_RESET_PACER_SOURCE, initialResetPriority);
     let remainingResetPriority: number | null = null;
-    for (const { message, priority } of orderedDue) {
-      const outcome = yield* claimAndDispatch(message, priority);
-      if (outcome === "deferred") {
+    const remainingPacePriorities = new Map<string, number>();
+    for (const { message, thread, priority } of orderedDue) {
+      const result = yield* claimAndDispatch(message, thread, priority);
+      if (result.outcome === "reset-deferred") {
         remainingResetPriority =
           remainingResetPriority === null ? priority : Math.max(remainingResetPriority, priority);
+      } else if (result.outcome === "pace-deferred" && result.accountKey !== null) {
+        const previous = remainingPacePriorities.get(result.accountKey);
+        remainingPacePriorities.set(
+          result.accountKey,
+          previous === undefined ? priority : Math.max(previous, priority),
+        );
       }
     }
     yield* resetPacer.setWaitingPriority(QUEUED_RESET_PACER_SOURCE, remainingResetPriority);
+    yield* pacePacer.setWaitingPriorities(QUEUED_PACE_PACER_SOURCE, remainingPacePriorities);
   });
 
   const sweepRestorable = Effect.gen(function* () {
@@ -1199,6 +1264,7 @@ const make = Effect.gen(function* () {
     cancel,
     cancelForThread,
     discard,
+    sendNow,
     cancelForDeletedThread,
     list,
     streamMessages,

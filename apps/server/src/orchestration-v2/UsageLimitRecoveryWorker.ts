@@ -13,6 +13,7 @@ import * as Stream from "effect/Stream";
 import type { OrchestrationV2DomainEvent } from "@t3tools/contracts";
 import * as DueHint from "../scheduling/DueHint.ts";
 import * as ResetTriggerPacer from "../scheduling/ResetTriggerPacer.ts";
+import * as UsagePacePacer from "../scheduling/UsagePacePacer.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
 import { forkParked } from "../serverActivation.ts";
@@ -147,6 +148,7 @@ const makeSweep = Effect.gen(function* () {
   const settings = yield* ServerSettings.ServerSettingsService;
   const providers = yield* ProviderRegistry;
   const resetPacer = yield* ResetTriggerPacer.ResetTriggerPacer;
+  const pacePacer = yield* UsagePacePacer.UsagePacePacer;
   const scope = yield* Effect.scope;
   const due = DueHint.make();
   const liftObservations = new Map<string, ReadonlySet<string>>();
@@ -271,9 +273,31 @@ const makeSweep = Effect.gen(function* () {
       orderedResumes[0]?.priority ?? null,
     );
     let remainingMaxPriority: number | null = null;
+    const remainingPacePriorities = new Map<string, number>();
     for (const { thread, command, priority } of orderedResumes) {
+      const paceSlot = yield* pacePacer.tryAcquire({
+        source: AUTO_RESUME_PACER_SOURCE,
+        instanceId: thread.providerInstanceId,
+        model: thread.model,
+        priority,
+      });
+      if (!paceSlot.acquired) {
+        deferredUntilMs =
+          deferredUntilMs === null
+            ? paceSlot.nextCheckAtMs
+            : Math.min(deferredUntilMs, paceSlot.nextCheckAtMs);
+        if (paceSlot.accountKey !== null) {
+          const previous = remainingPacePriorities.get(paceSlot.accountKey);
+          remainingPacePriorities.set(
+            paceSlot.accountKey,
+            previous === undefined ? priority : Math.max(previous, priority),
+          );
+        }
+        continue;
+      }
       const slot = yield* resetPacer.tryAcquire(AUTO_RESUME_PACER_SOURCE, priority);
       if (!slot.acquired) {
+        if (paceSlot.token !== null) yield* pacePacer.release(paceSlot.token);
         deferredUntilMs =
           deferredUntilMs === null
             ? slot.nextAllowedAtMs
@@ -287,6 +311,9 @@ const makeSweep = Effect.gen(function* () {
         Effect.catchCause((cause) =>
           resetPacer.release(slot.token).pipe(
             Effect.andThen(
+              paceSlot.token === null ? Effect.void : pacePacer.release(paceSlot.token),
+            ),
+            Effect.andThen(
               Effect.logWarning("orchestration-v2.limit-recovery.dispatch-failed", {
                 threadId: thread.id,
                 cause,
@@ -297,6 +324,7 @@ const makeSweep = Effect.gen(function* () {
       );
     }
     yield* resetPacer.setWaitingPriority(AUTO_RESUME_PACER_SOURCE, remainingMaxPriority);
+    yield* pacePacer.setWaitingPriorities(AUTO_RESUME_PACER_SOURCE, remainingPacePriorities);
     const lifts = yield* watchLimitLifts(now);
     // A sweep that acted, or failed to, re-checks on the next tick.
     if (acted || lifts.acted) return;

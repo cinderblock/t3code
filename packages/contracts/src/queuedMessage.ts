@@ -72,6 +72,10 @@ export const QueuedMessageTrigger = Schema.Union([
     /** Stamped by the server. A failure before this doesn't count. */
     since: Schema.optional(IsoDateTime),
   }),
+  /** Hold until the thread's provider usage pace falls within its priority cap. */
+  Schema.Struct({
+    type: Schema.Literal("pace"),
+  }),
 ]);
 export type QueuedMessageTrigger = typeof QueuedMessageTrigger.Type;
 
@@ -172,6 +176,11 @@ export const QueuedMessageDiscardInput = Schema.Struct({
   id: QueuedMessageId,
 });
 export type QueuedMessageDiscardInput = typeof QueuedMessageDiscardInput.Type;
+
+export const QueuedMessageSendNowInput = Schema.Struct({
+  id: QueuedMessageId,
+});
+export type QueuedMessageSendNowInput = typeof QueuedMessageSendNowInput.Type;
 
 export const QueuedMessageListInput = Schema.Struct({
   /** Restrict to one thread; omit for all pending messages. */

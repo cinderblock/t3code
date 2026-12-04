@@ -105,6 +105,26 @@ export const DEFAULT_SIDEBAR_INBOX_SORT_DIRECTIONS: SidebarInboxSortDirections =
   SidebarInboxSortDirections,
 )({});
 
+export const UsagePaceCapPercent = Schema.Number.check(
+  Schema.isBetween({ minimum: -100, maximum: 100 }),
+);
+export type UsagePaceCapPercent = typeof UsagePaceCapPercent.Type;
+
+export const UsagePaceCaps = Schema.Struct({
+  high: Schema.NullOr(UsagePaceCapPercent).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
+  normal: Schema.NullOr(UsagePaceCapPercent).pipe(Schema.withDecodingDefault(Effect.succeed(10))),
+  low: Schema.NullOr(UsagePaceCapPercent).pipe(Schema.withDecodingDefault(Effect.succeed(0))),
+});
+export type UsagePaceCaps = typeof UsagePaceCaps.Type;
+export const DEFAULT_USAGE_PACE_CAPS: UsagePaceCaps = Schema.decodeSync(UsagePaceCaps)({});
+
+export const UsagePaceCapsPatch = Schema.Struct({
+  high: Schema.optionalKey(Schema.NullOr(UsagePaceCapPercent)),
+  normal: Schema.optionalKey(Schema.NullOr(UsagePaceCapPercent)),
+  low: Schema.optionalKey(Schema.NullOr(UsagePaceCapPercent)),
+});
+export type UsagePaceCapsPatch = typeof UsagePaceCapsPatch.Type;
+
 export const SidebarProjectGroupingMode = Schema.Literals([
   "repository",
   "repository_path",
@@ -1586,6 +1606,10 @@ export const ServerSettings = Schema.Struct({
   idleCompaction: Schema.optionalKey(IdleCompactionMode),
   snoozeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   autoResumeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  usagePaceGateEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  usagePaceCaps: UsagePaceCaps.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_USAGE_PACE_CAPS)),
+  ),
   snoozePresets: SnoozePresetSettings.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SNOOZE_PRESETS)),
   ),
@@ -2066,6 +2090,8 @@ export const ServerSettingsPatch = Schema.Struct({
   sidebarAutoSettleOnMerge: Schema.optionalKey(Schema.Boolean),
   autoResumeLimitedThreads: Schema.optionalKey(Schema.Boolean),
   snoozeLimitedThreads: Schema.optionalKey(Schema.Boolean),
+  usagePaceGateEnabled: Schema.optionalKey(Schema.Boolean),
+  usagePaceCaps: Schema.optionalKey(UsagePaceCapsPatch),
   snoozePresets: Schema.optionalKey(SnoozePresetSettings),
   hiddenThreadTags: Schema.optionalKey(Schema.Array(Schema.String)),
   hideTaggedThreads: Schema.optionalKey(Schema.Boolean),

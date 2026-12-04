@@ -11,6 +11,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
 import * as ResetTriggerPacer from "../scheduling/ResetTriggerPacer.ts";
+import * as UsagePacePacer from "../scheduling/UsagePacePacer.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as Orchestrator from "./Orchestrator.ts";
@@ -26,6 +27,7 @@ it.effect("idle sweeps skip SQL until the next wake time or a relevant event", (
     const queries = yield* Queue.unbounded<number>();
     const events = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
     const layer = UsageLimitRecoveryWorker.layer.pipe(
+      Layer.provide(UsagePacePacer.layer),
       Layer.provide(
         Layer.mergeAll(
           Scheduler.layer,
@@ -124,6 +126,7 @@ it.effect("resumes multiple threads serially every 30 seconds without delaying a
     const resumed = yield* Queue.unbounded<readonly [string, number]>();
     const armed = yield* Queue.unbounded<readonly [string, number]>();
     const layer = UsageLimitRecoveryWorker.layer.pipe(
+      Layer.provide(UsagePacePacer.layer),
       Layer.provide(
         Layer.mergeAll(
           Scheduler.layer,
@@ -219,6 +222,7 @@ it.effect("releases the pacing slot when a resume dispatch fails so the next thr
     >([candidate("thread:broken"), candidate("thread:healthy")]);
     const resumed = yield* Queue.unbounded<readonly [string, number]>();
     const layer = UsageLimitRecoveryWorker.layer.pipe(
+      Layer.provide(UsagePacePacer.layer),
       Layer.provide(
         Layer.mergeAll(
           Scheduler.layer,
