@@ -689,6 +689,52 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
       }),
   );
 
+  it.effect("links the user's global plugins directory and keeps the profile's own plugins", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const temporaryDirectory = yield* fs.makeTempDirectoryScoped();
+      const userHome = path.join(temporaryDirectory, "home");
+      const profileDirectory = path.join(temporaryDirectory, "profile");
+      const userPlugins = path.join(userHome, ".gemini", "config", "plugins");
+      const profilePlugins = path.join(profileDirectory, "config", "plugins");
+      const isLink = (link: string) =>
+        fs.readLink(link).pipe(
+          Effect.as(true),
+          Effect.orElseSucceed(() => false),
+        );
+
+      yield* prepareAntigravityProfile({ profileDirectory, userHome });
+      expect(yield* fs.exists(profilePlugins)).toBe(false);
+
+      // An empty placeholder folder is replaced once the user installs global plugins.
+      yield* fs.makeDirectory(profilePlugins, { recursive: true });
+      yield* fs.makeDirectory(path.join(userPlugins, "gmail"), { recursive: true });
+      yield* fs.writeFileString(
+        path.join(userPlugins, "gmail", "plugin.json"),
+        JSON.stringify({ name: "gmail" }),
+      );
+      yield* prepareAntigravityProfile({ profileDirectory, userHome });
+      expect(yield* isLink(profilePlugins)).toBe(true);
+      expect(path.resolve(path.dirname(profilePlugins), yield* fs.readLink(profilePlugins))).toBe(
+        userPlugins,
+      );
+      expect(yield* fs.exists(path.join(profilePlugins, "gmail", "plugin.json"))).toBe(true);
+
+      // Removing the user's plugins directory clears the dangling link.
+      yield* fs.remove(userPlugins, { recursive: true });
+      yield* prepareAntigravityProfile({ profileDirectory, userHome });
+      expect(yield* isLink(profilePlugins)).toBe(false);
+
+      // A profile's own non-empty plugins directory is never replaced.
+      yield* fs.makeDirectory(path.join(userPlugins, "gmail"), { recursive: true });
+      yield* fs.makeDirectory(path.join(profilePlugins, "own-plugin"), { recursive: true });
+      yield* prepareAntigravityProfile({ profileDirectory, userHome });
+      expect(yield* isLink(profilePlugins)).toBe(false);
+      expect(yield* fs.exists(path.join(profilePlugins, "own-plugin"))).toBe(true);
+    }),
+  );
+
   it.effect.skipIf(!symlinksSupported)(
     "links the user's global rule files and never replaces the profile's own",
     () =>
