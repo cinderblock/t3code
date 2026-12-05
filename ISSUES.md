@@ -274,3 +274,20 @@ over-long PATH). Reproduce: from an agent shell, `pwsh -c '$env:PATH.Length'` an
 
 Why it matters: every agent committing in this repo hits a hook failure that looks like a missing
 install, and the PATH keeps growing with each takkel run.
+
+## A dev server on a copy of live state resumes the live app's pending turns
+
+Seen 2026-12-05 testing the usage breakdown: `vp run dev --home-dir <dir> --no-seed` with a full
+read-only copy of `~/.t3/userdata/statev2.sqlite` (8.9 GB, too big for the auto seed) started real
+Claude turns on its own within two minutes of boot. The log shows
+`orchestration-v2.claude-query-stream-failed` for four pending runs on MCP-launched threads
+(`thread:mcp:launch:…`, `thread:mcp:70ef212b-…`) and `claude-wake-turn-detected` on the live
+thread doing the test. All four failed with "Claude Code process exited with code 1", so nothing
+ran this time, and the dev server then exited with code 1 with no further error.
+
+Reproduce: copy `statev2.sqlite` while the live app has queued or running turns, start a dev
+server on the copy, and watch its log.
+
+Why it matters: AGENTS.md says to copy the live DB in for test data. A copy that resumes those
+runs would spend real tokens and repeat real side effects (emails, pushes, deploys) from a dev
+server, alongside the live app doing the same work.
