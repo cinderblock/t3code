@@ -396,10 +396,16 @@ export const make = Effect.gen(function* () {
       Effect.option,
     );
     if (Option.isNone(queuedThreadIds)) return;
+    const paceHeldThreadIds = new Set(
+      (yield* projections.getUsagePaceHeldRuns().pipe(Effect.orElseSucceed(() => []))).map(
+        (entry) => entry.threadId,
+      ),
+    );
     // Merge events resweep all candidates because unlinked threads settle through branch lookup.
     const candidates = threads.filter(
       (thread) =>
         !queuedThreadIds.value.has(thread.id) &&
+        !paceHeldThreadIds.has(thread.id) &&
         (automaticSettlementEnabled || isDelegatedAppThread(thread)) &&
         isAutoSettlementCandidate(thread, nowMs),
     );
@@ -438,6 +444,15 @@ export const make = Effect.gen(function* () {
         if (settledAt === null) return thread;
         // A pull request lookup can take a while; a message queued meanwhile still holds the thread.
         if ((yield* pendingQueuedThreads.threadIds).has(thread.id)) return null;
+        if (
+          (yield* projections
+            .getHeldQueuedRuns(thread.id)
+            .pipe(Effect.orElseSucceed(() => []))).some(
+            (run) => run.queueHoldReason === "usage_pace",
+          )
+        ) {
+          return null;
+        }
         // A terminal still running a program keeps its thread open; a later sweep settles it.
         if (yield* terminals.hasActiveSubprocess({ threadId: thread.id })) return null;
         const uuid = yield* random.uuidV4();

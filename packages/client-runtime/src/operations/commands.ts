@@ -216,6 +216,8 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
   readonly dispatchMode?: "auto" | "queue" | "steer" | "restart" | "start";
   /** Start a new provider session; needs the server's `freshContext` capability. */
   readonly freshContext?: boolean;
+  /** Explicit user override (e.g. Ctrl+Enter) that bypasses server-side usage pace holding. */
+  readonly bypassUsagePace?: boolean;
   /** Defaults to true. Callers with their own retry queue opt out so a dead socket fails fast. */
   readonly resendAfterSocketLoss?: boolean;
 }
@@ -917,6 +919,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
         text: input.message.text,
         ...(context ? { context } : {}),
         attachments,
+        ...(input.bypassUsagePace === true ? { bypassUsagePace: true } : {}),
       },
     });
     return yield* resend ? resendAfterSocketLoss(launch) : launch;
@@ -952,6 +955,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
           ? {}
           : { sourcePlanRef: input.sourceProposedPlan }),
         ...(input.freshContext ? { freshContext: true } : {}),
+        ...(input.bypassUsagePace === true ? { bypassUsagePace: true } : {}),
         dispatchMode: { type: "start_immediately" },
       },
       resend,
@@ -982,6 +986,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
         ? {}
         : { sourcePlanRef: input.sourceProposedPlan }),
       ...(input.freshContext ? { freshContext: true } : {}),
+      ...(input.bypassUsagePace === true ? { bypassUsagePace: true } : {}),
       ...(requestedMode !== "queue" ? { deliveryIntent: requestedMode } : {}),
       dispatchMode,
     },

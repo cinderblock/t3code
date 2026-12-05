@@ -1,20 +1,27 @@
 import { remapComposerContextAttachments } from "@t3tools/shared/composerContextReferences";
+import { evaluateUsagePaceGate } from "@t3tools/shared/usagePaceGate";
 import { appendUserInputAttachmentPaths } from "../provider/userInputAttachments.ts";
 import {
   AuthProvidersManageScope,
+  DEFAULT_USAGE_PACE_CAPS,
   type ChatAttachment,
   type OrchestrationV2Command,
+  type ProviderInstanceId,
 } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import { rpcAuthorizationError } from "../auth/RpcAuthorization.ts";
 import * as ServerConfig from "../config.ts";
+import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 
 import * as AttachmentClaims from "./AttachmentClaims.ts";
-import { isProviderSignOutPrompt } from "./CommandPolicy.ts";
+import { isNativeMaintenanceCommand, isProviderSignOutPrompt } from "./CommandPolicy.ts";
 import * as ThreadLaunch from "./ThreadLaunchService.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
 
@@ -124,6 +131,91 @@ export const withQueuedAttachmentsOnSignOutText = Effect.fn(
   return { ...command, attachments };
 });
 
+const shouldHoldClientSendForUsagePace = Effect.fn(
+  "ThreadMessageIntake.shouldHoldClientSendForUsagePace",
+)(function* (input: {
+  readonly instanceId: ProviderInstanceId | undefined;
+  readonly model: string | null | undefined;
+  readonly priority: number;
+}) {
+  const maybeRegistry = yield* Effect.serviceOption(ProviderRegistry);
+  const maybeSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+  if (Option.isNone(maybeRegistry) || Option.isNone(maybeSettings)) return false;
+  const providers = yield* maybeRegistry.value.getProviders.pipe(
+    Effect.catchCause(() => Effect.succeed([])),
+  );
+  const paceSettings = yield* maybeSettings.value.getSettings.pipe(
+    Effect.map((settings) => ({
+      usagePaceGateEnabled: settings.usagePaceGateEnabled ?? true,
+      usagePaceCaps: settings.usagePaceCaps ?? DEFAULT_USAGE_PACE_CAPS,
+    })),
+    Effect.catchCause(() =>
+      Effect.succeed({
+        usagePaceGateEnabled: true,
+        usagePaceCaps: DEFAULT_USAGE_PACE_CAPS,
+      }),
+    ),
+  );
+  const nowMs = yield* Clock.currentTimeMillis;
+  return (
+    evaluateUsagePaceGate({
+      providers,
+      instanceId: input.instanceId,
+      model: input.model,
+      priority: input.priority,
+      nowMs,
+      settings: paceSettings,
+    }).status === "hold"
+  );
+});
+
+const withUsagePaceGate = Effect.fn("ThreadMessageIntake.withUsagePaceGate")(function* (
+  incoming: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
+) {
+  // Never trust a client-supplied hold flag; the server computes it below.
+  const { holdForUsagePace: _ignored, ...command } = incoming;
+  if (
+    command.createdBy !== "user" ||
+    (command.creationSource !== "web" && command.creationSource !== "mobile") ||
+    command.bypassUsagePace === true ||
+    command.scheduledTaskId !== undefined ||
+    command.freshContext === true ||
+    command.guestMessageId !== undefined ||
+    command.manualContinuationOfRunId !== undefined ||
+    command.idleCompaction !== undefined ||
+    command.notification !== undefined ||
+    command.delegatedCompletion !== undefined ||
+    command.steerFollowUpOfRunId !== undefined ||
+    command.dispatchMode.type === "steer_active" ||
+    command.dispatchMode.type === "restart_active" ||
+    command.deliveryIntent === "steer" ||
+    command.deliveryIntent === "restart" ||
+    isNativeMaintenanceCommand(command)
+  ) {
+    return command;
+  }
+  const maybeRegistry = yield* Effect.serviceOption(ProviderRegistry);
+  const maybeSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+  if (Option.isNone(maybeRegistry) || Option.isNone(maybeSettings)) return command;
+  const threads = yield* ThreadManagement.ThreadManagementService;
+  if (
+    yield* threads
+      .hasReceipt(command.commandId)
+      .pipe(Effect.catchCause(() => Effect.succeed(false)))
+  ) {
+    return command;
+  }
+  const shell = yield* threads
+    .getThreadShell(command.threadId)
+    .pipe(Effect.catchCause(() => Effect.succeed(null)));
+  const hold = yield* shouldHoldClientSendForUsagePace({
+    instanceId: command.modelSelection?.instanceId ?? shell?.modelSelection.instanceId,
+    model: command.modelSelection?.model ?? shell?.modelSelection.model,
+    priority: shell?.priority ?? 0,
+  });
+  return hold ? { ...command, holdForUsagePace: true } : command;
+});
+
 /**
  * `sender.managesProviders` is whether the caller holds `providers:manage`. RPC authorization
  * has already checked every command whose payload shows a provider sign-out; a queued edit
@@ -135,7 +227,7 @@ export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(
 ) {
   const command =
     incoming.type === "message.dispatch"
-      ? yield* withGuestAttachments(incoming)
+      ? yield* withUsagePaceGate(yield* withGuestAttachments(incoming))
       : incoming.type === "queued-run.edit" && !sender.managesProviders
         ? yield* withQueuedAttachmentsOnSignOutText(incoming)
         : incoming;
@@ -297,9 +389,42 @@ export const sendToThread = Effect.fn("ThreadMessageIntake.sendToThread")(functi
 });
 
 export const launchThread = Effect.fn("ThreadMessageIntake.launchThread")(function* (
-  input: ThreadLaunch.ThreadLaunchInput,
+  incoming: ThreadLaunch.ThreadLaunchInput,
 ) {
   const launches = yield* ThreadLaunch.ThreadLaunchService;
+  const threads = yield* Effect.serviceOption(ThreadManagement.ThreadManagementService);
+  let input = incoming;
+  if (incoming.initialMessage !== undefined) {
+    const { holdForUsagePace: _ignored, ...cleanInitialMessage } = incoming.initialMessage;
+    let hold = false;
+    if (
+      incoming.createdBy === "user" &&
+      (incoming.creationSource === "web" || incoming.creationSource === "mobile") &&
+      cleanInitialMessage.bypassUsagePace !== true &&
+      cleanInitialMessage.scheduledTaskId === undefined &&
+      !isNativeMaintenanceCommand(cleanInitialMessage)
+    ) {
+      const existingShell =
+        incoming.reuseExistingThread === true &&
+        incoming.threadId !== undefined &&
+        Option.isSome(threads)
+          ? yield* threads.value
+              .getThreadShell(incoming.threadId)
+              .pipe(Effect.catchCause(() => Effect.succeed(null)))
+          : null;
+      hold = yield* shouldHoldClientSendForUsagePace({
+        instanceId: incoming.modelSelection.instanceId,
+        model: incoming.modelSelection.model,
+        priority: existingShell?.priority ?? 0,
+      });
+    }
+    input = {
+      ...incoming,
+      initialMessage: hold
+        ? { ...cleanInitialMessage, holdForUsagePace: true }
+        : cleanInitialMessage,
+    };
+  }
   yield* AttachmentClaims.validateAttachmentLimits(input.initialMessage?.attachments ?? []);
   if (!input.initialMessage?.attachments.some(AttachmentClaims.attachmentIsPendingUpload)) {
     return yield* launches.launch(input);

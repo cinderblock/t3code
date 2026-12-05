@@ -1,6 +1,7 @@
 import * as WorktreeBranchSync from "./WorktreeBranchSync.ts";
 import * as GuestShareService from "../guest/GuestShareService.ts";
 import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
+import * as UsagePaceQueueWorker from "./UsagePaceQueueWorker.ts";
 import * as ResetTriggerPacer from "../scheduling/ResetTriggerPacer.ts";
 import * as UsagePacePacer from "../scheduling/UsagePacePacer.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
@@ -463,7 +464,7 @@ export const layerProduction = Layer.mergeAll(
   GuestShareService.layer.pipe(
     Layer.provide(Layer.merge(layerOrchestratorProvided, layerCommandOutputHubProvided)),
   ),
-  UsageLimitRecoveryWorker.layer.pipe(
+  Layer.merge(UsageLimitRecoveryWorker.layer, UsagePaceQueueWorker.layer).pipe(
     Layer.provide(
       Layer.mergeAll(
         ProjectionStore.layer,

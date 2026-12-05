@@ -100,6 +100,8 @@ export interface ThreadLaunchInitialMessage {
   readonly context?: import("@t3tools/contracts").OrchestrationMessageContext | undefined;
   /** Ask the first run for a result as data matching this JSON Schema. */
   readonly outputSchema?: Readonly<Record<string, Schema.Json>> | undefined;
+  readonly bypassUsagePace?: boolean;
+  readonly holdForUsagePace?: boolean;
 }
 
 export interface ThreadLaunchInput {
@@ -1571,6 +1573,9 @@ const make = Effect.gen(function* () {
                 ...(input.initialMessage.outputSchema === undefined
                   ? {}
                   : { outputSchema: input.initialMessage.outputSchema }),
+                ...(input.initialMessage.holdForUsagePace === true
+                  ? { holdForUsagePace: true }
+                  : {}),
                 ...(input.generateTitle === true ? { titleSeed: input.title } : {}),
               };
         const claimDispatch =
@@ -1690,9 +1695,16 @@ const make = Effect.gen(function* () {
                 : yield* threads
                     .getThreadRecords(threadId, ["runs"], { runIds: [runId] })
                     .pipe(Effect.mapError(mapError(input, "update-thread", threadId)));
+            const acceptedRunForStatus = current?.runs.find((run) => run.id === runId);
+            const needsWorktreeForPaceHeldRun =
+              acceptedRunForStatus?.status === "queued" &&
+              acceptedRunForStatus.queueHoldReason === "usage_pace" &&
+              workspaceStrategy.type === "worktree" &&
+              current?.thread.worktreePath === null;
             if (
               current !== null &&
-              !current.runs.some((run) => run.id === runId && run.status === "preparing")
+              acceptedRunForStatus?.status !== "preparing" &&
+              !needsWorktreeForPaceHeldRun
             ) {
               return yield* releasePreparation(input.commandId);
             }
@@ -1750,7 +1762,7 @@ const make = Effect.gen(function* () {
                   : { linkOrigin: committedThread.linkOrigin }),
               },
               threadId,
-              runId,
+              needsWorktreeForPaceHeldRun ? null : runId,
             );
           }).pipe(Effect.onError(() => releasePreparation(input.commandId)));
         }

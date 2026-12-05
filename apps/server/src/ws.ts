@@ -1488,6 +1488,7 @@ export const layerWsRpc = (
         | FileSystem.FileSystem
         | ServerConfig.ServerConfig
         | ServerSettings.ServerSettingsService
+        | ProviderRegistry.ProviderRegistry
         | DocumentText.DocumentText
       >();
       const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
@@ -2320,6 +2321,9 @@ export const layerWsRpc = (
                                 ...(input.initialMessage.context === undefined
                                   ? {}
                                   : { context: input.initialMessage.context }),
+                                ...(input.initialMessage.bypassUsagePace === undefined
+                                  ? {}
+                                  : { bypassUsagePace: input.initialMessage.bypassUsagePace }),
                               },
                             }),
                         createdBy: "user",

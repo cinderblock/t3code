@@ -573,6 +573,17 @@ export interface OlderSettledThreadsListing {
   readonly counts: ReadonlyArray<OrchestrationV2OlderSettledCount>;
 }
 
+export interface ProjectionUsagePaceHeldRun {
+  readonly threadId: ThreadId;
+  readonly runId: RunId;
+  readonly priority: number;
+  readonly providerInstanceId: ProviderInstanceId;
+  readonly model: string;
+  readonly queueOrder: number;
+  readonly ordinal: number;
+  readonly requestedAt: string;
+}
+
 export interface ProjectionStoreV2Shape {
   readonly searchThreadStream: (
     input: OrchestrationV2SearchThreadInput,
@@ -893,6 +904,10 @@ export interface ProjectionStoreV2Shape {
   readonly getHeldQueuedRuns: (
     threadId: ThreadId,
   ) => Effect.Effect<ReadonlyArray<OrchestrationV2Run>, ProjectionStoreV2Error>;
+  readonly getUsagePaceHeldRuns: () => Effect.Effect<
+    ReadonlyArray<ProjectionUsagePaceHeldRun>,
+    ProjectionStoreV2Error
+  >;
   readonly getRecoveryThreadIds: (
     kind: ProjectionRecoveryKind,
     projects?: {
@@ -6947,6 +6962,83 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         Effect.mapError(controlReadError(threadId)),
       );
 
+    const getUsagePaceHeldRuns: ProjectionStoreV2Shape["getUsagePaceHeldRuns"] = () =>
+      sql<{
+        readonly thread_id: string;
+        readonly run_id: string;
+        readonly priority: number;
+        readonly provider_instance_id: string;
+        readonly model: string;
+        readonly queue_order: number;
+        readonly ordinal: number;
+        readonly requested_at: string;
+      }>`
+        SELECT
+          r.thread_id,
+          r.run_id,
+          COALESCE(CAST(json_extract(t.payload_json, '$.priority') AS INTEGER), 0) AS priority,
+          CASE
+            WHEN json_extract(m.payload_json, '$.followsThreadSelection') IS 1
+              THEN t.provider_instance_id
+            ELSE r.provider_instance_id
+          END AS provider_instance_id,
+          CASE
+            WHEN json_extract(m.payload_json, '$.followsThreadSelection') IS 1
+              THEN COALESCE(json_extract(t.payload_json, '$.modelSelection.model'), '')
+            ELSE COALESCE(
+              json_extract(r.payload_json, '$.modelSelection.model'),
+              json_extract(t.payload_json, '$.modelSelection.model'),
+              ''
+            )
+          END AS model,
+          COALESCE(CAST(json_extract(r.payload_json, '$.queuePosition') AS INTEGER), r.ordinal) AS queue_order,
+          r.ordinal,
+          COALESCE(json_extract(r.payload_json, '$.requestedAt'), '') AS requested_at
+        FROM orchestration_v2_projection_runs r
+        INNER JOIN orchestration_v2_projection_threads t ON t.thread_id = r.thread_id
+        LEFT JOIN orchestration_v2_projection_messages m
+          ON m.message_id = json_extract(r.payload_json, '$.userMessageId')
+        WHERE r.status = 'queued'
+          AND json_extract(r.payload_json, '$.queueHeld') IS 1
+          AND json_extract(r.payload_json, '$.queueHoldReason') = 'usage_pace'
+          AND t.archived_at IS NULL
+          AND t.deleted_at IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM orchestration_v2_projection_runs active
+            WHERE active.thread_id = r.thread_id
+              AND active.status IN ('preparing', 'starting', 'running', 'waiting')
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM orchestration_v2_projection_runs earlier
+            WHERE earlier.thread_id = r.thread_id
+              AND earlier.status = 'queued'
+              AND (
+                COALESCE(CAST(json_extract(earlier.payload_json, '$.queuePosition') AS INTEGER), earlier.ordinal)
+                  < COALESCE(CAST(json_extract(r.payload_json, '$.queuePosition') AS INTEGER), r.ordinal)
+                OR (
+                  COALESCE(CAST(json_extract(earlier.payload_json, '$.queuePosition') AS INTEGER), earlier.ordinal)
+                    = COALESCE(CAST(json_extract(r.payload_json, '$.queuePosition') AS INTEGER), r.ordinal)
+                  AND earlier.ordinal < r.ordinal
+                )
+              )
+          )
+        ORDER BY priority DESC, requested_at ASC, queue_order ASC, r.ordinal ASC
+      `.pipe(
+        Effect.map((rows) =>
+          rows.map((row): ProjectionUsagePaceHeldRun => ({
+            threadId: ThreadId.make(row.thread_id),
+            runId: RunId.make(row.run_id),
+            priority: Number(row.priority),
+            providerInstanceId: ProviderInstanceId.make(row.provider_instance_id),
+            model: row.model,
+            queueOrder: Number(row.queue_order),
+            ordinal: Number(row.ordinal),
+            requestedAt: row.requested_at,
+          })),
+        ),
+        Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
+      );
+
     const getMessageCount: ProjectionStoreV2Shape["getMessageCount"] = (threadId) =>
       sql<{
         count: number;
@@ -10331,6 +10423,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       getRun: readOnReader(getRun),
       canStartQueuedRun: readOnReader(canStartQueuedRun),
       getHeldQueuedRuns: readOnReader(getHeldQueuedRuns),
+      getUsagePaceHeldRuns: readOnReader(getUsagePaceHeldRuns),
       getPendingNativeUserInputs: readOnReader(getPendingNativeUserInputs),
       hasUnpairedRunInterruptRequest: readOnReader(hasUnpairedRunInterruptRequest),
       hasRunInterruptRequest: readOnReader(hasRunInterruptRequest),
