@@ -76,6 +76,12 @@ import {
 } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  ScheduledTasksUsageSummary,
+  ScheduledTaskUsageLabel,
+  useScheduledTaskUsage,
+  type ScheduledTaskUsageReadout,
+} from "./ScheduledTaskUsage";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
 import { usePaginatedBranches, useThreadSearch } from "../../state/queries";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
@@ -403,6 +409,7 @@ export function ScheduledTasksSettings(target: {
 }) {
   const setting = useSearchableSetting();
   const gt = useGT();
+  const usage = useScheduledTaskUsage();
   const { scope, environments, connectedEnvironments, environment } = useSettingsScope();
   const [editor, setEditor] = useState<{
     environmentId: EnvironmentId;
@@ -502,18 +509,24 @@ export function ScheduledTasksSettings(target: {
             </EmptyHeader>
           </Empty>
         ) : environments.length > 1 ? (
-          <ScheduledTaskEnvironmentList
-            environmentId={linkedEnvironmentId}
-            taskId={target.taskId}
-            onEdit={openForEdit}
-          />
+          <>
+            <ScheduledTasksUsageSummary readout={usage} />
+            <ScheduledTaskEnvironmentList
+              environmentId={linkedEnvironmentId}
+              taskId={target.taskId}
+              usage={usage}
+              onEdit={openForEdit}
+            />
+          </>
         ) : (
           <div className="space-y-8">
+            <ScheduledTasksUsageSummary readout={usage} />
             {environments.map((entry) => (
               <ScheduledTaskEnvironmentSection
                 key={entry.environmentId}
                 environment={entry}
                 taskId={linkedEnvironmentId === entry.environmentId ? target.taskId : undefined}
+                usage={usage}
                 onEdit={openForEdit}
               />
             ))}
@@ -544,10 +557,12 @@ const scheduledTasksListAtom = environmentAtomList("web-scheduled-tasks-list", (
 function ScheduledTaskEnvironmentList({
   environmentId,
   taskId,
+  usage,
   onEdit,
 }: {
   readonly environmentId: EnvironmentId | undefined;
   readonly taskId: ScheduledTaskId | undefined;
+  readonly usage: ScheduledTaskUsageReadout | null;
   readonly onEdit: (environmentId: EnvironmentId, task: ScheduledTask) => void;
 }) {
   const messages = useMessages();
@@ -629,6 +644,7 @@ function ScheduledTaskEnvironmentList({
                 environmentId={environment.environmentId}
                 task={task}
                 timeZone={timeZone}
+                usage={usage}
                 onEdit={() => onEdit(environment.environmentId, task)}
               />
             ))}
@@ -696,10 +712,12 @@ function ScheduledTaskEnvironmentSubtitle({
 function ScheduledTaskEnvironmentSection({
   environment,
   taskId,
+  usage,
   onEdit,
 }: {
   readonly environment: EnvironmentPresentation;
   readonly taskId?: ScheduledTaskId | undefined;
+  readonly usage: ScheduledTaskUsageReadout | null;
   readonly onEdit: (environmentId: EnvironmentId, task: ScheduledTask) => void;
 }) {
   const gt = useGT();
@@ -764,6 +782,7 @@ function ScheduledTaskEnvironmentSection({
                 environmentId={environment.environmentId}
                 task={task}
                 timeZone={tasksQuery.data?.timeZone}
+                usage={usage}
                 onEdit={() => onEdit(environment.environmentId, task)}
               />
             ))
@@ -809,11 +828,13 @@ function ScheduledTaskRow({
   environmentId,
   task,
   timeZone,
+  usage,
   onEdit,
 }: {
   readonly environmentId: EnvironmentId;
   readonly task: ScheduledTask;
   readonly timeZone: string | undefined;
+  readonly usage: ScheduledTaskUsageReadout | null;
   readonly onEdit: () => void;
 }) {
   const messages = useMessages();
@@ -900,6 +921,7 @@ function ScheduledTaskRow({
           {task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread" ? (
             <ScheduledTaskThreadLink environmentId={environmentId} threadId={task.threadId} />
           ) : null}
+          <ScheduledTaskUsageLabel readout={usage} environmentId={environmentId} taskId={task.id} />
           {task.lastRunError ? <span className="text-destructive">{task.lastRunError}</span> : null}
         </div>
       }

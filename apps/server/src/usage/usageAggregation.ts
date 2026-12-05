@@ -1,5 +1,8 @@
 // @effect-diagnostics globalDate:off
 import type {
+  ProjectId,
+  ScheduledTaskId,
+  UsageAttributionBucket,
   UsageBucket,
   UsageCategoryCost,
   UsageDay,
@@ -48,7 +51,15 @@ function makeDayFormatter(timeZone: string): (timestampMs: number) => string {
 const QUARTER_HOUR_MS = 15 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 
+interface BucketCell {
+  readonly day: string;
+  readonly hourStart: string;
+  readonly provider: string;
+  readonly source: string;
+}
+
 interface MutableBucket {
+  readonly cell: BucketCell;
   totals: { -readonly [K in keyof UsageTokenTotals]: number };
   costUsd: number;
   cacheSavingsUsd: number;
@@ -75,6 +86,22 @@ export interface AggregateOptions {
   readonly resolution?: UsageResolution;
   readonly sinceTimeMs?: number;
   readonly untilTimeMs?: number;
+  /** Where a record ran; when present, `finish` also splits usage by it. */
+  readonly attribute?: (record: UsageRecord) => RecordAttribution;
+}
+
+export interface RecordAttribution {
+  readonly projectId?: ProjectId;
+  readonly cwd?: string;
+  readonly scheduledTaskId?: ScheduledTaskId;
+}
+
+interface MutableAttribution {
+  readonly cell: BucketCell;
+  readonly attribution: RecordAttribution;
+  totalTokens: number;
+  costUsd: number;
+  records: number;
 }
 
 export function usageTimestampFilter(
@@ -169,6 +196,7 @@ export function canonicalModelFilter(
 
 export interface AggregateResult {
   readonly buckets: readonly UsageBucket[];
+  readonly attributionBuckets: readonly UsageAttributionBucket[];
   readonly duplicatesDropped: number;
   readonly outOfWindow: number;
 }
@@ -256,6 +284,7 @@ interface Contribution {
 /** Deduplicates across the whole scan; Claude copies records into resumed/forked transcripts. */
 export class UsageAggregator {
   readonly #buckets = new Map<string, MutableBucket>();
+  readonly #attributions = new Map<string, MutableAttribution>();
   readonly #seen = new Map<string, Contribution>();
   readonly #toDay: (timestampMs: number) => string;
   readonly #hourlyWindow: { readonly sinceTimeMs: number; readonly untilTimeMs: number } | null;
@@ -381,6 +410,38 @@ export class UsageAggregator {
         record.totals.outputTokens;
     }
     if (priced.costSource === "providerReported") bucket.providerReportedRecords += 1;
+    if (this.#options.attribute !== undefined) {
+      this.#attribute(bucket.cell, this.#options.attribute(record), record, priced.costUsd);
+    }
+  }
+
+  #attribute(
+    cell: BucketCell,
+    attribution: RecordAttribution,
+    record: UsageRecord,
+    costUsd: number,
+  ): void {
+    const key = [
+      cell.day,
+      cell.hourStart,
+      cell.provider,
+      cell.source,
+      attribution.projectId ?? "",
+      attribution.cwd ?? "",
+      attribution.scheduledTaskId ?? "",
+    ].join(" ");
+    let entry = this.#attributions.get(key);
+    if (entry === undefined) {
+      entry = { cell, attribution, totalTokens: 0, costUsd: 0, records: 0 };
+      this.#attributions.set(key, entry);
+    }
+    entry.totalTokens +=
+      record.totals.uncachedInputTokens +
+      record.totals.cachedInputTokens +
+      record.totals.cacheCreationTokens +
+      record.totals.outputTokens;
+    entry.costUsd += costUsd;
+    entry.records += 1;
   }
 
   // Aliases use the target's rate. Only an unpriced target goes through the provider's own rate naming.
@@ -418,6 +479,7 @@ export class UsageAggregator {
     let bucket = this.#buckets.get(key);
     if (bucket === undefined) {
       bucket = {
+        cell: { day, hourStart, provider, source },
         totals: { ...EMPTY_TOTALS },
         costUsd: 0,
         cacheSavingsUsd: 0,
@@ -487,8 +549,29 @@ export class UsageAggregator {
         a.model.localeCompare(b.model),
     );
 
+    const attributionBuckets: UsageAttributionBucket[] = [];
+    for (const {
+      cell,
+      attribution,
+      totalTokens,
+      costUsd,
+      records,
+    } of this.#attributions.values()) {
+      attributionBuckets.push({
+        day: cell.day as UsageDay,
+        ...(cell.hourStart === "" ? {} : { hourStart: cell.hourStart }),
+        provider: cell.provider as UsageBucket["provider"],
+        ...(cell.source === "" ? {} : { sourcePath: cell.source }),
+        ...attribution,
+        totalTokens,
+        costUsd: roundUsd(costUsd),
+        records,
+      });
+    }
+
     return {
       buckets,
+      attributionBuckets,
       duplicatesDropped: this.#duplicatesDropped,
       outOfWindow: this.#outOfWindow,
     };

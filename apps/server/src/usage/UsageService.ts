@@ -64,6 +64,7 @@ import {
   readPhysicalSourceId,
   readTranscriptRecords,
 } from "./usageTranscriptReader.ts";
+import { UsageAttributionSource } from "./UsageAttributionSource.ts";
 import {
   decodeScanCache,
   dedupeWithinFile,
@@ -185,6 +186,7 @@ export const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const settingsService = yield* ServerSettings.ServerSettingsService;
   const httpClient = yield* HttpClient.HttpClient;
+  const attributionSource = yield* UsageAttributionSource;
   const hostEnvironment = yield* HostProcess.Environment;
   const hostPlatform = yield* HostProcess.Platform;
   const hostScope = hostEnvironment[DESKTOP_HOST_SCOPE_ENV]?.trim();
@@ -1063,6 +1065,17 @@ export const make = Effect.gen(function* () {
 
     const summaryPricing = pricing();
 
+    // The breakdown is extra: the totals still answer when it cannot be read.
+    const attributionIndex = yield* attributionSource.load.pipe(
+      Effect.map(Option.some),
+      Effect.catchTags({
+        UsageAttributionReadError: (error) =>
+          Effect.logWarning("usage attribution unavailable", { cause: error.cause }).pipe(
+            Effect.as(Option.none()),
+          ),
+      }),
+    );
+
     const aggregator = new UsageAggregator({
       timeZone: input.timeZone,
       sinceDay: input.sinceDay,
@@ -1074,6 +1087,7 @@ export const make = Effect.gen(function* () {
       modelAliases,
       rateModel: (provider, model) => providerRateModels.get(provider)?.(model),
       ...(input.modelFilter === undefined ? {} : { modelFilter: input.modelFilter }),
+      ...(Option.isSome(attributionIndex) ? { attribute: attributionIndex.value.attribute } : {}),
     });
 
     let resolvedAny = false;
@@ -1247,6 +1261,14 @@ export const make = Effect.gen(function* () {
       scanDurationMs: Math.max(0, finishedAtMs - startedAtMs),
       ...(input.modelFilter === undefined ? {} : { modelFilter: input.modelFilter }),
       accessRequests: yield* accessRequests(settings).pipe(Effect.provideContext(readerContext)),
+      ...(Option.isSome(attributionIndex)
+        ? {
+            attribution: {
+              buckets: aggregated.attributionBuckets,
+              ...attributionIndex.value.labels(aggregated.attributionBuckets),
+            },
+          }
+        : {}),
     } satisfies UsageSummary;
     return { summary, fromMemory };
   });

@@ -85,6 +85,11 @@ import { UsageProviderChart } from "./UsageProviderChart";
 import { SpeedPremium, UsageModelDialog } from "./UsageModelDialog";
 import { UsageShareBar } from "./UsageShareBar";
 import {
+  MissingAttributionNotice,
+  ProjectUsageTable,
+  ScheduledTaskUsageTable,
+} from "./UsageAttributionTables";
+import {
   costTypeSegments,
   modelShare,
   sortModelsByTokens,
@@ -651,7 +656,7 @@ function UsageOverview({
   const gt = useGT();
   const locale = useLocale();
   const m = useMessages();
-  const [breakdown, setBreakdown] = useState<"model" | "time">("model");
+  const [breakdown, setBreakdown] = useState<"model" | "project" | "scheduled" | "time">("model");
   const shownHourly = shownWindow.resolution === "hour";
   const loading = usageLoading(showingKept, selectedEnvironments, refreshingUsage, hiddenProviders);
   // Copy the primitive; JSX reads of loading.partial would merge all derivations into one compiler cache
@@ -920,12 +925,21 @@ function UsageOverview({
             value={[breakdown]}
             onValueChange={(next) => {
               const value = next[0];
-              if (value === "model" || value === "time") setBreakdown(value);
+              if (
+                value === "model" ||
+                value === "project" ||
+                value === "scheduled" ||
+                value === "time"
+              ) {
+                setBreakdown(value);
+              }
             }}
           >
             {(
               [
                 { value: "model", label: gt("Model") },
+                { value: "project", label: gt("Project") },
+                { value: "scheduled", label: gt("Scheduled", { $context: "scheduled tasks" }) },
                 { value: "time", label: shownHourly ? gt("Hour") : gt("Day") },
               ] as const
             ).map((option) => (
@@ -936,7 +950,31 @@ function UsageOverview({
           </ToggleGroup>
         </div>
 
-        {breakdown === "model" ? (
+        {breakdown === "project" || breakdown === "scheduled" ? (
+          <MissingAttributionNotice
+            labels={selectedEnvironments.flatMap((environment) =>
+              merged.attribution.missingEnvironments.includes(environment.environmentId)
+                ? [environment.label]
+                : [],
+            )}
+          />
+        ) : null}
+
+        {breakdown === "project" ? (
+          <ProjectUsageTable
+            attribution={merged.attribution}
+            metric={metric}
+            periods={shownHourly ? hours : days}
+            loadingFigures={figureClass(loadingPartial)}
+          />
+        ) : breakdown === "scheduled" ? (
+          <ScheduledTaskUsageTable
+            attribution={merged.attribution}
+            metric={metric}
+            periods={shownHourly ? hours : days}
+            loadingFigures={figureClass(loadingPartial)}
+          />
+        ) : breakdown === "model" ? (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-right text-xs text-muted-foreground">

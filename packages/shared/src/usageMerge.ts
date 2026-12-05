@@ -1,6 +1,9 @@
 import {
   USAGE_MERGE_COMPATIBLE_SINCE,
   type EnvironmentId,
+  type ProjectId,
+  type ScheduledTaskId,
+  type UsageAttributionBucket,
   type UsageBucket,
   type UsageProviderKind,
   type UsageSource,
@@ -80,6 +83,56 @@ export interface SpeedCost {
   readonly premium: number;
 }
 
+export interface PeriodUsage {
+  readonly costUsd: number;
+  readonly totalTokens: number;
+}
+
+/** Shares are of everything the merge counted, so a slice reads as "% of usage". */
+export interface UsageShare extends PeriodUsage {
+  readonly costShare: number;
+  readonly tokenShare: number;
+}
+
+export interface ProjectUsageTotals extends UsageShare {
+  /** Distinct per environment: the same id on two environments is two projects. */
+  readonly key: string;
+  /** `directory` is a session T3 did not start, outside every T3 project. */
+  readonly kind: "project" | "directory" | "unknown";
+  readonly environmentId: EnvironmentId | null;
+  readonly environmentLabel: string | null;
+  readonly projectId: ProjectId | null;
+  /** Null for a project this environment no longer knows, and for unknown usage. */
+  readonly title: string | null;
+  readonly path: string | null;
+  readonly deleted: boolean;
+  readonly records: number;
+  readonly scheduled: PeriodUsage;
+  /** Keyed by `hourStart` in hourly windows, else by `day`. */
+  readonly byPeriod: ReadonlyMap<string, PeriodUsage>;
+}
+
+export interface ScheduledTaskUsageTotals extends UsageShare {
+  readonly key: string;
+  readonly environmentId: EnvironmentId;
+  readonly environmentLabel: string;
+  readonly taskId: ScheduledTaskId;
+  /** Null once the task is deleted. */
+  readonly title: string | null;
+  readonly projectTitle: string | null;
+  readonly records: number;
+  readonly byPeriod: ReadonlyMap<string, PeriodUsage>;
+}
+
+export interface MergedAttribution {
+  /** Sorted by tokens, most first. */
+  readonly projects: readonly ProjectUsageTotals[];
+  readonly scheduledTasks: readonly ScheduledTaskUsageTotals[];
+  readonly scheduledTotal: UsageShare;
+  /** Environments that counted usage but sent no breakdown (older servers, or a failed read). */
+  readonly missingEnvironments: readonly EnvironmentId[];
+}
+
 export interface UsageContractMismatch {
   readonly environmentId: EnvironmentId;
   readonly direction: "serverBehind" | "clientBehind";
@@ -103,6 +156,7 @@ export interface MergedUsage {
   readonly costQuality: CostQuality;
   readonly categoryCost: CategoryCost;
   readonly speedCost: SpeedCost;
+  readonly attribution: MergedAttribution;
   readonly duplicateSources: readonly string[];
   readonly contributingEnvironments: readonly EnvironmentId[];
   readonly contractMismatches: readonly UsageContractMismatch[];
@@ -251,6 +305,7 @@ function ownedContribution(
   sourceKey: (fingerprint: UsageSourceFingerprint) => string,
 ): {
   readonly buckets: readonly UsageBucket[];
+  readonly attributionBuckets: readonly UsageAttributionBucket[] | null;
   readonly sessionsByProvider: ReadonlyMap<UsageProviderKind, number>;
 } {
   const ownedProviders = new Set<UsageProviderKind>();
@@ -273,14 +328,16 @@ function ownedContribution(
       );
     }
   }
+  const owned = (bucket: UsageBucket | UsageAttributionBucket) =>
+    bucket.sourcePath === undefined
+      ? ownedProviders.has(bucket.provider)
+      : ownedSources.has(`${bucket.provider}\u0000${bucket.sourcePath}`);
   return {
     buckets: environment.summary.buckets.filter(
-      (bucket) =>
-        supplementalBuckets.has(bucket) ||
-        (bucket.sourcePath === undefined
-          ? ownedProviders.has(bucket.provider)
-          : ownedSources.has(`${bucket.provider}\u0000${bucket.sourcePath}`)),
+      (bucket) => supplementalBuckets.has(bucket) || owned(bucket),
     ),
+    // Supplemental cells from newer partial scans are left out: they carry no attribution.
+    attributionBuckets: environment.summary.attribution?.buckets.filter(owned) ?? null,
     sessionsByProvider,
   };
 }
@@ -321,6 +378,12 @@ const EMPTY_MERGED: MergedUsage = {
   },
   categoryCost: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, unsplit: 0 },
   speedCost: { standard: 0, fast: 0, ultrafast: 0, premium: 0 },
+  attribution: {
+    projects: [],
+    scheduledTasks: [],
+    scheduledTotal: { costUsd: 0, totalTokens: 0, costShare: 0, tokenShare: 0 },
+    missingEnvironments: [],
+  },
   duplicateSources: [],
   contributingEnvironments: [],
   contractMismatches: [],
@@ -412,9 +475,10 @@ export function mergeUsage(
     }
   >();
   const contributingEnvironments: EnvironmentId[] = [];
+  const attribution = makeAttributionAccumulator();
 
   for (const environment of current) {
-    const { buckets, sessionsByProvider } = ownedContribution(
+    const { buckets, attributionBuckets, sessionsByProvider } = ownedContribution(
       environment,
       ownerScanByFingerprint,
       supplementalBucketsByEnvironment.get(environment.environmentId) ?? new Set(),
@@ -422,6 +486,8 @@ export function mergeUsage(
       sourceKey,
     );
     if (buckets.length > 0) contributingEnvironments.push(environment.environmentId);
+    if (attributionBuckets !== null) attribution.add(environment, attributionBuckets);
+    else if (buckets.length > 0) attribution.missing(environment.environmentId);
 
     for (const [providerKind, providerSessions] of sessionsByProvider) {
       sessions += providerSessions;
@@ -617,8 +683,164 @@ export function mergeUsage(
       ...speedCost,
       standard: Math.max(0, costUsd - speedCost.fast - speedCost.ultrafast),
     },
+    attribution: attribution.finish(costUsd, totalTokens),
     duplicateSources: duplicates,
     contributingEnvironments,
     contractMismatches,
+  };
+}
+
+interface MutableUsage {
+  costUsd: number;
+  totalTokens: number;
+}
+
+function addUsage(target: MutableUsage, usage: PeriodUsage) {
+  target.costUsd += usage.costUsd;
+  target.totalTokens += usage.totalTokens;
+}
+
+function addPeriod(byPeriod: Map<string, MutableUsage>, bucket: UsageAttributionBucket) {
+  const period = bucket.hourStart ?? bucket.day;
+  const entry = byPeriod.get(period) ?? { costUsd: 0, totalTokens: 0 };
+  addUsage(entry, bucket);
+  byPeriod.set(period, entry);
+}
+
+type MutableProject = Omit<
+  ProjectUsageTotals,
+  "costShare" | "tokenShare" | "records" | "scheduled" | "byPeriod" | "costUsd" | "totalTokens"
+> &
+  MutableUsage & {
+    records: number;
+    readonly scheduled: MutableUsage;
+    readonly byPeriod: Map<string, MutableUsage>;
+  };
+
+type MutableTask = Omit<
+  ScheduledTaskUsageTotals,
+  "costShare" | "tokenShare" | "records" | "byPeriod" | "costUsd" | "totalTokens"
+> &
+  MutableUsage & { records: number; readonly byPeriod: Map<string, MutableUsage> };
+
+function emptyProject(
+  bucket: UsageAttributionBucket,
+  environment: EnvironmentUsage,
+  key: string,
+): MutableProject {
+  const counters = {
+    key,
+    records: 0,
+    costUsd: 0,
+    totalTokens: 0,
+    scheduled: { costUsd: 0, totalTokens: 0 },
+    byPeriod: new Map<string, MutableUsage>(),
+  };
+  if (bucket.projectId !== undefined) {
+    const label = environment.summary.attribution?.projects.find(
+      (project) => project.id === bucket.projectId,
+    );
+    return {
+      ...counters,
+      kind: "project",
+      environmentId: environment.environmentId,
+      environmentLabel: environment.label,
+      projectId: bucket.projectId,
+      title: label?.title ?? null,
+      path: label?.workspaceRoot ?? null,
+      deleted: label?.deleted === true,
+    };
+  }
+  const known = bucket.cwd !== undefined;
+  return {
+    ...counters,
+    kind: known ? "directory" : "unknown",
+    environmentId: known ? environment.environmentId : null,
+    environmentLabel: known ? environment.label : null,
+    projectId: null,
+    title: bucket.cwd ?? null,
+    path: bucket.cwd ?? null,
+    deleted: false,
+  };
+}
+
+function makeAttributionAccumulator() {
+  const projects = new Map<string, MutableProject>();
+  const tasks = new Map<string, MutableTask>();
+  const scheduledTotal: MutableUsage = { costUsd: 0, totalTokens: 0 };
+  const missingEnvironments: EnvironmentId[] = [];
+
+  const add = (environment: EnvironmentUsage, buckets: readonly UsageAttributionBucket[]) => {
+    const { environmentId } = environment;
+    for (const bucket of buckets) {
+      const key =
+        bucket.projectId !== undefined
+          ? JSON.stringify([environmentId, "project", bucket.projectId])
+          : bucket.cwd !== undefined
+            ? JSON.stringify([environmentId, "directory", bucket.cwd])
+            : "unknown";
+      let project = projects.get(key);
+      if (project === undefined) {
+        project = emptyProject(bucket, environment, key);
+        projects.set(key, project);
+      }
+      addUsage(project, bucket);
+      project.records += bucket.records;
+      addPeriod(project.byPeriod, bucket);
+      if (bucket.scheduledTaskId === undefined) continue;
+
+      addUsage(project.scheduled, bucket);
+      addUsage(scheduledTotal, bucket);
+      const taskKey = JSON.stringify([environmentId, bucket.scheduledTaskId]);
+      let task = tasks.get(taskKey);
+      if (task === undefined) {
+        const labels = environment.summary.attribution;
+        const label = labels?.scheduledTasks.find((entry) => entry.id === bucket.scheduledTaskId);
+        const taskProjectId = label?.projectId ?? bucket.projectId;
+        task = {
+          key: taskKey,
+          environmentId,
+          environmentLabel: environment.label,
+          taskId: bucket.scheduledTaskId,
+          title: label?.title ?? null,
+          projectTitle: labels?.projects.find((entry) => entry.id === taskProjectId)?.title ?? null,
+          records: 0,
+          costUsd: 0,
+          totalTokens: 0,
+          byPeriod: new Map(),
+        };
+        tasks.set(taskKey, task);
+      }
+      addUsage(task, bucket);
+      task.records += bucket.records;
+      addPeriod(task.byPeriod, bucket);
+    }
+  };
+
+  const finish = (costUsd: number, totalTokens: number): MergedAttribution => {
+    const share = (usage: MutableUsage) => ({
+      costShare: costUsd === 0 ? 0 : usage.costUsd / costUsd,
+      tokenShare: totalTokens === 0 ? 0 : usage.totalTokens / totalTokens,
+    });
+    const byTokens = (a: MutableUsage, b: MutableUsage) =>
+      b.totalTokens - a.totalTokens || b.costUsd - a.costUsd;
+    return {
+      projects: [...projects.values()]
+        .map((project) => ({ ...project, ...share(project) }))
+        .sort(byTokens),
+      scheduledTasks: [...tasks.values()]
+        .map((task) => ({ ...task, ...share(task) }))
+        .sort(byTokens),
+      scheduledTotal: { ...scheduledTotal, ...share(scheduledTotal) },
+      missingEnvironments,
+    };
+  };
+
+  return {
+    add,
+    missing: (environmentId: EnvironmentId) => {
+      missingEnvironments.push(environmentId);
+    },
+    finish,
   };
 }

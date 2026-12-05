@@ -2,6 +2,9 @@ import {
   USAGE_CONTRACT_VERSION,
   USAGE_MERGE_COMPATIBLE_SINCE,
   type EnvironmentId,
+  type ProjectId,
+  type ScheduledTaskId,
+  type UsageAttributionBucket,
   type UsageBucket,
   type UsageDay,
   type UsageProviderKind,
@@ -705,5 +708,83 @@ describe("mergeUsage", () => {
 
     expect(merged.sessions).toBe(1);
     expect(merged.providers[0]?.sessions).toBe(1);
+  });
+});
+
+describe("mergeUsage attribution", () => {
+  const cell = (overrides: Partial<UsageAttributionBucket>): UsageAttributionBucket => ({
+    day: "2026-08-07" as UsageDay,
+    provider: "claude",
+    sourcePath: "/home/a/.claude/projects",
+    totalTokens: 100,
+    costUsd: 1,
+    records: 1,
+    ...overrides,
+  });
+  const source = { provider: "claude" as const, hostId: "a", homePath: "/home/a/.claude/projects" };
+  const app = "project-app" as ProjectId;
+  const nightly = "scheduled-task:nightly" as ScheduledTaskId;
+
+  it("splits usage by project and task, with shares of everything counted", () => {
+    const withAttribution: UsageSummary = {
+      ...summary([bucket({ sourcePath: source.homePath, costUsd: 4 })], [source]),
+      attribution: {
+        buckets: [
+          cell({ projectId: app, totalTokens: 600, costUsd: 2 }),
+          cell({ projectId: app, scheduledTaskId: nightly, totalTokens: 300, costUsd: 1 }),
+          cell({
+            day: "2026-08-08" as UsageDay,
+            projectId: app,
+            scheduledTaskId: nightly,
+            totalTokens: 100,
+            costUsd: 0.5,
+          }),
+          cell({ cwd: "/tmp/scratch", totalTokens: 160, costUsd: 0.5 }),
+          // Another directory's reading of the same provider is not this environment's to count.
+          cell({ sourcePath: "/elsewhere", projectId: app, totalTokens: 9999 }),
+        ],
+        projects: [{ id: app, title: "App", workspaceRoot: "/home/a/app" }],
+        scheduledTasks: [{ id: nightly, title: "Nightly", projectId: app }],
+      },
+    };
+
+    const { attribution } = mergeUsage(
+      [environment("local", withAttribution)],
+      USAGE_CONTRACT_VERSION,
+    );
+
+    expect(attribution.missingEnvironments).toEqual([]);
+    expect(attribution.projects.map((project) => [project.title, project.totalTokens])).toEqual([
+      ["App", 1000],
+      ["/tmp/scratch", 160],
+    ]);
+    const [project] = attribution.projects;
+    expect(project).toMatchObject({
+      kind: "project",
+      costUsd: 3.5,
+      costShare: 3.5 / 4,
+      tokenShare: 1000 / 1160,
+      scheduled: { totalTokens: 400, costUsd: 1.5 },
+    });
+    expect(project?.byPeriod.get("2026-08-08")).toEqual({ totalTokens: 100, costUsd: 0.5 });
+    expect(attribution.projects[1]?.kind).toBe("directory");
+    expect(attribution.scheduledTasks).toEqual([
+      expect.objectContaining({
+        title: "Nightly",
+        projectTitle: "App",
+        totalTokens: 400,
+        tokenShare: 400 / 1160,
+      }),
+    ]);
+    expect(attribution.scheduledTotal).toMatchObject({ totalTokens: 400, costUsd: 1.5 });
+  });
+
+  it("names environments that counted usage without sending a breakdown", () => {
+    const { attribution } = mergeUsage(
+      [environment("old-server", summary([bucket({ sourcePath: source.homePath })], [source]))],
+      USAGE_CONTRACT_VERSION,
+    );
+    expect(attribution.missingEnvironments).toEqual(["old-server"]);
+    expect(attribution.projects).toEqual([]);
   });
 });

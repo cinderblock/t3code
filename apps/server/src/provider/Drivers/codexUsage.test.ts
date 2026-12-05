@@ -60,6 +60,24 @@ describe("parseCodexLine", () => {
       },
     });
 
+  it("carries the session's working directory onto its usage", () => {
+    const state = initialCodexScanState();
+    parseCodexLine(
+      JSON.stringify({
+        type: "session_meta",
+        timestamp: "2026-08-01T05:17:41.289Z",
+        payload: {
+          type: "session_meta",
+          id: "019fbbc1-b12c-7360-a685-28c181f0025f",
+          cwd: "/home/theo/project",
+        },
+      }),
+      state,
+    );
+    parseCodexLine(turnContext, state);
+    expect(parseCodexLine(tokenCount(100, 20, 10, 0), state)?.cwd).toBe("/home/theo/project");
+  });
+
   it("attributes usage to the model from the preceding turn context", () => {
     const state = initialCodexScanState();
     parseCodexLine(sessionMeta, state);

@@ -1,6 +1,12 @@
 import * as Schema from "effect/Schema";
 
-import { ForwardCompatibleArray, NonNegativeInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  ForwardCompatibleArray,
+  NonNegativeInt,
+  ProjectId,
+  ScheduledTaskId,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 
 /** Bump for incompatible UsageSummary changes; skipped unknown array variants need no bump. */
@@ -159,6 +165,45 @@ export const UsageAccessRequest = Schema.Struct({
 });
 export type UsageAccessRequest = typeof UsageAccessRequest.Type;
 
+/**
+ * One cell of usage split by where it ran: a T3 project (by its thread, or by working directory
+ * for sessions T3 did not start), else the bare working directory. Neither means unknown.
+ */
+export const UsageAttributionBucket = Schema.Struct({
+  day: UsageDay,
+  hourStart: Schema.optional(TrimmedNonEmptyString),
+  provider: UsageProviderKind,
+  sourcePath: Schema.optional(TrimmedNonEmptyString),
+  projectId: Schema.optional(ProjectId),
+  cwd: Schema.optional(TrimmedNonEmptyString),
+  scheduledTaskId: Schema.optional(ScheduledTaskId),
+  totalTokens: NonNegativeInt,
+  costUsd: Schema.Number,
+  records: NonNegativeInt,
+});
+export type UsageAttributionBucket = typeof UsageAttributionBucket.Type;
+
+/** Names for the ids in attribution buckets, including deleted projects and tasks. */
+export const UsageAttribution = Schema.Struct({
+  buckets: ForwardCompatibleArray(UsageAttributionBucket),
+  projects: Schema.Array(
+    Schema.Struct({
+      id: ProjectId,
+      title: Schema.String,
+      workspaceRoot: Schema.String,
+      deleted: Schema.optional(Schema.Literal(true)),
+    }),
+  ),
+  scheduledTasks: Schema.Array(
+    Schema.Struct({
+      id: ScheduledTaskId,
+      title: Schema.String,
+      projectId: ProjectId,
+    }),
+  ),
+});
+export type UsageAttribution = typeof UsageAttribution.Type;
+
 export const UsageSummary = Schema.Struct({
   contractVersion: Schema.Number,
   readAt: Schema.String,
@@ -173,6 +218,8 @@ export const UsageSummary = Schema.Struct({
   modelFilter: Schema.optional(UsageModelFilter),
   /** Absent from servers that read every provider without asking. */
   accessRequests: Schema.optional(ForwardCompatibleArray(UsageAccessRequest)),
+  /** Absent from servers that predate attribution, or when this server could not read it. */
+  attribution: Schema.optional(UsageAttribution),
 });
 export type UsageSummary = typeof UsageSummary.Type;
 
