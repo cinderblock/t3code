@@ -259,6 +259,12 @@ Why it matters: the catalog-drift gate can't be run locally on Windows, so drift
 
 ## Agent shells inherit a PATH too long for cmd, so the pre-commit hook can't find `vp`
 
+**Fixed 2026-12-04.** The entries were in the user PATH in the registry after all (80 of them).
+takkel's dotnet tests gave dotnet a fresh `DOTNET_CLI_HOME` each run, and dotnet's first run adds
+`<home>\.dotnet\tools` to the user PATH. takkel `53484d0` sets `DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=0`,
+and the 82 temp entries were removed from `HKCU\Environment\Path`. The running app keeps its old
+PATH until it restarts.
+
 On 2026-12-04, agent shells under the running desktop app had an 8,341-character PATH holding ~70
 `%TEMP%\takkel-dotnet-home-*\.dotnet\tools` entries. Neither the user nor the machine PATH in the
 registry has them, so they come from the app's own environment. `git commit` then fails in the
