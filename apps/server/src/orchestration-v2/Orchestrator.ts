@@ -8032,6 +8032,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     ) {
       dispatchMode = { type: "start_immediately" };
     }
+    // A steer or restart that later falls back to queueing still targets the running work,
+    // so usage pace never holds it.
+    const requestedIntoActiveRun =
+      dispatchMode.type === "steer_active" || dispatchMode.type === "restart_active";
     const freshContext = command.freshContext === true;
     // A result is asked of one whole turn, so a send that declares one never joins a running turn.
     // A run that continues one cut short still owes that run's result.
@@ -8420,6 +8424,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       !isNativeMaintenanceCommand(command);
     const holdForUsagePace =
       (command.holdForUsagePace === true || queuesBehindPaceHeld) &&
+      !requestedIntoActiveRun &&
+      steerWhenReadyRunId === undefined &&
+      queuedRunStop === undefined &&
       pendingMergeBackTransfers.length === 0;
     // A launch without a message prepares its worktree with no run to queue behind; a message
     // now would start in the project checkout and lose its turn when the worktree is bound.

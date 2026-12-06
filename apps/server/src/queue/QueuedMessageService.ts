@@ -1030,6 +1030,9 @@ const make = Effect.gen(function* () {
       attachments,
       ...(modelSelection !== undefined ? { modelSelection } : {}),
       dispatchMode: { type: "queue_after_active" },
+      // Delivery already passed this service's pace slot (or Send now overrode it); a pace-held
+      // run queue must not hold it again and strand the slot through its cooldown.
+      bypassUsagePace: true,
       createdBy,
       creationSource: "server",
     });

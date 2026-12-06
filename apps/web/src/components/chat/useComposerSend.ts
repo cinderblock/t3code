@@ -995,6 +995,7 @@ export function useComposerSend(input: ComposerSendInput) {
     }
     if (
       phase !== "running" &&
+      phase !== "connecting" &&
       !directAnnotation &&
       !detachedOverride &&
       submissionIntent !== "alternate" &&

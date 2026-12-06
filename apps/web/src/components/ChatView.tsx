@@ -3234,10 +3234,10 @@ export default function ChatView(props: ChatViewProps) {
     nowMs: paceNowMs,
     settings,
   });
+  // A send into a starting or running turn steers or follows it; pace never queues it.
+  const turnIsLive = phase === "running" || phase === "connecting";
   const isPaceHeld =
-    phase !== "running" &&
-    paceGateDecision.status === "hold" &&
-    paceGateDecision.reason === "over-pace";
+    !turnIsLive && paceGateDecision.status === "hold" && paceGateDecision.reason === "over-pace";
   const paceHoldReason =
     isPaceHeld && paceGateDecision.status === "hold" && paceGateDecision.reason === "over-pace"
       ? gt("Queue until {window} usage is under pace ({used}% vs {allowed}% allowed)", {
@@ -3247,7 +3247,7 @@ export default function ChatView(props: ChatViewProps) {
         })
       : null;
   const shouldHoldForPaceStable = useStableCallback((selection: ModelSelection | null) => {
-    if (phase === "running") return false;
+    if (turnIsLive) return false;
     const resolved = selection ?? activePaceSelection;
     const latestProviders =
       appAtomRegistry.get(serverEnvironment.providersValueAtom(environmentId)) ?? [];

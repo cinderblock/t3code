@@ -89,6 +89,9 @@ const sendContext = {
   interactionMode: "default" as const,
 };
 
+// A delivery already passed the queue's own pace slot, so a pace-held run queue must not hold it.
+const userDispatchesWithoutPaceBypass: string[] = [];
+
 const makeHarness = (options: {
   readonly providers: Ref.Ref<ReadonlyArray<ServerProvider>>;
   readonly dispatches: Queue.Queue<readonly [string, number]>;
@@ -98,6 +101,17 @@ const makeHarness = (options: {
   const threads = Layer.mock(ThreadManagement.ThreadManagementService)({
     dispatch: (command: OrchestrationV2ServerCommand) =>
       Clock.currentTimeMillis.pipe(
+        Effect.tap(() =>
+          Effect.sync(() => {
+            if (
+              command.type === "message.dispatch" &&
+              command.createdBy === "user" &&
+              command.bypassUsagePace !== true
+            ) {
+              userDispatchesWithoutPaceBypass.push(command.messageId);
+            }
+          }),
+        ),
         Effect.flatMap((nowMs) =>
           Queue.offer(options.dispatches, [
             command.type === "message.dispatch" ? command.messageId : command.type,
@@ -251,6 +265,7 @@ it.effect(
         // Only ONE low-priority message dispatches; the second waits on the 5-minute cooldown!
         assert.strictEqual((yield* Queue.take(dispatches))[0], "msg-low-pace");
         assert.strictEqual(yield* Queue.size(dispatches), 0);
+        assert.deepStrictEqual(userDispatchesWithoutPaceBypass, []);
       }).pipe(Effect.provide(layer));
     }),
 );

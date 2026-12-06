@@ -916,4 +916,72 @@ describe("Orchestrator + ProjectionStore pace-held queue integration", () => {
         assert.isFalse(afterResume.runs.some((run) => run.queueHoldReason !== undefined));
       }).pipe(Effect.provide(makeOrchestratorLayer())),
   );
+
+  it.effect("never pace-holds a steer parked for a starting run behind a pace-held queue", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = ThreadId.make("thread-parked-steer");
+
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("create-parked-steer"),
+        threadId,
+        projectId: ProjectId.make("project-parked-steer"),
+        title: "Parked steer",
+        modelSelection: MODEL_SELECTION,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+      for (const index of [1, 2]) {
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make(`parked-steer-hold-${index}`),
+          threadId,
+          messageId: MessageId.make(`msg-parked-${index}`),
+          text: `Held ${index}`,
+          attachments: [],
+          holdForUsagePace: true,
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "user",
+          creationSource: "web",
+        });
+      }
+      const held = yield* orchestrator.getThreadProjection(threadId);
+      const head = held.runs.find((run) => run.userMessageId === "msg-parked-1")!;
+      yield* orchestrator.dispatch({
+        type: "queued-run.start",
+        commandId: CommandId.make("parked-steer-start-head"),
+        threadId,
+        runId: head.id,
+      });
+      const started = yield* orchestrator.getThreadProjection(threadId);
+      assert.equal(started.runs.find((run) => run.id === head.id)?.status, "starting");
+
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("parked-steer"),
+        threadId,
+        messageId: MessageId.make("msg-parked-steer"),
+        text: "Steer the starting run",
+        attachments: [],
+        dispatchMode: { type: "steer_active", targetRunId: head.id },
+        deliveryIntent: "steer",
+        createdBy: "user",
+        creationSource: "web",
+      });
+
+      const after = yield* orchestrator.getThreadProjection(threadId);
+      const steer = after.runs.find((run) => run.userMessageId === "msg-parked-steer");
+      assert.equal(steer?.steerWhenReadyRunId, head.id);
+      assert.notEqual(steer?.queueHoldReason, "usage_pace");
+      assert.notEqual(steer?.queueHeld, true);
+      // The later message stays pace-held behind the run it was queued behind.
+      const second = after.runs.find((run) => run.userMessageId === "msg-parked-2");
+      assert.equal(second?.queueHoldReason, "usage_pace");
+    }).pipe(Effect.provide(makeOrchestratorLayer())),
+  );
 });
