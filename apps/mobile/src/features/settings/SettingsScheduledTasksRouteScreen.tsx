@@ -77,6 +77,12 @@ import { ScheduledTaskPromptField } from "./components/ScheduledTaskPromptField"
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
+import {
+  ScheduledTasksUsageSummary,
+  ScheduledTaskUsageLabel,
+  useScheduledTaskUsage,
+  type ScheduledTaskUsageReadout,
+} from "./ScheduledTaskUsage";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 import {
   changeDraftProject,
@@ -465,6 +471,7 @@ export function SettingsScheduledTasksRouteScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<ScheduledTaskRoutes>>();
   const insets = useSafeAreaInsets();
   const environmentMenu = useSettingsEnvironmentMenu();
+  const usage = useScheduledTaskUsage();
   const newTask = () => {
     if (visibleEnvironments.length === 0) return;
     resetEditor();
@@ -493,12 +500,14 @@ export function SettingsScheduledTasksRouteScreen() {
         contentContainerClassName="gap-5 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
+        {visibleEnvironments.length > 0 ? <ScheduledTasksUsageSummary readout={usage} /> : null}
         {visibleEnvironments.length > 0 ? (
           visibleEnvironments.map((environment) => (
             <EnvironmentTasks
               key={environment.environmentId}
               environment={environment}
               now={now}
+              usage={usage}
               projectIds={
                 selectedProjectKey === null
                   ? null
@@ -1598,11 +1607,13 @@ function WebhookScheduleDetails({
 function EnvironmentTasks({
   environment,
   now,
+  usage,
   projectIds,
   onEdit,
 }: {
   readonly environment: SettingsTarget;
   readonly now: number;
+  readonly usage: ScheduledTaskUsageReadout | null;
   readonly projectIds: readonly ProjectId[] | null;
   readonly onEdit: (task: ScheduledTask) => void;
 }) {
@@ -1712,6 +1723,11 @@ function EnvironmentTasks({
                       })
                     : describeSchedule(task, tasks.data?.timeZone, m, locale)}
               </Text>
+              <ScheduledTaskUsageLabel
+                readout={usage}
+                environmentId={environmentId}
+                taskId={task.id}
+              />
               {task.blockedByPolicy ? (
                 <Text className="text-sm text-foreground-muted" numberOfLines={2}>
                   {task.blockedByPolicy}

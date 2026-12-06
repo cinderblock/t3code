@@ -43,6 +43,11 @@ import { useUsage, type EnvironmentUsageStatus } from "../../state/usage";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { usageAxisDayLabel, usageAxisHourLabel } from "./usageAxisLabels";
 import { UsageAccessCard, type UsageAccessPrompt } from "./UsageAccessCard";
+import {
+  MissingAttributionNotice,
+  ProjectUsageSection,
+  ScheduledTaskUsageSection,
+} from "./UsageAttributionSections";
 import { UsageDailyChart } from "./UsageDailyChart";
 import { toggleUsageEnvironment } from "./usageEnvironmentSelection";
 import { useRefreshLimits } from "./UsageLimitsSection";
@@ -406,6 +411,23 @@ function UsageScreen(props: {
                         />
                         <CostSection merged={merged} wide={wide} />
                         <ModelsSection merged={merged} metric={metric} columns={wide ? 2 : 1} />
+                        <MissingAttributionNotice
+                          labels={merged.attribution.missingEnvironments.map(
+                            (id) =>
+                              environments.find((environment) => environment.environmentId === id)
+                                ?.label ?? id,
+                          )}
+                        />
+                        <ProjectUsageSection
+                          attribution={merged.attribution}
+                          metric={metric}
+                          periods={chartDays}
+                        />
+                        <ScheduledTaskUsageSection
+                          attribution={merged.attribution}
+                          metric={metric}
+                          periods={chartDays}
+                        />
                       </UsageUpdating>
                     </>
                   )}
