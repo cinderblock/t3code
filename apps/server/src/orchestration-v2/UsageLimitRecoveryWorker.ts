@@ -286,7 +286,10 @@ const makeSweep = Effect.gen(function* () {
           deferredUntilMs === null
             ? paceSlot.nextCheckAtMs
             : Math.min(deferredUntilMs, paceSlot.nextCheckAtMs);
-        if (paceSlot.accountKey !== null) {
+        if (
+          paceSlot.accountKey !== null &&
+          UsagePacePacer.isAccountContentionDeferral(paceSlot.reason)
+        ) {
           const previous = remainingPacePriorities.get(paceSlot.accountKey);
           remainingPacePriorities.set(
             paceSlot.accountKey,

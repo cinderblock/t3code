@@ -346,6 +346,84 @@ describe("usagePaceGate", () => {
     }
   });
 
+  it("treats needsUsageAccess and empty usage windows without probe failure as no-quota", () => {
+    const needsAccess = makeProvider({
+      driver: "grok",
+      instanceId: "grok-main",
+      usageLimits: {
+        checkedAt: iso(NOW - 60_000),
+        windows: [],
+        needsUsageAccess: true,
+      },
+    });
+    expect(
+      evaluateUsagePaceGate({
+        providers: [needsAccess],
+        instanceId: "grok-main",
+        priority: -1,
+        nowMs: NOW,
+        settings: DEFAULT_SETTINGS,
+      }),
+    ).toEqual({ status: "allow", reason: "no-quota" });
+
+    const emptyWindows = makeProvider({
+      usageLimits: {
+        checkedAt: iso(NOW - 60_000),
+        windows: [],
+      },
+    });
+    expect(
+      evaluateUsagePaceGate({
+        providers: [emptyWindows],
+        instanceId: "claude-main",
+        priority: -1,
+        nowMs: NOW,
+        settings: DEFAULT_SETTINGS,
+      }),
+    ).toEqual({ status: "allow", reason: "no-quota" });
+  });
+
+  it("separates accounts with the same email when workspaceId differs", () => {
+    const personal = {
+      ...makeProvider({
+        instanceId: "claude-personal",
+        email: "user@example.com",
+        usageLimits: {
+          checkedAt: iso(NOW - 60_000),
+          windows: [makeWindow({ id: "seven_day", kind: "weekly", usedPercent: 10 })],
+        },
+      }),
+      auth: { status: "authenticated", email: "user@example.com", workspaceId: "org-personal" },
+    } as unknown as ServerProvider;
+    const team = {
+      ...makeProvider({
+        instanceId: "claude-team",
+        email: "user@example.com",
+        usageLimits: {
+          checkedAt: iso(NOW - 30_000),
+          windows: [makeWindow({ id: "seven_day", kind: "weekly", usedPercent: 90 })],
+        },
+      }),
+      auth: { status: "authenticated", email: "user@example.com", workspaceId: "org-team" },
+    } as unknown as ServerProvider;
+
+    const personalAccount = resolvePaceAccount([personal, team], "claude-personal");
+    const teamAccount = resolvePaceAccount([personal, team], "claude-team");
+    expect(personalAccount?.accountKey).toBe("claudeAgent:user@example.com:org-personal");
+    expect(personalAccount?.instanceIds).toEqual(["claude-personal"]);
+    expect(teamAccount?.accountKey).toBe("claudeAgent:user@example.com:org-team");
+    expect(teamAccount?.instanceIds).toEqual(["claude-team"]);
+    expect(
+      evaluateUsagePaceGate({
+        providers: [personal, team],
+        instanceId: "claude-personal",
+        priority: -1,
+        nowMs: NOW,
+        settings: DEFAULT_SETTINGS,
+      }).status,
+    ).toBe("allow");
+  });
+
   it("respects restartedAt when computing even pace after a reset credit", () => {
     // 7-day window resets in 3.5 days, restarted 1 day ago -> elapsed since restart is 1 / 4.5 ≈ 22.2%.
     const provider = makeProvider({

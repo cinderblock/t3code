@@ -62,9 +62,9 @@ function makeProvider(input: {
     DateTime.makeUnsafe(input.checkedAtMs + 2.5 * 60 * 60_000),
   );
   return {
-    provider: ProviderDriverKind.make("codex"),
+    driver: ProviderDriverKind.make("codex"),
     instanceId: INSTANCE_ID,
-    label: "Codex",
+    displayName: "Codex",
     enabled: true,
     installed: true,
     version: "1.0.0",
@@ -93,7 +93,7 @@ function makeProvider(input: {
         },
       ],
     },
-  };
+  } as unknown as ServerProvider;
 }
 
 describe("ThreadMessageIntake usage pace holding", () => {
@@ -293,6 +293,96 @@ describe("ThreadMessageIntake usage pace holding", () => {
       assert.equal(capturedLaunches[1]?.initialMessage?.holdForUsagePace, undefined);
     }),
   );
+
+  it.effect(
+    "does not hold interactive sends on probeFailed or stale usage and refreshes usage in background",
+    () =>
+      Effect.gen(function* () {
+        yield* TestClock.setTime(BASE_TIME_MS);
+        const probeFailedProvider: ServerProvider = {
+          ...makeProvider({ checkedAtMs: BASE_TIME_MS - 60_000, weeklyUsedPercent: 65 }),
+          usageLimits: {
+            checkedAt: DateTime.formatIso(DateTime.makeUnsafe(BASE_TIME_MS - 60_000)),
+            windows: [],
+            unavailable: { reason: "probeFailed" },
+          },
+        };
+        const staleProvider = makeProvider({
+          checkedAtMs: BASE_TIME_MS - 2 * 60 * 60_000,
+          weeklyUsedPercent: 10,
+        });
+        const providersRef = yield* Ref.make<ReadonlyArray<ServerProvider>>([probeFailedProvider]);
+        const refreshes = yield* Ref.make(0);
+        const captured: OrchestrationV2ServerCommand[] = [];
+
+        const envLayer = Layer.mergeAll(
+          baseIntakeLayer,
+          Layer.mock(ProviderRegistry)({
+            getProviders: Ref.get(providersRef),
+            refreshUsageLimits: () => Ref.update(refreshes, (n) => n + 1),
+            streamChanges: Stream.never,
+          }),
+          Layer.mock(ThreadManagement.ThreadManagementService)({
+            hasReceipt: () => Effect.succeed(false),
+            getThreadShell: (threadId) =>
+              Effect.succeed({
+                id: threadId,
+                priority: 0,
+                modelSelection: MODEL_SELECTION,
+              } as never),
+            dispatch: (command) => {
+              captured.push(command);
+              return Effect.succeed({ sequence: 1, storedEvents: [] } as never);
+            },
+          }),
+        );
+
+        yield* Effect.gen(function* () {
+          yield* ThreadMessageIntake.dispatchCommand(
+            {
+              type: "message.dispatch",
+              commandId: CommandId.make("cmd-probe-failed"),
+              threadId: ThreadId.make("thread-normal"),
+              messageId: MessageId.make("msg-pf"),
+              text: "Should not hold on probe failure",
+              attachments: [],
+              dispatchMode: { type: "start_immediately" },
+              createdBy: "user",
+              creationSource: "web",
+            },
+            { managesProviders: true },
+          );
+
+          yield* Ref.set(providersRef, [staleProvider]);
+          yield* ThreadMessageIntake.dispatchCommand(
+            {
+              type: "message.dispatch",
+              commandId: CommandId.make("cmd-stale"),
+              threadId: ThreadId.make("thread-normal"),
+              messageId: MessageId.make("msg-stale"),
+              text: "Should not hold on stale snapshot",
+              attachments: [],
+              dispatchMode: { type: "start_immediately" },
+              createdBy: "user",
+              creationSource: "mobile",
+            },
+            { managesProviders: true },
+          );
+          yield* Effect.yieldNow;
+        }).pipe(Effect.provide(envLayer));
+
+        assert.equal(captured.length, 2);
+        assert.equal(
+          captured[0]?.type === "message.dispatch" ? captured[0].holdForUsagePace : undefined,
+          undefined,
+        );
+        assert.equal(
+          captured[1]?.type === "message.dispatch" ? captured[1].holdForUsagePace : undefined,
+          undefined,
+        );
+        assert.equal(yield* Ref.get(refreshes), 2);
+      }),
+  );
 });
 
 describe("UsagePaceQueueWorker", () => {
@@ -347,7 +437,7 @@ describe("UsagePaceQueueWorker", () => {
               }),
               Layer.mock(ProviderRegistry)({
                 getProviders: Ref.get(providersRef),
-                refreshInstance: () => Ref.get(providersRef),
+                refreshUsageLimits: () => Effect.void,
                 streamChanges: Stream.fromQueue(providerChanges),
               }),
               Layer.mock(ThreadManagement.ThreadManagementService)({
@@ -490,6 +580,83 @@ describe("UsagePaceQueueWorker", () => {
       }).pipe(Effect.provide(workerLayer));
     }),
   );
+
+  it.effect("backs off failed queued-run.start dispatches instead of spinning on every event", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(BASE_TIME_MS);
+      const events = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
+      const attempts = yield* Ref.make(0);
+      const underPace = makeProvider({
+        checkedAtMs: BASE_TIME_MS - 30_000,
+        weeklyUsedPercent: 30,
+      });
+
+      const workerLayer = UsagePaceQueueWorker.layer.pipe(
+        Layer.provide(
+          UsagePacePacer.layerWithActivity(() =>
+            Effect.succeed({ activeCount: 0, latestCompletedAtMs: null }),
+          ),
+        ),
+        Layer.provide(
+          Layer.mergeAll(
+            Scheduler.layer,
+            Layer.mock(ProjectionStore.ProjectionStoreV2)({
+              getUsagePaceHeldRuns: () =>
+                Effect.succeed([
+                  {
+                    threadId: ThreadId.make("thread-failing"),
+                    runId: RunId.make("run-failing"),
+                    priority: 0,
+                    providerInstanceId: INSTANCE_ID,
+                    model: "gpt-5.1-codex",
+                    queueOrder: 1,
+                    ordinal: 1,
+                    requestedAt: "2026-07-01T11:58:00.000Z",
+                  },
+                ]),
+            }),
+            Layer.mock(ProviderRegistry)({
+              getProviders: Effect.succeed([underPace]),
+              refreshUsageLimits: () => Effect.void,
+              streamChanges: Stream.never,
+            }),
+            Layer.mock(ThreadManagement.ThreadManagementService)({
+              dispatch: () =>
+                Ref.update(attempts, (n) => n + 1).pipe(
+                  Effect.andThen(Effect.fail(new Error("usage limit holds queue") as never)),
+                ),
+            }),
+            Layer.mock(Orchestrator.OrchestratorV2)({
+              streamDomainEvents: Stream.fromQueue(events),
+            }),
+            Layer.mock(ServerSettings.ServerSettingsService)({
+              getSettings: Effect.succeed({
+                usagePaceGateEnabled: true,
+                usagePaceCaps: { high: null, normal: 10, low: 0 },
+              } as never),
+              streamChanges: Stream.never,
+            }),
+          ),
+        ),
+      );
+
+      yield* Effect.gen(function* () {
+        yield* TestClock.adjust("5 seconds");
+        assert.equal(yield* Ref.get(attempts), 1);
+
+        // Unrelated run.updated events during the 60s backoff must not spin-retry.
+        yield* Queue.offer(events, { type: "run.updated" } as never);
+        yield* TestClock.adjust("20 seconds");
+        yield* Queue.offer(events, { type: "run.updated" } as never);
+        yield* TestClock.adjust("20 seconds");
+        assert.equal(yield* Ref.get(attempts), 1);
+
+        // After 60s backoff elapses, it retries once.
+        yield* TestClock.adjust("25 seconds");
+        assert.equal(yield* Ref.get(attempts), 2);
+      }).pipe(Effect.provide(workerLayer));
+    }),
+  );
 });
 
 describe("Orchestrator + ProjectionStore pace-held queue integration", () => {
@@ -627,6 +794,126 @@ describe("Orchestrator + ProjectionStore pace-held queue integration", () => {
 
         // UsagePaceQueueWorker must NOT see a stop-held run as a pace-held candidate.
         assert.deepEqual(yield* projections.getUsagePaceHeldRuns(), []);
+      }).pipe(Effect.provide(makeOrchestratorLayer())),
+  );
+
+  it.effect(
+    "converts stop-held runs to pace-held on an over-pace send, keeps later sends FIFO, and resumes on queue.resume",
+    () =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const projections = yield* ProjectionStore.ProjectionStoreV2;
+        const threadId = ThreadId.make("thread-stop-fifo");
+
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make("create-stop-fifo"),
+          threadId,
+          projectId: ProjectId.make("project-stop-fifo"),
+          title: "Stop + FIFO",
+          modelSelection: MODEL_SELECTION,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          createdBy: "user",
+          creationSource: "web",
+        });
+
+        // Start run1, queue run2 behind it, then Stop -> run2 is stop-held (no queueHoldReason).
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("start-1"),
+          threadId,
+          messageId: MessageId.make("msg-1"),
+          text: "First",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "user",
+          creationSource: "web",
+        });
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("queue-2"),
+          threadId,
+          messageId: MessageId.make("msg-2"),
+          text: "Second queued",
+          attachments: [],
+          dispatchMode: { type: "queue_after_active" },
+          createdBy: "user",
+          creationSource: "web",
+        });
+        yield* orchestrator.dispatch({
+          type: "thread.stop",
+          commandId: CommandId.make("stop-1"),
+          threadId,
+        });
+        const afterStop = yield* orchestrator.getThreadProjection(threadId);
+        const run2Stopped = afterStop.runs.find((run) => run.userMessageId === "msg-2");
+        assert.equal(run2Stopped?.queueHeld, true);
+        assert.equal(run2Stopped?.queueHoldReason, undefined);
+
+        // User sends msg-3 while over pace -> run2 converts to usage_pace AND run3 is usage_pace.
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("over-pace-3"),
+          threadId,
+          messageId: MessageId.make("msg-3"),
+          text: "Third over pace",
+          attachments: [],
+          holdForUsagePace: true,
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "user",
+          creationSource: "web",
+        });
+
+        const afterOverPace = yield* orchestrator.getThreadProjection(threadId);
+        const run2Converted = afterOverPace.runs.find((run) => run.userMessageId === "msg-2");
+        const run3Held = afterOverPace.runs.find((run) => run.userMessageId === "msg-3");
+        assert.equal(run2Converted?.queueHeld, true);
+        assert.equal(run2Converted?.queueHoldReason, "usage_pace");
+        assert.equal(run3Held?.queueHeld, true);
+        assert.equal(run3Held?.queueHoldReason, "usage_pace");
+
+        // ProjectionStore now sees run2 (head of the converted queue) as eligible!
+        assert.deepEqual(
+          (yield* projections.getUsagePaceHeldRuns()).map((entry) => entry.runId),
+          [run2Converted!.id],
+        );
+
+        // User sends msg-4 (under pace, no bypassUsagePace) -> queues in FIFO behind pace-held queue.
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("under-pace-4"),
+          threadId,
+          messageId: MessageId.make("msg-4"),
+          text: "Fourth under pace",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "user",
+          creationSource: "web",
+        });
+        const afterFifo = yield* orchestrator.getThreadProjection(threadId);
+        const run4Queued = afterFifo.runs.find((run) => run.userMessageId === "msg-4");
+        assert.equal(run4Queued?.status, "queued");
+        assert.equal(run4Queued?.queueHeld, true);
+        assert.equal(run4Queued?.queueHoldReason, "usage_pace");
+
+        // queue.resume clears all pace holds and starts the head run (run2).
+        yield* orchestrator.dispatch({
+          type: "queue.resume",
+          commandId: CommandId.make("resume-all"),
+          threadId,
+        });
+        const afterResume = yield* orchestrator.getThreadProjection(threadId);
+        assert.equal(
+          afterResume.runs.find((run) => run.userMessageId === "msg-2")?.status,
+          "starting",
+        );
+        assert.isFalse(
+          afterResume.runs.some((run) => run.status === "queued" && run.queueHeld === true),
+        );
+        assert.isFalse(afterResume.runs.some((run) => run.queueHoldReason !== undefined));
       }).pipe(Effect.provide(makeOrchestratorLayer())),
   );
 });

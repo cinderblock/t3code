@@ -183,7 +183,6 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
       priority: thread?.priority ?? null,
       nowMs,
       settings,
-      pace: { restartsOnReset: settings.usagePaceRestartsOnReset },
     });
     return {
       ...base,

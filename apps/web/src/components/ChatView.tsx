@@ -3233,34 +3233,33 @@ export default function ChatView(props: ChatViewProps) {
     priority: activeThread?.priority ?? null,
     nowMs: paceNowMs,
     settings,
-    pace: { restartsOnReset: settings.usagePaceRestartsOnReset },
   });
-  const isPaceHeld = paceGateDecision.status === "hold";
+  const isPaceHeld =
+    phase !== "running" &&
+    paceGateDecision.status === "hold" &&
+    paceGateDecision.reason === "over-pace";
   const paceHoldReason =
-    paceGateDecision.status === "hold"
-      ? paceGateDecision.reason === "over-pace"
-        ? gt("Queue until {window} usage is under pace ({used}% vs {allowed}% allowed)", {
-            window: paceGateDecision.blockingWindow.label,
-            used: Math.round(paceGateDecision.blockingWindow.usedPercent),
-            allowed: Math.round(paceGateDecision.blockingWindow.allowedPercent),
-          })
-        : gt("Queue until fresh usage limits are available")
+    isPaceHeld && paceGateDecision.status === "hold" && paceGateDecision.reason === "over-pace"
+      ? gt("Queue until {window} usage is under pace ({used}% vs {allowed}% allowed)", {
+          window: paceGateDecision.blockingWindow.label,
+          used: Math.round(paceGateDecision.blockingWindow.usedPercent),
+          allowed: Math.round(paceGateDecision.blockingWindow.allowedPercent),
+        })
       : null;
   const shouldHoldForPaceStable = useStableCallback((selection: ModelSelection | null) => {
+    if (phase === "running") return false;
     const resolved = selection ?? activePaceSelection;
     const latestProviders =
       appAtomRegistry.get(serverEnvironment.providersValueAtom(environmentId)) ?? [];
-    return (
-      evaluateUsagePaceGate({
-        providers: latestProviders,
-        instanceId: resolved?.instanceId ?? activeThread?.runtime?.providerInstanceId ?? null,
-        model: resolved?.model ?? null,
-        priority: activeThread?.priority ?? null,
-        nowMs: Date.now(),
-        settings,
-        pace: { restartsOnReset: settings.usagePaceRestartsOnReset },
-      }).status === "hold"
-    );
+    const decision = evaluateUsagePaceGate({
+      providers: latestProviders,
+      instanceId: resolved?.instanceId ?? activeThread?.runtime?.providerInstanceId ?? null,
+      model: resolved?.model ?? null,
+      priority: activeThread?.priority ?? null,
+      nowMs: Date.now(),
+      settings,
+    });
+    return decision.status === "hold" && decision.reason === "over-pace";
   });
   const onQueueForPaceStable = useStableCallback(() => queueDraft({ type: "pace" }));
   const { onSend, captureDetachedSend } = useComposerSend({

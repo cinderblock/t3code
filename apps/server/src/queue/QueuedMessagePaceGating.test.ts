@@ -123,7 +123,7 @@ const makeHarness = (options: {
   const providers = Layer.mock(ProviderRegistry.ProviderRegistry)({
     getProviders: Ref.get(options.providers),
     streamChanges: Stream.never,
-    refreshInstance: () => Ref.get(options.providers),
+    refreshUsageLimits: () => Effect.void,
   });
   const settings = ServerSettings.layerTest({
     usagePaceGateEnabled: true,
@@ -309,7 +309,7 @@ it.effect("holds low-priority usage-limit auto-resumes when weekly usage is over
           Layer.mock(ProviderRegistry.ProviderRegistry)({
             getProviders: Ref.get(providers),
             streamChanges: Stream.never,
-            refreshInstance: () => Ref.get(providers),
+            refreshUsageLimits: () => Effect.void,
           }),
           Layer.mock(ThreadManagement.ThreadManagementService)({
             dispatch: (command) =>

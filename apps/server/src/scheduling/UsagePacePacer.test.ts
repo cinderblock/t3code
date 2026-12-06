@@ -76,10 +76,7 @@ const makeHarness = (options: {
         Layer.mock(ProviderRegistry)({
           getProviders: Ref.get(options.providers),
           streamChanges: Stream.never,
-          refreshInstance: () =>
-            Ref.update(options.refreshes, (n) => n + 1).pipe(
-              Effect.andThen(Ref.get(options.providers)),
-            ),
+          refreshUsageLimits: () => Ref.update(options.refreshes, (n) => n + 1),
         }),
         ServerSettings.layerTest({
           usagePaceGateEnabled: options.settings?.usagePaceGateEnabled ?? true,
@@ -269,4 +266,41 @@ it.effect("never releases on probe failure and restores state when a slot is rel
       assert.isTrue(reacquired.acquired);
     }).pipe(Effect.provide(makeHarness({ providers, activity, refreshes })));
   }),
+);
+
+it.effect(
+  "recordStart enforces cooldown after an override and contention helper excludes over-pace",
+  () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(START_MS);
+      const providers = yield* Ref.make<ReadonlyArray<ServerProvider>>([
+        makeProvider(makeLimits(START_MS - 30_000, 20, 20)),
+      ]);
+      const activity = yield* Ref.make<UsagePacePacer.AccountRunActivity>({
+        activeCount: 1,
+        latestCompletedAtMs: null,
+      });
+      const refreshes = yield* Ref.make(0);
+
+      assert.isFalse(UsagePacePacer.isAccountContentionDeferral("over-pace"));
+      assert.isFalse(UsagePacePacer.isAccountContentionDeferral("usage-unavailable"));
+      assert.isFalse(UsagePacePacer.isAccountContentionDeferral("usage-stale"));
+      assert.isTrue(UsagePacePacer.isAccountContentionDeferral("cooldown"));
+      assert.isTrue(UsagePacePacer.isAccountContentionDeferral("awaiting-fresh-usage"));
+      assert.isTrue(UsagePacePacer.isAccountContentionDeferral("priority-yield"));
+
+      yield* Effect.gen(function* () {
+        const pacer = yield* UsagePacePacer.UsagePacePacer;
+        yield* pacer.recordStart(INSTANCE_ID);
+        const immediate = yield* pacer.tryAcquire({
+          source: "queued-messages",
+          instanceId: INSTANCE_ID,
+          priority: -1,
+        });
+        assert.isFalse(immediate.acquired);
+        if (!immediate.acquired) {
+          assert.strictEqual(immediate.reason, "cooldown");
+        }
+      }).pipe(Effect.provide(makeHarness({ providers, activity, refreshes })));
+    }),
 );

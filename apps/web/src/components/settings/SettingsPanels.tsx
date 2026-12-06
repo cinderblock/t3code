@@ -2380,7 +2380,7 @@ export function ThreadsSettingsPanel() {
                     ? gt("At pace (0%)")
                     : value > 0
                       ? gt("+{percent}% ahead", { percent: value })
-                      : gt("{percent}% under", { percent: value });
+                      : gt("{percent}% under", { percent: Math.abs(value) });
               const capOptions: ReadonlyArray<number | null> = [
                 null,
                 -10,

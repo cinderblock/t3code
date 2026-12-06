@@ -1,6 +1,5 @@
-import { CommandId, type OrchestrationV2DomainEvent } from "@t3tools/contracts";
+import { CommandId, type OrchestrationV2DomainEvent, type RunId } from "@t3tools/contracts";
 import { routineSpan } from "@t3tools/shared/observability";
-import { resolvePaceAccount } from "@t3tools/shared/usagePaceGate";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -20,6 +19,7 @@ import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 
 const PACE_QUEUE_SOURCE = "pace-held-runs";
 const WORKTREE_WAIT_RECHECK_MS = 5_000;
+const RETRY_BACKOFF_MS = 60_000;
 
 const affectsPaceQueue = (event: OrchestrationV2DomainEvent) =>
   event.type.startsWith("thread.") ||
@@ -38,6 +38,7 @@ const makeSweep = Effect.gen(function* () {
     WorktreeSetupTracker.WorktreeSetupTracker,
   );
   const due = DueHint.make();
+  const retryBackoffUntilMs = new Map<RunId, number>();
 
   yield* forkParked(
     Stream.runForEach(orchestrator.streamDomainEvents, (event) =>
@@ -54,9 +55,15 @@ const makeSweep = Effect.gen(function* () {
     const readVersion = yield* due.version;
     const candidates = yield* projections.getUsagePaceHeldRuns();
     if (candidates.length === 0) {
+      retryBackoffUntilMs.clear();
       yield* pacePacer.setWaitingPriorities(PACE_QUEUE_SOURCE, new Map());
       yield* due.record(readVersion, Infinity, nowMs);
       return;
+    }
+
+    const activeRunIds = new Set(candidates.map((candidate) => candidate.runId));
+    for (const runId of retryBackoffUntilMs.keys()) {
+      if (!activeRunIds.has(runId)) retryBackoffUntilMs.delete(runId);
     }
 
     let acted = false;
@@ -69,6 +76,11 @@ const makeSweep = Effect.gen(function* () {
 
     const readyCandidates: Array<ProjectionStore.ProjectionUsagePaceHeldRun> = [];
     for (const candidate of candidates) {
+      const backoffUntil = retryBackoffUntilMs.get(candidate.runId);
+      if (backoffUntil !== undefined && nowMs < backoffUntil) {
+        noteDeferred(backoffUntil);
+        continue;
+      }
       if (
         Option.isSome(maybeWorktreeTracker) &&
         (yield* maybeWorktreeTracker.value.workspaceIsHeld(candidate.threadId))
@@ -79,18 +91,7 @@ const makeSweep = Effect.gen(function* () {
       readyCandidates.push(candidate);
     }
 
-    const providerList = yield* providers.getProviders;
     const waitingByAccount = new Map<string, number>();
-    for (const candidate of readyCandidates) {
-      const accountKey = resolvePaceAccount(providerList, candidate.providerInstanceId)?.accountKey;
-      if (accountKey === undefined) continue;
-      const prev = waitingByAccount.get(accountKey);
-      if (prev === undefined || candidate.priority > prev) {
-        waitingByAccount.set(accountKey, candidate.priority);
-      }
-    }
-    yield* pacePacer.setWaitingPriorities(PACE_QUEUE_SOURCE, waitingByAccount);
-
     for (const candidate of readyCandidates) {
       const slot = yield* pacePacer.tryAcquire({
         source: PACE_QUEUE_SOURCE,
@@ -100,6 +101,12 @@ const makeSweep = Effect.gen(function* () {
       });
       if (!slot.acquired) {
         noteDeferred(slot.nextCheckAtMs);
+        if (slot.accountKey !== null && UsagePacePacer.isAccountContentionDeferral(slot.reason)) {
+          const prev = waitingByAccount.get(slot.accountKey);
+          if (prev === undefined || candidate.priority > prev) {
+            waitingByAccount.set(slot.accountKey, candidate.priority);
+          }
+        }
         continue;
       }
       const started = yield* threads
@@ -122,9 +129,17 @@ const makeSweep = Effect.gen(function* () {
             ),
           ),
         );
-      if (started) acted = true;
+      if (started) {
+        retryBackoffUntilMs.delete(candidate.runId);
+        acted = true;
+      } else {
+        const retryAt = nowMs + RETRY_BACKOFF_MS;
+        retryBackoffUntilMs.set(candidate.runId, retryAt);
+        noteDeferred(retryAt);
+      }
     }
 
+    yield* pacePacer.setWaitingPriorities(PACE_QUEUE_SOURCE, waitingByAccount);
     if (acted) return;
     yield* due.record(readVersion, deferredUntilMs ?? Infinity, nowMs);
   });

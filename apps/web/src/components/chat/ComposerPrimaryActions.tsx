@@ -276,8 +276,8 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   const environmentIdentificationMode = useEnvironmentIdentificationMode();
   const shortcutModifiers = useShortcutModifierState();
   const modifierHeld = shortcutModifiers.metaKey || shortcutModifiers.ctrlKey;
-  const paceQueueActive = isPaceHeld && !isEditingQueuedMessage && !modifierHeld;
-  const paceBypassActive = isPaceHeld && !isEditingQueuedMessage && modifierHeld;
+  const paceQueueActive = isPaceHeld && !isRunning && !isEditingQueuedMessage && !modifierHeld;
+  const paceBypassActive = isPaceHeld && !isRunning && !isEditingQueuedMessage && modifierHeld;
   const isQueuing =
     !isEditingQueuedMessage &&
     resolveComposerDispatchMode({

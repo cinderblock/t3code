@@ -800,7 +800,16 @@ const make = Effect.gen(function* () {
     if (triggeredResetIds.size === 0) {
       yield* resetPacer.setWaitingPriority(QUEUED_RESET_PACER_SOURCE, null);
     }
-    yield* dispatchMessage(claimed);
+    const sent = yield* dispatchMessage(claimed);
+    if (sent) {
+      const instanceId =
+        claimed.sendContext.modelSelection?.instanceId ??
+        (yield* threads.getThreadShell(claimed.threadId).pipe(
+          Effect.map((shell) => shell?.providerInstanceId),
+          Effect.catchCause(() => Effect.undefined),
+        ));
+      yield* pacePacer.recordStart(instanceId);
+    }
     return yield* loadById(id);
   });
 
@@ -1063,7 +1072,9 @@ const make = Effect.gen(function* () {
       }
       return {
         outcome: "pace-deferred" as const,
-        accountKey: paceSlot.accountKey,
+        accountKey: UsagePacePacer.isAccountContentionDeferral(paceSlot.reason)
+          ? paceSlot.accountKey
+          : null,
       };
     }
     const paceToken = paceSlot.token;

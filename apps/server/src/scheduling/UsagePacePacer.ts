@@ -42,6 +42,19 @@ export type ReadAccountRunActivity = (
   sinceMs: number,
 ) => Effect.Effect<AccountRunActivity>;
 
+export type UsagePaceDeferralReason =
+  | "over-pace"
+  | "usage-unavailable"
+  | "usage-stale"
+  | "cooldown"
+  | "awaiting-fresh-usage"
+  | "priority-yield";
+
+/** True when a deferral is account-level contention (not model-specific over-pace or missing quota). */
+export function isAccountContentionDeferral(reason: UsagePaceDeferralReason): boolean {
+  return reason === "cooldown" || reason === "awaiting-fresh-usage" || reason === "priority-yield";
+}
+
 export type UsagePaceSlot =
   | {
       readonly acquired: true;
@@ -50,13 +63,7 @@ export type UsagePaceSlot =
     }
   | {
       readonly acquired: false;
-      readonly reason:
-        | "over-pace"
-        | "usage-unavailable"
-        | "usage-stale"
-        | "cooldown"
-        | "awaiting-fresh-usage"
-        | "priority-yield";
+      readonly reason: UsagePaceDeferralReason;
       readonly nextCheckAtMs: number;
       readonly accountKey: string | null;
     };
@@ -99,6 +106,8 @@ export class UsagePacePacer extends Context.Service<
       prioritiesByAccount: ReadonlyMap<string, number>,
     ) => Effect.Effect<void>;
     readonly tryAcquire: (input: UsagePaceAcquireInput) => Effect.Effect<UsagePaceSlot>;
+    /** Records an override start (e.g. Send now) so unattended work respects cooldown on this account. */
+    readonly recordStart: (instanceId: ProviderInstanceId | undefined) => Effect.Effect<void>;
     /** Undoes a slot whose dispatch never started a run, if no newer slot replaced it. */
     readonly release: (token: number) => Effect.Effect<void>;
   }
@@ -111,22 +120,26 @@ const makeSqlActivityReader = (sql: SqlClient.SqlClient): ReadAccountRunActivity
     }
     const sinceIso = DateTime.formatIso(DateTime.makeUnsafe(sinceMs));
     const read = Effect.gen(function* () {
-      const activeRows = yield* sql<{ readonly count: number }>`
-        SELECT COUNT(*) AS "count"
+      const rows = yield* sql<{
+        readonly active_count: number;
+        readonly latest_completed_at: string | null;
+      }>`
+        SELECT
+          COALESCE(SUM(CASE
+            WHEN status IN ('preparing', 'starting', 'running', 'waiting') THEN 1 ELSE 0
+          END), 0) AS "active_count",
+          MAX(CASE
+            WHEN status IN ('completed', 'failed', 'cancelled', 'interrupted', 'rolled_back')
+              AND completed_at IS NOT NULL
+              AND completed_at >= ${sinceIso}
+            THEN completed_at
+            ELSE NULL
+          END) AS "latest_completed_at"
         FROM orchestration_v2_projection_runs
-        WHERE status IN ('preparing', 'starting', 'running', 'waiting')
-          AND ${sql.in("provider_instance_id", [...instanceIds])}
+        WHERE ${sql.in("provider_instance_id", [...instanceIds])}
       `;
-      const completedRows = yield* sql<{ readonly latest: string | null }>`
-        SELECT MAX(completed_at) AS "latest"
-        FROM orchestration_v2_projection_runs
-        WHERE status IN ('completed', 'failed', 'cancelled')
-          AND completed_at IS NOT NULL
-          AND completed_at >= ${sinceIso}
-          AND ${sql.in("provider_instance_id", [...instanceIds])}
-      `;
-      const activeCount = Number(activeRows[0]?.count ?? 0);
-      const latestRaw = completedRows[0]?.latest ?? null;
+      const activeCount = Number(rows[0]?.active_count ?? 0);
+      const latestRaw = rows[0]?.latest_completed_at ?? null;
       const latestParsed = latestRaw === null ? Number.NaN : Date.parse(latestRaw);
       return {
         activeCount,
@@ -175,7 +188,7 @@ const makeWithActivity = Effect.fnUntraced(function* (
     if (nowMs - lastMs < minIntervalMs) return;
     refreshing.add(instanceId);
     refreshRequestedAt.set(instanceId, nowMs);
-    yield* Effect.suspend(() => providerRegistry.refreshInstance(instanceId)).pipe(
+    yield* Effect.suspend(() => providerRegistry.refreshUsageLimits(instanceId)).pipe(
       Effect.ignoreCause,
       Effect.ensuring(Effect.sync(() => refreshing.delete(instanceId))),
       Effect.forkIn(scope),
@@ -260,14 +273,17 @@ const makeWithActivity = Effect.fnUntraced(function* (
     }
 
     // decision.status === "allow" && decision.reason === "under-pace"
-    const accountKey = account!.accountKey;
+    if (account === null) {
+      return { acquired: true, token: null, accountKey: null } satisfies UsagePaceSlot;
+    }
+    const { accountKey, instanceIds } = account;
     const checkedAtMs = decision.checkedAtMs;
     const currentSnapshot = yield* Ref.get(state);
     const existing = currentSnapshot.accounts.get(accountKey);
     let activity: AccountRunActivity | null = null;
     if (existing !== undefined) {
       const cooldownEndsAtMs = existing.lastStartAtMs + USAGE_PACE_COOLDOWN_MS;
-      activity = yield* readActivity(account!.instanceIds, existing.lastStartAtMs);
+      activity = yield* readActivity(instanceIds, existing.lastStartAtMs);
       const allRunsSettled =
         activity.activeCount === 0 &&
         activity.latestCompletedAtMs !== null &&
@@ -349,6 +365,29 @@ const makeWithActivity = Effect.fnUntraced(function* (
     });
   });
 
+  const recordStart: UsagePacePacer["Service"]["recordStart"] = Effect.fnUntraced(
+    function* (instanceId) {
+      if (instanceId === undefined) return;
+      const providers = yield* providerRegistry.getProviders.pipe(
+        Effect.catchCause(() => Effect.succeed([])),
+      );
+      const account = resolvePaceAccount(providers, instanceId);
+      if (account === null) return;
+      const nowMs = yield* Clock.currentTimeMillis;
+      yield* Ref.update(state, (current) => {
+        const token = current.nextToken + 1;
+        const latest = current.accounts.get(account.accountKey);
+        const accounts = new Map(current.accounts);
+        accounts.set(account.accountKey, {
+          lastStartAtMs: nowMs,
+          token,
+          previousLastStartAtMs: latest?.lastStartAtMs ?? null,
+        });
+        return { ...current, accounts, nextToken: token };
+      });
+    },
+  );
+
   const release: UsagePacePacer["Service"]["release"] = Effect.fnUntraced(function* (token) {
     yield* Ref.update(state, (current) => {
       let changed = false;
@@ -369,7 +408,7 @@ const makeWithActivity = Effect.fnUntraced(function* (
     });
   });
 
-  return UsagePacePacer.of({ setWaitingPriorities, tryAcquire, release });
+  return UsagePacePacer.of({ setWaitingPriorities, tryAcquire, recordStart, release });
 });
 
 export const layer = Layer.effect(UsagePacePacer, makeWithActivity());

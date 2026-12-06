@@ -96,14 +96,14 @@ export function resolvePaceAccount(
   const target = providers.find((provider) => provider.instanceId === instanceId);
   if (target === undefined) return null;
   const email = target.auth?.email?.trim().toLowerCase();
-  const members = providers.filter(
-    (provider) =>
-      provider.instanceId === target.instanceId ||
-      (email !== undefined &&
-        email !== "" &&
-        provider.driver === target.driver &&
-        provider.auth?.email?.trim().toLowerCase() === email),
-  );
+  const workspaceId = target.auth?.workspaceId?.trim().toLowerCase();
+  const members = providers.filter((provider) => {
+    if (provider.instanceId === target.instanceId) return true;
+    if (email === undefined || email === "" || provider.driver !== target.driver) return false;
+    if (provider.auth?.email?.trim().toLowerCase() !== email) return false;
+    const memberWorkspaceId = provider.auth?.workspaceId?.trim().toLowerCase();
+    return workspaceId === memberWorkspaceId;
+  });
   const defined = members.flatMap((provider) =>
     provider.usageLimits === undefined ? [] : [provider.usageLimits],
   );
@@ -117,7 +117,11 @@ export function resolvePaceAccount(
     undefined,
   );
   return {
-    accountKey: email ? `${target.driver}:${email}` : String(target.instanceId),
+    accountKey: email
+      ? workspaceId
+        ? `${target.driver}:${email}:${workspaceId}`
+        : `${target.driver}:${email}`
+      : String(target.instanceId),
     driver: target.driver,
     instanceIds: members.map((member) => member.instanceId),
     limits,
@@ -215,17 +219,15 @@ export function evaluateUsagePaceGate(input: {
       ? { status: "hold", reason: "usage-unavailable", capPercent }
       : { status: "allow", reason: "no-quota" };
   }
-  if (limits.unavailable?.reason === "unsupported") {
+  if (limits.unavailable?.reason === "unsupported" || limits.needsUsageAccess === true) {
     return { status: "allow", reason: "no-quota" };
   }
-  if (limits.unavailable?.reason === "probeFailed" || limits.needsUsageAccess === true) {
+  if (limits.unavailable?.reason === "probeFailed") {
     return { status: "hold", reason: "usage-unavailable", capPercent };
   }
   const windows = selectPaceGateWindows(account.driver, limits, input.model);
   if (windows.length === 0) {
-    return limits.windows.length === 0
-      ? { status: "hold", reason: "usage-unavailable", capPercent }
-      : { status: "allow", reason: "no-quota" };
+    return { status: "allow", reason: "no-quota" };
   }
   const checkedAtMs = Date.parse(limits.checkedAt);
   const maxAgeMs = input.maxUsageAgeMs ?? USAGE_PACE_MAX_AGE_MS;

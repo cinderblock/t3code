@@ -223,3 +223,20 @@ it("shows the pace-queue action when held over pace and swaps to Send now while 
     .element(screen.getByRole("button", { name: "Queue until under pace" }))
     .toBeVisible();
 });
+
+it("keeps active-run steering label and action even when isPaceHeld is passed", async () => {
+  const props = setup();
+  await using screen = await render(
+    <ComposerPrimaryActions
+      {...props}
+      isRunning
+      canSteer
+      followUpBehavior="steer"
+      hasSendableContent
+      isPaceHeld
+      paceHoldReason="Queue until Weekly usage is under pace (65% vs 60% allowed)"
+    />,
+  );
+
+  await expect.element(screen.getByRole("button", { name: "Steer message" })).toBeVisible();
+});

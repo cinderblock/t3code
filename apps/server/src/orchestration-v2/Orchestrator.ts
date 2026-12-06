@@ -8404,8 +8404,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ? latestRun
         : undefined;
     const pendingMergeBackTransfers = pendingMergeBackTransfersForThread(projection);
+    const hasPaceHeldQueue = projection.runs.some(
+      (candidate) =>
+        candidate.status === "queued" &&
+        candidate.queueHeld === true &&
+        candidate.queueHoldReason === "usage_pace",
+    );
+    const queuesBehindPaceHeld =
+      hasPaceHeldQueue &&
+      command.createdBy === "user" &&
+      command.bypassUsagePace !== true &&
+      command.scheduledTaskId === undefined &&
+      command.steerFollowUpOfRunId === undefined &&
+      command.manualContinuationOfRunId === undefined &&
+      !isNativeMaintenanceCommand(command);
     const holdForUsagePace =
-      command.holdForUsagePace === true && pendingMergeBackTransfers.length === 0;
+      (command.holdForUsagePace === true || queuesBehindPaceHeld) &&
+      pendingMergeBackTransfers.length === 0;
     // A launch without a message prepares its worktree with no run to queue behind; a message
     // now would start in the project checkout and lose its turn when the worktree is bound.
     if (
@@ -8466,7 +8481,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       (command.creationSource === "web" || command.creationSource === "mobile") &&
       command.scheduledTaskId === undefined;
     const heldRunsToRelease =
-      sentByUserFromClient && startsOrQueuesRun && !worktreeSetupUnresolved && !holdForUsagePace
+      sentByUserFromClient && startsOrQueuesRun && !worktreeSetupUnresolved
         ? projection.runs.filter(
             (run) =>
               run.status === "queued" &&
@@ -8485,7 +8500,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         runId: held.id,
         providerInstanceId: held.providerInstanceId,
         occurredAt: releasedAt,
-        payload: { ...clearQueueHoldReason(held), queueHeld: false },
+        payload: holdForUsagePace
+          ? { ...held, queueHeld: true, queueHoldReason: "usage_pace" as const }
+          : { ...clearQueueHoldReason(held), queueHeld: false },
       });
     }
     if (shouldQueue) {

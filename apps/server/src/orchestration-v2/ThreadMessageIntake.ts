@@ -157,16 +157,25 @@ const shouldHoldClientSendForUsagePace = Effect.fn(
     ),
   );
   const nowMs = yield* Clock.currentTimeMillis;
-  return (
-    evaluateUsagePaceGate({
-      providers,
-      instanceId: input.instanceId,
-      model: input.model,
-      priority: input.priority,
-      nowMs,
-      settings: paceSettings,
-    }).status === "hold"
-  );
+  const decision = evaluateUsagePaceGate({
+    providers,
+    instanceId: input.instanceId,
+    model: input.model,
+    priority: input.priority,
+    nowMs,
+    settings: paceSettings,
+  });
+  if (decision.status !== "hold") return false;
+  if (decision.reason === "over-pace") return true;
+  // Never block interactive sends on unreadable or stale usage; refresh in the background instead.
+  if (input.instanceId !== undefined) {
+    yield* Effect.suspend(() => maybeRegistry.value.refreshUsageLimits(input.instanceId)).pipe(
+      Effect.ignoreCause,
+      Effect.forkDetach,
+      Effect.asVoid,
+    );
+  }
+  return false;
 });
 
 const withUsagePaceGate = Effect.fn("ThreadMessageIntake.withUsagePaceGate")(function* (
