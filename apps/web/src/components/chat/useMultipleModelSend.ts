@@ -141,6 +141,10 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
         boundAttachmentIds(attachments, attachmentsSnapshot),
       );
       const title = deriveComposerSendTitle(sendSnapshot);
+      const organize =
+        draftId === null
+          ? undefined
+          : useComposerDraftStore.getState().getDraftSession(draftId)?.organize;
       clearComposerDraftContent(composerDraftTarget);
       if (currentRouteThreadKeyRef.current === routeThreadKey) {
         promptRef.current = "";
@@ -199,6 +203,8 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
                       branch,
                       worktreePath: null,
                       createdAt: createdAt,
+                      ...(organize?.priority == null ? {} : { priority: organize.priority }),
+                      ...(organize?.tags.length ? { tags: organize.tags } : {}),
                     },
                     prepareWorktree: {
                       projectCwd: project.workspaceRoot,

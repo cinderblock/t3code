@@ -51,7 +51,7 @@ import {
 import { AuthMcpClientAccess } from "./auth.ts";
 import { ChatAttachment } from "./chatAttachment.ts";
 import { ThreadGuestShare } from "./guestShare.ts";
-import { StoredThreadTags, ThreadTag } from "./threadTags.ts";
+import { StoredThreadTags, ThreadTag, ThreadTags } from "./threadTags.ts";
 import { ThreadTitleRegenerationOutcome } from "./threadTitle.ts";
 import { ThreadToolOverrides } from "./agentTools.ts";
 import {
@@ -3714,6 +3714,9 @@ export const OrchestrationV2Command = Schema.Union([
     branch: Schema.NullOr(GitRefName),
     worktreePath: Schema.NullOr(TrimmedNonEmptyString),
     toolOverrides: Schema.optional(ThreadToolOverrides),
+    /** Starts the thread at this priority; 0 is normal, like `thread.priority.set`. */
+    priority: Schema.optional(ThreadPriority),
+    tags: Schema.optional(ThreadTags),
     /** Only the server sets this; a client's thread.create never carries one. */
     linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
     /** Only the server sets this, with `linkOrigin`, for a linked environment's delegated task. */
@@ -4669,6 +4672,9 @@ export const OrchestrationV2ThreadLaunchInput = Schema.Struct({
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy,
+  /** Ignored when reusing an existing thread. Needs the server's `threadLaunchOrganize`. */
+  priority: Schema.optional(ThreadPriority),
+  tags: Schema.optional(ThreadTags),
   initialMessage: Schema.optional(
     Schema.Struct({
       messageId: Schema.optional(MessageId),

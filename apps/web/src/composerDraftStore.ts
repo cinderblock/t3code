@@ -422,6 +422,12 @@ const PersistedDraftThreadState = Schema.Struct({
     Schema.Struct({ url: Schema.String, branch: Schema.String }),
   ),
   worktreeRepositories: Schema.optionalKey(Schema.Array(Schema.String)),
+  organize: Schema.optionalKey(
+    Schema.Struct({
+      priority: Schema.NullOr(Schema.Number),
+      tags: Schema.Array(Schema.String),
+    }),
+  ),
   promotedTo: Schema.optionalKey(
     Schema.NullOr(
       Schema.Struct({
@@ -527,10 +533,18 @@ export interface DraftSessionState {
    * until the user chooses, which leaves the choice to the server's default.
    */
   worktreeRepositories?: ReadonlyArray<string>;
+  /** Priority and labels the thread starts with. Absent until the user sets one. */
+  organize?: DraftThreadOrganize;
   promotedTo?: ScopedThreadRef | null;
 }
 
 export type DraftThreadState = DraftSessionState;
+
+export interface DraftThreadOrganize {
+  /** null is normal, as on a thread. */
+  readonly priority: number | null;
+  readonly tags: ReadonlyArray<string>;
+}
 
 export interface DraftCheckoutPullRequest {
   readonly url: string;
@@ -643,6 +657,7 @@ interface ComposerDraftStoreState {
     projectRef: ScopedProjectRef,
     threadRef: ComposerThreadTarget,
   ) => void;
+  setDraftThreadOrganize: (threadRef: ComposerThreadTarget, organize: DraftThreadOrganize) => void;
   markDraftThreadPromoting: (threadRef: ComposerThreadTarget, promotedTo?: ScopedThreadRef) => void;
   finalizePromotedDraftThread: (threadRef: ComposerThreadTarget) => void;
   clearDraftThread: (threadRef: ComposerThreadTarget) => void;
@@ -1805,8 +1820,39 @@ function createDraftThreadState(
     ...(!projectChanged && existingThread?.worktreeRepositories !== undefined
       ? { worktreeRepositories: existingThread.worktreeRepositories }
       : {}),
+    ...(existingThread?.organize ? { organize: existingThread.organize } : {}),
     promotedTo: null,
   };
+}
+
+function normalizePersistedDraftThreadOrganize(value: unknown): {
+  organize?: DraftThreadOrganize;
+} {
+  if (!value || typeof value !== "object") return {};
+  const record = value as Record<string, unknown>;
+  const priority =
+    typeof record.priority === "number" &&
+    Number.isInteger(record.priority) &&
+    record.priority !== 0
+      ? record.priority
+      : null;
+  const tags = Array.isArray(record.tags)
+    ? record.tags.filter((tag): tag is string => typeof tag === "string" && tag.trim() !== "")
+    : [];
+  return priority === null && tags.length === 0 ? {} : { organize: { priority, tags } };
+}
+
+function draftThreadOrganizeEqual(
+  left: DraftThreadOrganize | undefined,
+  right: DraftThreadOrganize | undefined,
+): boolean {
+  if (left === right) return true;
+  if (left === undefined || right === undefined) return false;
+  return (
+    left.priority === right.priority &&
+    left.tags.length === right.tags.length &&
+    left.tags.every((tag, index) => tag === right.tags[index])
+  );
 }
 
 function worktreeRepositoriesEqual(
@@ -1868,6 +1914,7 @@ function draftThreadsEqual(left: DraftThreadState | undefined, right: DraftThrea
     left.workspaceExplicit === right.workspaceExplicit &&
     checkoutPullRequestsEqual(left.checkoutPullRequest, right.checkoutPullRequest) &&
     worktreeRepositoriesEqual(left.worktreeRepositories, right.worktreeRepositories) &&
+    draftThreadOrganizeEqual(left.organize, right.organize) &&
     scopedThreadRefsEqual(left.promotedTo, right.promotedTo)
   );
 }
@@ -2049,6 +2096,7 @@ function normalizePersistedDraftThreads(
               ),
             }
           : {}),
+        ...normalizePersistedDraftThreadOrganize(candidateDraftThread.organize),
         promotedTo,
       };
     }
@@ -2527,10 +2575,11 @@ export function partializeComposerDraftStoreState(
     if (!keptSessionKeys.has(threadKey)) {
       continue;
     }
-    const { worktreeRepositories, ...persistedDraftThread } = draftThread;
+    const { worktreeRepositories, organize, ...persistedDraftThread } = draftThread;
     persistedDraftThreadsByThreadKey[threadKey] = {
       ...persistedDraftThread,
       ...(worktreeRepositories ? { worktreeRepositories: [...worktreeRepositories] } : {}),
+      ...(organize ? { organize: { priority: organize.priority, tags: [...organize.tags] } } : {}),
     };
   }
   return {
@@ -2836,6 +2885,7 @@ function toHydratedDraftThreadState(
     ...(persistedDraftThread.worktreeRepositories
       ? { worktreeRepositories: persistedDraftThread.worktreeRepositories }
       : {}),
+    ...(persistedDraftThread.organize ? { organize: persistedDraftThread.organize } : {}),
     promotedTo: persistedDraftThread.promotedTo
       ? scopeThreadRef(
           persistedDraftThread.promotedTo.environmentId as EnvironmentId,
@@ -3130,6 +3180,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
                 : {}),
               ...(checkoutPullRequest ? { checkoutPullRequest } : {}),
               ...(worktreeRepositories ? { worktreeRepositories } : {}),
+              ...(existing.organize ? { organize: existing.organize } : {}),
               promotedTo: existing.promotedTo ?? null,
             };
             const isUnchanged =
@@ -3218,6 +3269,26 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               return state;
             }
             return removeDraftThreadReferences(state, threadKey);
+          });
+        },
+        setDraftThreadOrganize: (threadRef, organize) => {
+          const threadKey = resolveComposerDraftKey(get(), threadRef);
+          if (!threadKey) {
+            return;
+          }
+          set((state) => {
+            const existing = state.draftThreadsByThreadKey[threadKey];
+            if (!existing || draftThreadOrganizeEqual(existing.organize, organize)) {
+              return state;
+            }
+            const { organize: _previous, ...rest } = existing;
+            const isDefault = organize.priority === null && organize.tags.length === 0;
+            return {
+              draftThreadsByThreadKey: {
+                ...state.draftThreadsByThreadKey,
+                [threadKey]: isDefault ? rest : { ...rest, organize },
+              },
+            };
           });
         },
         markDraftThreadPromoting: (threadRef, promotedTo) => {

@@ -148,6 +148,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   threadPinReorder: Schema.optionalKey(Schema.Boolean),
   threadActiveReorder: Schema.optionalKey(Schema.Boolean),
   threadPriority: Schema.optionalKey(Schema.Boolean),
+  /** Fork: a launch takes `priority` and `tags`. Older servers silently drop them. */
+  threadLaunchOrganize: Schema.optionalKey(Schema.Boolean),
   threadBlocking: Schema.optionalKey(Schema.Boolean),
   /** Fork: projects carry labels. Older servers silently drop `labels` on update. */
   projectLabels: Schema.optionalKey(Schema.Boolean),

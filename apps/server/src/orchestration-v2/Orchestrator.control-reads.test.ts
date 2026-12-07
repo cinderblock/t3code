@@ -2459,9 +2459,14 @@ it.effect("stores thread priority, treating 0 as cleared", () =>
       interactionMode: "default",
       branch: null,
       worktreePath: null,
+      priority: 2,
+      tags: ["work", "work", "urgent"],
       createdBy: "user",
       creationSource: "web",
     });
+    const created = yield* projections.getThreadShell(threadId);
+    assert.equal(created?.priority, 2);
+    assert.deepEqual(created?.tags, ["work", "urgent"]);
     for (const [index, [priority, stored]] of (
       [
         [1, 1],

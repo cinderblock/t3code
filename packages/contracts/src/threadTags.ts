@@ -12,6 +12,9 @@ export const ThreadTag = TrimmedNonEmptyString.check(
 );
 export type ThreadTag = typeof ThreadTag.Type;
 
+/** A thread's whole tag set, as given when the thread is created. */
+export const ThreadTags = Schema.Array(ThreadTag).check(Schema.isMaxLength(32));
+
 /** Tags read back from storage or a peer. Lenient so a later tag rule never fails a whole thread. */
 export const StoredThreadTags = Schema.Array(Schema.String).pipe(
   Schema.catchDecoding(() => Effect.succeedSome([])),

@@ -5,11 +5,17 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { inboxPriorityGroup } from "@t3tools/client-runtime/state/thread-inbox";
-import { AuthOrchestrationOperateScope, type EnvironmentId, ThreadId } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  type EnvironmentId,
+  type ProjectId,
+  ThreadId,
+} from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { ClockIcon, Link2Icon, XIcon } from "lucide-react";
 
+import { type DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { useThreadActions } from "../../hooks/useThreadActions";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useServerConfigs, useThreadShell, useThreadShells } from "../../state/entities";
@@ -26,6 +32,7 @@ import {
 } from "./threadDetailsPanelStyles";
 
 const PRIORITY_BY_GROUP = { high: 1, normal: null, low: -1 } as const;
+const NO_LABELS: ReadonlyArray<string> = [];
 
 function reportFailure(title: string, result: AtomCommandResult<unknown, unknown>) {
   if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
@@ -93,18 +100,28 @@ function RelatedThreadRow(props: {
   );
 }
 
-/** Priority, what this thread waits on and blocks, and its own and its project's labels. */
+/**
+ * Priority, what this thread waits on and blocks, and its own and its project's labels. On a
+ * draft, priority and thread labels are kept on the draft and sent when it becomes a thread.
+ */
 export function ThreadDetailsOrganize(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
+  readonly projectId: ProjectId;
+  readonly draftId?: DraftId | undefined;
   readonly showPriority: boolean;
   readonly showDependencies: boolean;
   readonly showLabels: boolean;
 }) {
   const gt = useGT();
   const ref = scopeThreadRef(props.environmentId, props.threadId);
-  const thread = useThreadShell(ref);
-  const threads = useThreadShells(props.showDependencies);
+  const isDraft = props.draftId !== undefined;
+  const thread = useThreadShell(isDraft ? null : ref);
+  const draftOrganize = useComposerDraftStore((store) =>
+    props.draftId === undefined ? undefined : store.getDraftSession(props.draftId)?.organize,
+  );
+  const setDraftThreadOrganize = useComposerDraftStore((store) => store.setDraftThreadOrganize);
+  const threads = useThreadShells(props.showDependencies && !isDraft);
   const capabilities = useServerConfigs().get(props.environmentId)?.environment.capabilities;
   const canOperate = useEnvironmentsWithScope(
     [{ environmentId: props.environmentId }],
@@ -112,13 +129,19 @@ export function ThreadDetailsOrganize(props: {
   ).has(props.environmentId);
   const { setThreadPriority, setThreadLabel, blockThread, unblockThread } = useThreadActions();
   const projectLabels = useProjectGroupLabels(
-    thread ? scopeProjectRef(props.environmentId, thread.projectId) : null,
+    scopeProjectRef(props.environmentId, thread?.projectId ?? props.projectId),
   );
-  if (thread === null) return null;
+  if (!isDraft && thread === null) return null;
 
-  const showPriority = props.showPriority && capabilities?.threadPriority === true;
-  const showDependencies = props.showDependencies && capabilities?.threadBlocking === true;
+  // A draft's priority and labels ride on its launch, which older servers would drop.
+  const launchOrganize = !isDraft || capabilities?.threadLaunchOrganize === true;
+  const showPriority =
+    props.showPriority && capabilities?.threadPriority === true && launchOrganize;
+  const showDependencies =
+    !isDraft && props.showDependencies && capabilities?.threadBlocking === true;
   const showLabels = props.showLabels && projectLabels.supported;
+  const showThreadLabels = showLabels && launchOrganize;
+  if (!showPriority && !showDependencies && !showLabels) return null;
   const blocking = showDependencies
     ? threads.filter(
         (other) =>
@@ -127,8 +150,40 @@ export function ThreadDetailsOrganize(props: {
           other.archivedAt === null,
       )
     : [];
-  const priorityGroup = inboxPriorityGroup(thread.priority);
-  const threadLabels = thread.tags ?? [];
+  const priorityGroup = inboxPriorityGroup(
+    isDraft ? (draftOrganize?.priority ?? null) : thread?.priority,
+  );
+  const threadLabels = (isDraft ? draftOrganize?.tags : thread?.tags) ?? NO_LABELS;
+  const setPriority = (priority: number | null) => {
+    if (props.draftId !== undefined) {
+      setDraftThreadOrganize(props.draftId, { priority, tags: threadLabels });
+      return;
+    }
+    void setThreadPriority(ref, priority).then((result) =>
+      reportFailure(gt`Failed to set thread priority`, result),
+    );
+  };
+  const setThreadLabels = (labels: ReadonlyArray<string>) => {
+    if (props.draftId !== undefined) {
+      setDraftThreadOrganize(props.draftId, {
+        priority: draftOrganize?.priority ?? null,
+        tags: labels,
+      });
+      return;
+    }
+    for (const label of threadLabels) {
+      if (labels.includes(label)) continue;
+      void setThreadLabel(ref, label, false).then((result) =>
+        reportFailure(gt`Failed to remove thread label`, result),
+      );
+    }
+    for (const label of labels) {
+      if (threadLabels.includes(label)) continue;
+      void setThreadLabel(ref, label, true).then((result) =>
+        reportFailure(gt`Failed to add thread label`, result),
+      );
+    }
+  };
 
   return (
     <ThreadDetailsSection
@@ -148,9 +203,7 @@ export function ThreadDetailsOrganize(props: {
               onValueChange={(next) => {
                 const value = next[0];
                 if (value !== "high" && value !== "normal" && value !== "low") return;
-                void setThreadPriority(ref, PRIORITY_BY_GROUP[value]).then((result) =>
-                  reportFailure(gt`Failed to set thread priority`, result),
-                );
+                setPriority(PRIORITY_BY_GROUP[value]);
               }}
             >
               <Toggle value="high">
@@ -181,39 +234,28 @@ export function ThreadDetailsOrganize(props: {
                 />
               </div>
             </div>
-            <div
-              className={`flex min-h-8 items-center py-0.5 ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS}`}
-            >
-              <RowLabel>{gt({ context: "labels row" })`Thread`}</RowLabel>
-              <div className="min-w-0 flex-1">
-                <LabelsEditor
-                  owner="thread"
-                  labels={threadLabels}
-                  emptyPlaceholder={gt`Same as project`}
-                  disabled={!canOperate}
-                  onChange={(labels) => {
-                    for (const label of threadLabels) {
-                      if (labels.includes(label)) continue;
-                      void setThreadLabel(ref, label, false).then((result) =>
-                        reportFailure(gt`Failed to remove thread label`, result),
-                      );
-                    }
-                    for (const label of labels) {
-                      if (threadLabels.includes(label)) continue;
-                      void setThreadLabel(ref, label, true).then((result) =>
-                        reportFailure(gt`Failed to add thread label`, result),
-                      );
-                    }
-                  }}
-                />
+            {showThreadLabels ? (
+              <div
+                className={`flex min-h-8 items-center py-0.5 ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS}`}
+              >
+                <RowLabel>{gt({ context: "labels row" })`Thread`}</RowLabel>
+                <div className="min-w-0 flex-1">
+                  <LabelsEditor
+                    owner="thread"
+                    labels={threadLabels}
+                    emptyPlaceholder={gt`Same as project`}
+                    disabled={!canOperate}
+                    onChange={setThreadLabels}
+                  />
+                </div>
               </div>
-            </div>
+            ) : null}
           </>
         ) : null}
 
         {showDependencies ? (
           <ul className="m-0 flex list-none flex-col p-0">
-            {thread.blockedOn ? (
+            {thread?.blockedOn ? (
               <RelatedThreadRow
                 environmentId={props.environmentId}
                 threadId={thread.blockedOn.threadId}

@@ -1626,6 +1626,12 @@ export function useComposerSend(input: ComposerSendInput) {
                       branch: activeThreadBranch,
                       worktreePath: activeThread.worktreePath,
                       createdAt: activeThread.createdAt,
+                      ...(draftThread?.organize?.priority == null
+                        ? {}
+                        : { priority: draftThread.organize.priority }),
+                      ...(draftThread?.organize?.tags.length
+                        ? { tags: draftThread.organize.tags }
+                        : {}),
                     },
                   }
                 : {

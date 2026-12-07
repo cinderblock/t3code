@@ -4399,6 +4399,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       branch: command.branch,
       worktreePath: command.worktreePath,
       ...(command.toolOverrides === undefined ? {} : { toolOverrides: command.toolOverrides }),
+      ...(command.priority === undefined || command.priority === 0
+        ? {}
+        : { priority: command.priority }),
+      ...(command.tags === undefined || command.tags.length === 0
+        ? {}
+        : { tags: [...new Set(command.tags)] }),
       activeProviderThreadId: null,
       pullRequests: [],
       ...(command.linkOrigin === undefined ? {} : { linkOrigin: command.linkOrigin }),

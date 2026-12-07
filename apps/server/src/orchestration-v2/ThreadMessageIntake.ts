@@ -424,7 +424,10 @@ export const launchThread = Effect.fn("ThreadMessageIntake.launchThread")(functi
       hold = yield* shouldHoldClientSendForUsagePace({
         instanceId: incoming.modelSelection.instanceId,
         model: incoming.modelSelection.model,
-        priority: existingShell?.priority ?? 0,
+        priority:
+          incoming.reuseExistingThread === true
+            ? (existingShell?.priority ?? 0)
+            : (incoming.priority ?? 0),
       });
     }
     input = {

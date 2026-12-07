@@ -302,11 +302,12 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             ) : null,
           organize:
             density === "full" &&
-            !props.draftId &&
             (visible.priority || visible.dependencies || visible.projectLabels) ? (
               <ThreadDetailsOrganize
                 environmentId={props.environmentId}
                 threadId={props.threadId}
+                projectId={props.projectId}
+                draftId={props.draftId}
                 showPriority={visible.priority}
                 showDependencies={visible.dependencies}
                 showLabels={visible.projectLabels}

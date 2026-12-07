@@ -3000,6 +3000,8 @@ export const layerWsRpc = (
                         runtimeMode: input.runtimeMode,
                         interactionMode: input.interactionMode,
                         workspaceStrategy,
+                        ...(input.priority === undefined ? {} : { priority: input.priority }),
+                        ...(input.tags === undefined ? {} : { tags: input.tags }),
                         ...(input.initialMessage === undefined
                           ? {}
                           : {

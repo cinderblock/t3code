@@ -188,6 +188,9 @@ interface StartThreadBootstrap {
     readonly branch: string | null;
     readonly worktreePath: string | null;
     readonly createdAt: string;
+    /** Needs the server's `threadLaunchOrganize`; older servers drop these. */
+    readonly priority?: number;
+    readonly tags?: ReadonlyArray<string>;
   };
   /**
    * Avoids a round trip to fetch thread metadata when preparing a worktree for a loaded thread.
@@ -964,6 +967,10 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       runtimeMode: input.runtimeMode,
       interactionMode: input.interactionMode,
       workspaceStrategy,
+      ...(bootstrap?.priority === undefined ? {} : { priority: bootstrap.priority }),
+      ...(bootstrap?.tags === undefined || bootstrap.tags.length === 0
+        ? {}
+        : { tags: bootstrap.tags }),
       initialMessage: {
         messageId: input.message.messageId,
         text: input.message.text,

@@ -858,6 +858,28 @@ describe("composerDraftStore project draft thread mapping", () => {
     });
   });
 
+  it("keeps a draft's priority and labels through retargeting and persistence", () => {
+    const store = useComposerDraftStore.getState();
+    store.setProjectDraftThreadId(projectRef, draftId, { threadId });
+    store.setDraftThreadOrganize(draftId, { priority: 1, tags: ["work"] });
+    store.setDraftThreadContext(draftId, { projectRef: otherProjectRef, branch: "main" });
+
+    const merge = useComposerDraftStore.persist.getOptions().merge!;
+    const hydrated = merge(
+      JSON.parse(
+        JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
+      ),
+      useComposerDraftStore.getInitialState(),
+    );
+    expect(hydrated.draftThreadsByThreadKey[draftId]?.organize).toEqual({
+      priority: 1,
+      tags: ["work"],
+    });
+
+    store.setDraftThreadOrganize(draftId, { priority: null, tags: [] });
+    expect(useComposerDraftStore.getState().getDraftThread(draftId)?.organize).toBeUndefined();
+  });
+
   it.each(["setProjectDraftThreadId"] as const)(
     "clears stale upload metadata when retargeting a draft to another environment via %s",
     (method) => {
