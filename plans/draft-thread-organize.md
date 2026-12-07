@@ -45,7 +45,8 @@ to set the thread's priority and labels before the first message.
 8. [x] Browser pass 2026-12-07 ~12:45 PM PST: draft Organize set High + `work`, sent with Replay;
        the thread shows the High arrow, the `work` focus chip, and High + `work` in Organize.
 9. [x] Committed `97db136efa`; merged into local `master`.
-10. [ ] Push `master` (ask).
+10. [x] Pushed `master` to `origin` 2026-12-07 ~1:10 PM PST (`36ee9cebf8`); no push-triggered CI.
+11. [x] Idle-relaunch watcher started (pid 55392, 1:08 PM PST).
 
 ## Findings / gotchas
 
