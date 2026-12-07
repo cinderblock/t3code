@@ -95,11 +95,15 @@ Predecessor: [`merge-upstream-main-2026-11-29.md`](./merge-upstream-main-2026-11
       an empty `--base-dir` instead (a copied DB resumes pending turns, see ISSUES.md): `/health`
       200 in 4 s, no errors, stopped by PID
 - [x] `master` fast-forwarded to `17c0e95607`, 2026-12-06 6:05 PM PST (02:05Z)
-- [ ] Push `master` to origin (asked)
-- [x] Idle watcher: one was already running (pid 68304, started 6:05:32 PM PST), so none started
+- [x] Pushed `master` to origin (`071bc912fa`), 2026-12-06 6:18 PM PST (02:18Z); it started no CI run
+- [x] Idle watcher started via WMI, pid 49236, 6:17 PM PST (02:17Z)
+- [ ] Relaunch (watcher fires once nothing is busy for 2 min)
 
 ## Things not to do
 
 - Don't build in the main checkout while the app runs from it.
 - Don't start a server from the worktree against `~/.t3/userdata`.
 - Don't start a second idle watcher.
+- Don't look for a running watcher by matching `restart-t3-when-idle` in pwsh command lines:
+  the query's own pwsh matches. Read `C:	emp	3runs
+  estart-when-idle.log` instead.
