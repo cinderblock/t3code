@@ -126,6 +126,12 @@ original directory after the workspace root changes" (expects `C:\workspace`, ge
 Also `ProviderRegistry.test.ts` "persists removals across failed refreshes and registry restarts"
 (Codex) fails when run alone with `-t`, but passes in a full-file run.
 
+Seen 2026-12-07 on `feature/draft-thread-organize` (base `e9e8770d40`): `ThreadLaunchService.test.ts`
+"a thread started through a link below full access gets no worktree from a project's layout
+command" and "an agent's launch runs a project's approved layout command only when the thread that
+asked is in Full access" (`expected 'failed' to equal 'starting'`; the layout command is a shell
+script).
+
 ## `userInputAttachments.test.ts` fails three path tests on Windows
 
 `question answer paths`: the "extracts notebook cells", "preserves corrupt documents" and "keeps
