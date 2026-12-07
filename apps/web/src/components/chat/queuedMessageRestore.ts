@@ -309,7 +309,7 @@ export function restoreQueuedMessageToDraft(input: {
       target,
       [{ ...base, type: "file", file, ...(source ? { source } : {}) }],
       { appendReference: false },
-    );
+    ).committedIds;
   };
   const unrestoredNames = (message.attachments ?? []).flatMap((attachment) => {
     const file = files.get(attachment.id);

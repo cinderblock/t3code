@@ -14,6 +14,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import type * as SqlError from "effect/sql/SqlError";
 
 import type { RecordAttribution } from "./usageAggregation.ts";
 
@@ -201,7 +202,7 @@ export function makeUsageAttributionIndex(
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const read = <A extends object>(query: Effect.Effect<ReadonlyArray<A>, unknown>) =>
+  const read = <A extends object>(query: Effect.Effect<ReadonlyArray<A>, SqlError.SqlError>) =>
     query.pipe(
       NodeSqliteClient.readOnly,
       Effect.mapError((cause) => new UsageAttributionReadError({ cause })),

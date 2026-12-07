@@ -58,11 +58,8 @@ export function ScheduledTaskUsageLabel(props: {
   return (
     <Text className="text-sm tabular-nums text-foreground-muted" numberOfLines={1}>
       {usage === undefined
-        ? gt("No usage, past 30 days")
-        : gt("{tokens} tokens · {share} of usage, past 30 days", {
-            tokens: formatTokens(usage.totalTokens),
-            share: formatPercent(usage.tokenShare),
-          })}
+        ? gt`No usage, past 30 days`
+        : gt`${{ tokens: formatTokens(usage.totalTokens) }} tokens · ${{ share: formatPercent(usage.tokenShare) }} of usage, past 30 days`}
     </Text>
   );
 }

@@ -48,7 +48,7 @@ per-change authorization.
 ## Options
 
 1. **Build here, ship a tarball (recommended to start).** A plain `pnpm --filter t3
-pack` **does not work**: it fails with `ERR_PNPM_CANNOT_RESOLVE_WORKSPACE_PROTOCOL`
+   pack` **does not work**: it fails with `ERR_PNPM_CANNOT_RESOLVE_WORKSPACE_PROTOCOL`
    on the `workspace:*` devDependencies. Upstream's publish script
    (`apps/server/scripts/cli.ts publish`) avoids this by writing a stripped manifest
    first, then publishing with pnpm. The working local recipe mirrors that without
@@ -63,7 +63,7 @@ pack` **does not work**: it fails with `ERR_PNPM_CANNOT_RESOLVE_WORKSPACE_PROTOC
 
    On sentinel, install the tarball **as a dependency** into its own directory, the same
    layout as upstream's pinned runtime. Run `node <dir>/node_modules/t3/dist/bin.mjs
-serve` under a systemd user unit defined in the ops repo. Updating means repeating
+   serve` under a systemd user unit defined in the ops repo. Updating means repeating
    those steps. Upstream's icon and metadata overrides are skipped, which is cosmetic
    only.
 
@@ -79,7 +79,7 @@ serve` under a systemd user unit defined in the ops repo. Updating means repeati
    - **npm 11+ blocks install scripts by default**, so `node-pty` and `msgpackr-extract`
      are skipped with `allow-scripts` warnings. Windows gets away with it on prebuilt
      binaries, but Linux has none, so on npm 11+ run `npm approve-scripts node-pty
-msgpackr-extract` before or after installing. Sentinel's npm 9.2.0 predates the block.
+     msgpackr-extract` before or after installing. Sentinel's npm 9.2.0 predates the block.
 
    **Verified locally on 2026-09-11** on Windows with npm 11.16 and Node 24.18:
    - The tarball is 24 MB and includes the web client. It contains the fork-only UI

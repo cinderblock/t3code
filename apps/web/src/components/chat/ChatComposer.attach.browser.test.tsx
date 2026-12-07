@@ -44,7 +44,7 @@ function composerProps(): ChatComposerProps {
       isDesktop: false,
     }),
     activeThread: undefined,
-    promptHistoryEntries: [],
+    readPromptHistory: () => ({ entries: [], earlier: null }),
     // An existing thread: only a brand-new one keeps the phone composer expanded.
     forceExpandedOnMobile: false,
     projectSelectionRequired: false,
@@ -100,7 +100,7 @@ function composerProps(): ChatComposerProps {
     onSteerNextQueuedMessage: () => false,
     onResume: noop,
     onInterrupt: noop,
-    onSelectActivePendingUserInputOption: noop,
+    onSelectActivePendingUserInputOption: () => false,
     onAdvanceActivePendingUserInput: noop,
     onDismissActivePendingUserInput: noop,
     onPreviousActivePendingUserInputQuestion: noop,

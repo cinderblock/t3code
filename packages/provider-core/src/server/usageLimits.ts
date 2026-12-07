@@ -163,6 +163,7 @@ export function resolveUsageLimitsAfterProbe(input: {
     published &&
     !probed.unavailable &&
     !published.unavailable &&
+    !probed.needsUsageAccess &&
     Date.parse(published.checkedAt) > Date.parse(probed.checkedAt)
   ) {
     const windows = new Map(probed.windows.map((window) => [window.id, window] as const));
@@ -176,7 +177,7 @@ export function resolveUsageLimitsAfterProbe(input: {
 }
 
 /** What a provider reports when its limits need the user's usage access first. */
-export const needsUsageAccessLimits: Effect.Effect<ServerProviderUsageLimits> = Effect.map(
+const needsUsageAccessLimits: Effect.Effect<ServerProviderUsageLimits> = Effect.map(
   DateTime.now,
   (now) => ({ checkedAt: DateTime.formatIso(now), windows: [], needsUsageAccess: true }),
 );

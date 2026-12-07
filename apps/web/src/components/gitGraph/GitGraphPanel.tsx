@@ -1,6 +1,6 @@
 import type { EnvironmentId, VcsGraphRef } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
-import { T, useGT } from "gt-react";
+import { part, plural, T, useGT } from "gt-react";
 import { TagIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 
@@ -103,10 +103,8 @@ function GitGraphPanel(props: {
         {snapshot ? (
           <span className="text-xs text-muted-foreground">
             {snapshot.nextCursor === null
-              ? gt("{count, plural, one {{count} commit} other {{count} commits}}", {
-                  count: snapshot.commits.length,
-                })
-              : gt("{count}+ commits", { count: snapshot.commits.length })}
+              ? gt`${plural({ count: snapshot.commits.length }, { one: part`${{ count: snapshot.commits.length }} commit`, other: part`${{ count: snapshot.commits.length }} commits` })}`
+              : gt`${{ count: snapshot.commits.length }}+ commits`}
           </span>
         ) : null}
         <Tooltip>
@@ -118,14 +116,14 @@ function GitGraphPanel(props: {
                 size="icon-xs"
                 onClick={snapshotQuery.refresh}
                 disabled={cwd === null}
-                aria-label={gt("Refresh history")}
+                aria-label={gt`Refresh history`}
               />
             }
           >
             <RefreshIcon refreshing={snapshotQuery.isPending} />
           </TooltipTrigger>
           <TooltipPopup>
-            {snapshotQuery.isPending ? gt("Refreshing…") : gt("Refresh history")}
+            {snapshotQuery.isPending ? gt`Refreshing…` : gt`Refresh history`}
           </TooltipPopup>
         </Tooltip>
       </div>
@@ -134,7 +132,7 @@ function GitGraphPanel(props: {
 
   const body = () => {
     if (cwd === null) {
-      return <EmptyState message={gt("Open a project to see its history.")} />;
+      return <EmptyState message={gt`Open a project to see its history.`} />;
     }
     if (snapshotQuery.error !== null) {
       return <EmptyState message={snapshotQuery.error} />;
@@ -143,10 +141,10 @@ function GitGraphPanel(props: {
       return <LoadingState />;
     }
     if (!snapshot.isRepo) {
-      return <EmptyState message={gt("This project is not a git repository.")} />;
+      return <EmptyState message={gt`This project is not a git repository.`} />;
     }
     if (snapshot.commits.length === 0) {
-      return <EmptyState message={gt("No commits yet.")} />;
+      return <EmptyState message={gt`No commits yet.`} />;
     }
 
     return (
@@ -236,10 +234,8 @@ function WorktreeChangeRow(props: { row: GitGraphWorktreeRow; showWorktree: bool
   const { row, showWorktree } = props;
   const gt = useGT();
   const detail = [
-    row.conflictedFileCount > 0
-      ? gt("{count} conflicted", { count: row.conflictedFileCount })
-      : null,
-    row.untrackedFileCount > 0 ? gt("{count} untracked", { count: row.untrackedFileCount }) : null,
+    row.conflictedFileCount > 0 ? gt`${{ count: row.conflictedFileCount }} conflicted` : null,
+    row.untrackedFileCount > 0 ? gt`${{ count: row.untrackedFileCount }} untracked` : null,
   ].filter((entry) => entry !== null);
 
   return (
@@ -263,11 +259,11 @@ function WorktreeChangeRow(props: { row: GitGraphWorktreeRow; showWorktree: bool
       </span>
       <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
         <span className="shrink-0 text-xs font-medium">
-          {row.kind === "staged" ? gt("Staged changes") : gt("Uncommitted changes")}
+          {row.kind === "staged" ? gt`Staged changes` : gt`Uncommitted changes`}
         </span>
         {showWorktree ? (
           <span className="min-w-0 truncate text-2xs text-muted-foreground">
-            {row.isActiveWorktree ? gt("{label} · this thread", { label: row.label }) : row.label}
+            {row.isActiveWorktree ? gt`${{ label: row.label }} · this thread` : row.label}
           </span>
         ) : null}
         {detail.length > 0 ? (
@@ -275,7 +271,7 @@ function WorktreeChangeRow(props: { row: GitGraphWorktreeRow; showWorktree: bool
         ) : null}
       </span>
       <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">
-        {gt("{count, plural, one {{count} file} other {{count} files}}", { count: row.fileCount })}
+        {gt`${plural({ count: row.fileCount }, { one: part`${{ count: row.fileCount }} file`, other: part`${{ count: row.fileCount }} files` })}`}
       </span>
     </li>
   );
@@ -295,7 +291,7 @@ function LoadingState() {
     <div
       className="flex min-h-0 flex-1 flex-col gap-2 p-3"
       role="status"
-      aria-label={gt("Loading history")}
+      aria-label={gt`Loading history`}
     >
       {Array.from({ length: 8 }, (_, index) => (
         <div key={index} className="flex items-center gap-2">

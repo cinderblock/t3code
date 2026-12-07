@@ -34,10 +34,7 @@ export function PasskeyEnrollmentOffer() {
         type: "info",
         title: m(msg("Sign in with a passkey next time?")),
         description: m(
-          msg(
-            "Save a passkey to sign in to {host} from any device that has it, with no pairing link.",
-            { host },
-          ),
+          msg`Save a passkey to sign in to ${{ host }} from any device that has it, with no pairing link.`,
         ),
         timeout: 0,
         actionProps: {
@@ -50,7 +47,7 @@ export function PasskeyEnrollmentOffer() {
                   type: "success",
                   title: m(msg("Passkey saved")),
                   description: m(
-                    msg('"{label}" can now sign in to {host}.', { label: passkey.label, host }),
+                    msg`"${{ label: passkey.label }}" can now sign in to ${{ host }}.`,
                   ),
                 }),
               (error: unknown) => {

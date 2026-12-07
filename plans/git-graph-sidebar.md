@@ -407,7 +407,7 @@ testing-library to a repo with none would be a larger change than the feature.
 
 - **The procedure takes explicit worktree paths**, rather than deriving them from
   the repo. That makes the cost of a call visible where it is made — one `git
-status` subprocess per path, capped at 32 (`GIT_WORKTREE_CHANGES_MAX_PATHS`),
+  status` subprocess per path, capped at 32 (`GIT_WORKTREE_CHANGES_MAX_PATHS`),
   concurrency 3 to match `VcsStatusBroadcaster`.
 - **Requested paths are intersected with `git worktree list`.** Without that, a
   caller could read `git status` from any directory on the machine. Rejected

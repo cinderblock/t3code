@@ -67,7 +67,7 @@ function NowQuestion(props: {
   };
 
   return (
-    <section aria-label={gt("Question from the agent")} className="flex flex-col gap-3 text-sm">
+    <section aria-label={gt`Question from the agent`} className="flex flex-col gap-3 text-sm">
       {request.questions.map((question) => {
         const draft = answersDraft[question.id];
         return (
@@ -114,10 +114,8 @@ function NowQuestion(props: {
             })}
             {question.allowCustomAnswer === false ? null : (
               <Textarea
-                aria-label={gt("Your answer to {header}", { header: question.header })}
-                placeholder={
-                  question.options.length > 0 ? gt("Or type an answer") : gt("Your answer")
-                }
+                aria-label={gt`Your answer to ${{ header: question.header }}`}
+                placeholder={question.options.length > 0 ? gt`Or type an answer` : gt`Your answer`}
                 disabled={disabled}
                 value={draft?.customAnswer ?? ""}
                 onChange={(event) =>
@@ -152,7 +150,7 @@ function NowQuestion(props: {
                     environmentId: threadRef.environmentId,
                     input: { threadId: threadRef.threadId, requestId: request.requestId },
                   }),
-                gt("Failed to dismiss the question."),
+                gt`Failed to dismiss the question.`,
               )
             }
           >
@@ -169,7 +167,7 @@ function NowQuestion(props: {
                   environmentId: threadRef.environmentId,
                   input: { threadId: threadRef.threadId, requestId: request.requestId, answers },
                 }),
-              gt("Failed to submit the answer."),
+              gt`Failed to submit the answer.`,
             );
           }}
         >
@@ -211,7 +209,7 @@ export function NowThreadRequests({ entry }: { readonly entry: NowEntry }) {
       {approvals.map((approval) => (
         <ChildApproval
           key={approval.requestId}
-          heading={gt("Approval needed")}
+          heading={gt`Approval needed`}
           entry={{ thread: threadRef, title: entry.thread.title, approval }}
         />
       ))}

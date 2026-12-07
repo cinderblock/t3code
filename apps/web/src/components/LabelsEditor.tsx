@@ -84,7 +84,7 @@ export function LabelsEditor(props: {
           {label}
           <button
             type="button"
-            aria-label={gt("Remove label {label}", { label })}
+            aria-label={gt`Remove label ${{ label }}`}
             disabled={props.disabled}
             className="-me-0.5 inline-flex cursor-pointer rounded-sm text-muted-foreground hover:text-foreground disabled:cursor-not-allowed"
             onClick={() => props.onChange(props.labels.filter((other) => other !== label))}
@@ -96,11 +96,11 @@ export function LabelsEditor(props: {
       <Input
         size="sm"
         className="w-28 min-w-0 flex-1"
-        aria-label={props.owner === "thread" ? gt("Add a thread label") : gt("Add a project label")}
+        aria-label={props.owner === "thread" ? gt`Add a thread label` : gt`Add a project label`}
         placeholder={
           props.labels.length === 0
-            ? (props.emptyPlaceholder ?? gt("Add a label, e.g. work"))
-            : gt("Add label")
+            ? (props.emptyPlaceholder ?? gt`Add a label, e.g. work`)
+            : gt`Add label`
         }
         disabled={props.disabled}
         list={listId}

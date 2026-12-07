@@ -55,8 +55,8 @@ Two related features for T3 Code, inspired by the `C:\Users\camer\git\claude-usa
 
 - `packages/contracts/src/usage.ts` (new): `UsageScope` (all-models | model | surface…),
   `UsageWindow { id, kind: "session"|"weekly"|"monthly", scopeKey, scopeLabel, percent,
-severity, resetsAt, windowHours, isActive, dollars? }`, `AccountUsageSnapshot
-{ providerInstanceId, capturedAt, planLabel?, windows[] }`, plus queued-message
+  severity, resetsAt, windowHours, isActive, dollars? }`, `AccountUsageSnapshot
+  { providerInstanceId, capturedAt, planLabel?, windows[] }`, plus queued-message
   command/trigger schemas.
 - `apps/server`: `ClaudeUsagePoller` service — poll per claudeAgent provider instance
   (keyed by resolved HOME), 120s cadence, exp backoff capped 30min, 429 floor 300s,
@@ -104,12 +104,12 @@ severity, resetsAt, windowHours, isActive, dollars? }`, `AccountUsageSnapshot
 - **Response shape (lenient parse!):**
   - `five_hour` / `seven_day`: `{ utilization, resets_at }` (legacy scalars; may be null)
   - `limits[]`: `{ kind: "session"|"weekly_all"|"weekly_scoped", group, percent,
-severity: "normal"|"warning"|"critical"|"exceeded", resets_at,
-scope: null | { model: { id, display_name: "Fable"|"Opus"|"Sonnet" }, surface }, is_active }`
+    severity: "normal"|"warning"|"critical"|"exceeded", resets_at,
+    scope: null | { model: { id, display_name: "Fable"|"Opus"|"Sonnet" }, surface }, is_active }`
     — `scope: null` = all-models. Malformed entries should be dropped individually;
     explicit JSON `null` on scalars must parse as default (degraded backend nulls fields).
   - `extra_usage`: `{ is_enabled, monthly_limit, used_credits, utilization, currency,
-decimal_places }` — amounts in integer minor units. Visibility must derive from
+    decimal_places }` — amounts in integer minor units. Visibility must derive from
     dollar figures, NOT `is_enabled` (API flips is_enabled=false when pool exhausted!).
     No reset timestamp → anchor to calendar month (UTC).
 - **Statuses/colors:** ok green `#3fb950`/(46,160,67), warn amber, crit red; worst-of

@@ -87,7 +87,7 @@ and should generally take upstream's shape, with fork additions re-applied on to
   conflicts and even to inspect the resulting tree, without touching the working tree. Used it
   to prove the other session's file was safe before starting.
 - A naive "which dirty files does the merge touch" check using `git diff --name-only HEAD
-upstream/main` produces **false positives**: fork-only files show as differing simply because
+  upstream/main` produces **false positives**: fork-only files show as differing simply because
   upstream never had them. Compare blobs against the merge-tree result instead.
 
 ## Attempt 1 — 2026-08-26 16:21: 3 of 18 resolved, then aborted deliberately

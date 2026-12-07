@@ -87,7 +87,7 @@ Evidence: server traces showed no `attachments.createUploadUrl` / upload POSTs f
 
 - **Web browser tests on this machine** need Playwright's headless shell (installed 2026-10-23
   via `node node_modules/.pnpm/playwright@1.60.0/node_modules/playwright/cli.js install --only-shell
-chromium`) and, in this worktree, a port outside Windows' reserved 60690–62189: the hashed
+  chromium`) and, in this worktree, a port outside Windows' reserved 60690–62189: the hashed
   `browserTestApiPort` lands on 62018 (`EACCES`). Worked around by temporarily pinning the port in
   `apps/web/vite.config.ts` (reverted, never committed); logged in `ISSUES.md`.
 - The browser refuses `userEvent.upload` into a detached input (`TypeError ... 'includes'`), so the

@@ -326,7 +326,7 @@ PID that is already gone. Down from ~8 processes to ~2, but still redundant work
 ### Other open issues in the same neighbourhood
 
 - **#4773** (OPEN) `Local backend becomes CPU-bound and unresponsive during idle VCS/provider
-refreshes` — same symptom, different trigger (Sidebar V2 driving duplicate `vcs.listRefs`).
+  refreshes` — same symptom, different trigger (Sidebar V2 driving duplicate `vcs.listRefs`).
 - **#7076** (OPEN) `Overlapping VCS status refreshes multiply Git and network work` — no shared
   in-flight refresh per working directory.
 - **#7536** (OPEN) `Uncached project favicon discovery amplifies reconnect hydration...` —

@@ -26,7 +26,7 @@ export function toggleSidebarFocus() {
   void updateClientSettings({ sidebarFocusEnabled: true });
   toastManager.add({
     id: "sidebar-focus",
-    title: m(msg("Focused on {label}", { label: settings.sidebarFocusLabel })),
+    title: m(msg`Focused on ${{ label: settings.sidebarFocusLabel }}`),
     timeout: 1500,
   });
 }
@@ -47,12 +47,12 @@ export function SidebarFocusBar(props: { readonly focusState: SidebarFocusState 
   const focused = state?.label ?? null;
   return (
     <SidebarFilterRow
-      label={gt("Focus on a label")}
+      label={gt`Focus on a label`}
       icon={<TagIcon />}
       status={
         state === null ? null : state.bleeding ? (
           <span className="text-info-foreground">
-            {gt("clear", { $context: "label focus status: nothing in focus needs you" })}
+            {gt({ context: "label focus status: nothing in focus needs you" })`clear`}
           </span>
         ) : state.hiddenCount > 0 ? (
           <span className="text-warning-foreground">
@@ -67,12 +67,12 @@ export function SidebarFocusBar(props: { readonly focusState: SidebarFocusState 
         variant="chip"
         size="chip"
         pressed={focused === null}
-        aria-label={gt("Show every project")}
+        aria-label={gt`Show every project`}
         onPressedChange={(pressed) => {
           if (pressed) void updateClientSettings({ sidebarFocusEnabled: false });
         }}
       >
-        {gt("All", { $context: "show threads with any label" })}
+        {gt({ context: "show threads with any label" })`All`}
       </Toggle>
       {labels.map((label) => {
         const active = focused === label;
@@ -84,15 +84,10 @@ export function SidebarFocusBar(props: { readonly focusState: SidebarFocusState 
             pressed={active}
             aria-label={
               !active || state === null
-                ? gt("Focus on {label}", { label })
+                ? gt`Focus on ${{ label }}`
                 : state.bleeding
-                  ? gt("Focused on {label}; nothing there needs you, so other threads show", {
-                      label,
-                    })
-                  : gt("Focused on {label}; {count} other threads hidden", {
-                      label,
-                      count: state.hiddenCount,
-                    })
+                  ? gt`Focused on ${{ label }}; nothing there needs you, so other threads show`
+                  : gt`Focused on ${{ label }}; ${{ count: state.hiddenCount }} other threads hidden`
             }
             onPressedChange={(pressed) =>
               void updateClientSettings(

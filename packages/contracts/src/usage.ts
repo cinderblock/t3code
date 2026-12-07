@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 
 import {
   ForwardCompatibleArray,
+  NonBlankString,
   NonNegativeInt,
   ProjectId,
   ScheduledTaskId,
@@ -62,7 +63,7 @@ export const UsageBucket = Schema.Struct({
   hourStart: Schema.optional(TrimmedNonEmptyString),
   provider: UsageProviderKind,
   model: TrimmedNonEmptyString,
-  sourcePath: Schema.optional(TrimmedNonEmptyString),
+  sourcePath: Schema.optional(NonBlankString),
   totals: UsageTokenTotals,
   costUsd: Schema.Number,
   cacheSavingsUsd: Schema.Number,
@@ -82,7 +83,7 @@ export type UsageBucket = typeof UsageBucket.Type;
 export const UsageSourceFingerprint = Schema.Struct({
   hostId: TrimmedNonEmptyString,
   provider: UsageProviderKind,
-  resolvedHomePath: TrimmedNonEmptyString,
+  resolvedHomePath: NonBlankString,
   /** Transcript directory device:inode distinguishes machines sharing a hostname and home path. */
   volumeId: Schema.String,
   /**
@@ -151,7 +152,11 @@ export const UsageSummaryInput = Schema.Struct({
   awaitRefresh: Schema.optional(Schema.Boolean),
   /** Accept an immediate answer from the last scan; its sources are marked refreshing. */
   provisional: Schema.optional(Schema.Boolean),
+  /** Reuse a completed scan covering this window when it finished within this many milliseconds. */
+  maxStaleMs: Schema.optional(NonNegativeInt),
   modelFilter: Schema.optional(UsageModelFilter),
+  /** Revision from a previous summary; when matched, the server omits `buckets` and sets `notModified`. */
+  ifRevision: Schema.optional(TrimmedNonEmptyString),
 });
 export type UsageSummaryInput = typeof UsageSummaryInput.Type;
 
@@ -220,6 +225,10 @@ export const UsageSummary = Schema.Struct({
   accessRequests: Schema.optional(ForwardCompatibleArray(UsageAccessRequest)),
   /** Absent from servers that predate attribution, or when this server could not read it. */
   attribution: Schema.optional(UsageAttribution),
+  /** Content digest of this summary's bucket payload for conditional `ifRevision` re-reads. */
+  revision: Schema.optional(TrimmedNonEmptyString),
+  /** True when `ifRevision` matched `revision`; `buckets` is empty and the caller reuses cached buckets. */
+  notModified: Schema.optional(Schema.Literal(true)),
 });
 export type UsageSummary = typeof UsageSummary.Type;
 

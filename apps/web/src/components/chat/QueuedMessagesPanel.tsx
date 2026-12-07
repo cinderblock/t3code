@@ -4,7 +4,7 @@ import type { EnvironmentId, QueuedMessage, ServerProvider, ThreadId } from "@t3
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { evaluateUsagePaceGate, type UsagePaceGateDecision } from "@t3tools/shared/usagePaceGate";
 import { ArrowUpIcon, BanIcon, CircleAlertIcon, ClockIcon } from "lucide-react";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, part, plural, T, useGT, useMessages } from "gt-react";
 import { memo, useState } from "react";
 import { cn } from "~/lib/utils";
 import type { MessageResolver } from "../../i18n/messages";
@@ -34,7 +34,7 @@ function describeAttachments(message: QueuedMessage, resolve: MessageResolver): 
   return count === 0
     ? ""
     : ` · ${resolve(
-        msg("{count, plural, one {{count} attachment} other {{count} attachments}}", { count }),
+        msg`${plural({ count }, { one: part`${{ count }} attachment`, other: part`${{ count }} attachments` })}`,
       )}`;
 }
 
@@ -49,11 +49,7 @@ function describePendingMessage(
     if (paceDecision.status === "hold") {
       if (paceDecision.reason === "over-pace") {
         return resolve(
-          msg("Waiting for {window} usage to fall under pace ({used}% vs {allowed}% allowed)", {
-            window: paceDecision.blockingWindow.label,
-            used: Math.round(paceDecision.blockingWindow.usedPercent),
-            allowed: Math.round(paceDecision.blockingWindow.allowedPercent),
-          }),
+          msg`Waiting for ${{ window: paceDecision.blockingWindow.label }} usage to fall under pace (${{ used: Math.round(paceDecision.blockingWindow.usedPercent) }}% vs ${{ allowed: Math.round(paceDecision.blockingWindow.allowedPercent) }}% allowed)`,
         );
       }
       return resolve(msg("Waiting for fresh usage limits before sending"));
@@ -63,9 +59,7 @@ function describePendingMessage(
   const base =
     message.origin === "cap-hit-auto"
       ? resolve(
-          msg("Queued after a usage cap hit: {trigger}", {
-            trigger: describeQueuedMessageTrigger(message.trigger, resolve),
-          }),
+          msg`Queued after a usage cap hit: ${{ trigger: describeQueuedMessageTrigger(message.trigger, resolve) }}`,
         )
       : describeQueuedMessageTrigger(message.trigger, resolve);
   if (paceDecision.status !== "hold") return base;
@@ -147,13 +141,13 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
         ...base,
         variant: "default",
         icon: <BanIcon />,
-        description: `${message.cancelledBy === "agent" ? gt("Cancelled by an agent") : gt("Cancelled", { $context: "queued message state" })}${describeAttachments(message, messages)}`,
+        description: `${message.cancelledBy === "agent" ? gt`Cancelled by an agent` : gt({ context: "queued message state" })`Cancelled`}${describeAttachments(message, messages)}`,
         actions: (
           <Button size="xs" variant="ghost-muted" disabled={busy} onClick={() => takeBack(message)}>
             <T>Restore</T>
           </Button>
         ),
-        dismissLabel: gt("Dismiss cancelled queued message"),
+        dismissLabel: gt`Dismiss cancelled queued message`,
         ...(busy ? {} : { onDismiss: () => dismiss(message) }),
       };
     }
@@ -162,13 +156,13 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
         ...base,
         variant: "error",
         icon: <CircleAlertIcon className="text-destructive" />,
-        description: `${gt("Failed to send")}${describeAttachments(message, messages)}${message.failureDetail ? `: ${message.failureDetail}` : ""}`,
+        description: `${gt`Failed to send`}${describeAttachments(message, messages)}${message.failureDetail ? `: ${message.failureDetail}` : ""}`,
         actions: (
           <Button size="xs" variant="ghost-muted" disabled={busy} onClick={() => takeBack(message)}>
             <T>Edit message</T>
           </Button>
         ),
-        dismissLabel: gt("Dismiss failed queued message"),
+        dismissLabel: gt`Dismiss failed queued message`,
         ...(busy ? {} : { onDismiss: () => dismiss(message) }),
       };
     }
@@ -228,7 +222,7 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
                   preferredInstanceId={message.sendContext.modelSelection?.instanceId ?? null}
                   initialTrigger={message.trigger}
                   thread={{ environmentId, threadId: message.threadId }}
-                  confirmLabel={gt("Save trigger")}
+                  confirmLabel={gt`Save trigger`}
                   onConfirm={(trigger) => {
                     setEditingMessageId(null);
                     void updateQueuedMessage({

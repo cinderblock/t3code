@@ -247,7 +247,7 @@ Three defects are disqualifying rather than merely inconvenient:
 1. **es-git cannot open a repo using git 2.48 relative worktrees.** With
    `worktree.useRelativePaths=true`, _every_ operation fails repo-wide —
    including on the main checkout — with `unsupported extension name
-extensions.relativeworktrees`. Cause: es-git's committed `Cargo.lock` pins
+   extensions.relativeworktrees`. Cause: es-git's committed `Cargo.lock` pins
    `libgit2-sys 0.18.3+1.9.2`; the extension was allowlisted in libgit2 **1.9.4**
    (PR #7254, a one-line diff). `@napi-rs/simple-git` ships no `Cargo.lock`,
    floats to 1.9.6, and opens fine. We don't use `--relative-paths` — but a
@@ -331,7 +331,7 @@ Other verified points:
   union (`Default`/`SSHKeyFromAgent`/`SSHKeyFromPath`/`SSHKey`/`Plain`), so you
   must resolve eagerly and **cannot** shell to `git credential fill` lazily.
   `simple-git` **does** expose `RemoteCallbacks.credentials((url, username,
-allowed) => Cred)` — that is the hook the "shell out from inside the callback"
+  allowed) => Cred)` — that is the hook the "shell out from inside the callback"
   design needs, though it is synchronous. Neither passes through gitconfig
   `credential.helper` (simple-git's `git2` 0.21 config drops `CredentialHelper`).
 - **`pull --ff-only` confirmed impossible in either alone**: es-git has
@@ -340,7 +340,7 @@ allowed) => Cred)` — that is the hook the "shell out from inside the callback"
 - **es-git `Commit` has no `parents()` — independently CONFIRMED** by reading
   `node_modules/es-git/index.d.ts`. The complete `Commit` surface is
   `id/author/committer/message/summary/body/time/treeId/tree/asObject/amend/
-authorWithMailmap/committerWithMailmap`. No parent accessor of any kind.
+  authorWithMailmap/committerWithMailmap`. No parent accessor of any kind.
   simple-git has `parentCount()`/`parentId()`. Load-bearing for the graph sidebar.
 - **Two further API shape findings from direct inspection** (both worth knowing
   for the binding design): `Repository` has **no `references()`** at all — only

@@ -80,7 +80,7 @@ Plus non-textual breakage: fork code importing `AuthAdministrativeScopes`.
 - [x] Tests. Server auth/telemetry/Sqlite/fork-migrations/http/EnvironmentAuth/vcs: 244 pass; the 6
       `GitVcsDriverCore` failures are the known Windows-only ones from 10-16. Upstream's new
       `VcsStatusBroadcaster` "background refresh reconciles…" test needed `startupGrace:
-Duration.zero` (same fork gotcha as 10-16) → 27/27. Web unit 262 pass; web browser tests
+  Duration.zero` (same fork gotcha as 10-16) → 27/27. Web unit 262 pass; web browser tests
       (PreviewView, RightPanelTabs, keyboard, Sidebar pointer) 59 pass after installing Playwright's
       `chromium-headless-shell` (upstream moved these to real-browser mode). Desktop preview Manager
       112 pass. Telemetry "not enabled" test proven to fail with the old default.

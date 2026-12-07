@@ -165,6 +165,7 @@ describe("ProviderAutoUpdater.poll", () => {
           ProviderSessionManager.ProviderSessionManagerV2.of({
             shutdown: Effect.void,
             open: () => Effect.die("unused open"),
+            checkCompatible: () => Effect.void,
             get: () => Effect.succeedNone,
             isLive: () => Effect.succeed(false),
             close: () => Effect.void,

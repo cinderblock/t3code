@@ -46,10 +46,7 @@ function UsageTrend({
   return (
     <svg
       role="img"
-      aria-label={gt("{name} over the period, peaking at {peak}", {
-        name,
-        peak: metric === "tokens" ? formatTokens(peak) : formatUsd(peak, locale),
-      })}
+      aria-label={gt`${{ name }} over the period, peaking at ${{ peak: metric === "tokens" ? formatTokens(peak) : formatUsd(peak, locale) }}`}
       viewBox={`0 0 ${width} ${height}`}
       className="h-5 w-24 text-foreground/70"
       preserveAspectRatio="none"
@@ -160,10 +157,7 @@ export function MissingAttributionNotice({ labels }: { readonly labels: readonly
   if (labels.length === 0) return null;
   return (
     <p className="text-xs text-muted-foreground">
-      {gt(
-        "Not split by project: {environments}. Their server is older or could not read its threads.",
-        { environments: labels.join(", ") },
-      )}
+      {gt`Not split by project: ${{ environments: labels.join(", ") }}. Their server is older or could not read its threads.`}
     </p>
   );
 }
@@ -192,7 +186,7 @@ function ProjectName({
       <>
         <span className="truncate">{lastPathSegment(project.path ?? "")}</span>
         <Badge variant="outline" size="sm">
-          {gt("Outside projects")}
+          {gt`Outside projects`}
         </Badge>
         {environment}
       </>
@@ -200,10 +194,10 @@ function ProjectName({
   }
   return (
     <>
-      <span className="truncate">{project.title ?? gt("Removed project")}</span>
+      <span className="truncate">{project.title ?? gt`Removed project`}</span>
       {project.deleted ? (
         <Badge variant="outline" size="sm">
-          {gt("Deleted", { $context: "project state" })}
+          {gt({ context: "project state" })`Deleted`}
         </Badge>
       ) : null}
       {environment}
@@ -258,10 +252,7 @@ export function ProjectUsageTable({
               project.kind === "unknown" ? (
                 <T>Sessions that recorded no working directory</T>
               ) : scheduledShare > 0 ? (
-                gt("{share} from scheduled tasks · {path}", {
-                  share: formatPercent(scheduledShare),
-                  path: project.path ?? "",
-                })
+                gt`${{ share: formatPercent(scheduledShare) }} from scheduled tasks · ${{ path: project.path ?? "" }}`
               ) : (
                 project.path
               );
@@ -282,7 +273,7 @@ export function ProjectUsageTable({
                     periods={periods}
                     byPeriod={project.byPeriod}
                     metric={metric}
-                    name={project.title ?? project.path ?? gt("Unknown project")}
+                    name={project.title ?? project.path ?? gt`Unknown project`}
                   />
                 }
               />
@@ -354,7 +345,7 @@ export function ScheduledTaskUsageTable({
                     periods={periods}
                     byPeriod={task.byPeriod}
                     metric={metric}
-                    name={task.title ?? gt("Deleted scheduled task")}
+                    name={task.title ?? gt`Deleted scheduled task`}
                   />
                 }
               />

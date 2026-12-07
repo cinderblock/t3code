@@ -5,7 +5,7 @@ import type {
   ScheduledTaskUsageTotals,
 } from "@t3tools/shared/usageMerge";
 import { formatPercent, formatTokens, formatUsd } from "@t3tools/shared/usageFormat";
-import { T, useGT, Var } from "gt-react-native";
+import { part, plural, T, useGT, Var } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 
@@ -49,10 +49,7 @@ function UsageTrend(props: {
     <View
       accessible
       accessibilityRole="image"
-      accessibilityLabel={gt("{name} over the period, peaking at {peak}", {
-        name: props.name,
-        peak: formatMetric(peak, props.metric),
-      })}
+      accessibilityLabel={gt`${{ name: props.name }} over the period, peaking at ${{ peak: formatMetric(peak, props.metric) }}`}
       className="flex-row items-end"
       style={{ width: TREND_WIDTH, height: TREND_HEIGHT, gap: values.length > 48 ? 0 : 1 }}
     >
@@ -92,14 +89,8 @@ function ShareRow(props: {
       </View>
       <Text className="text-sm tabular-nums text-foreground-muted" numberOfLines={1}>
         {props.metric === "tokens"
-          ? gt("{share} of usage · {cost}", {
-              share: formatPercent(props.share),
-              cost: formatUsd(props.usage.costUsd),
-            })
-          : gt("{share} of usage · {tokens} tokens", {
-              share: formatPercent(props.share),
-              tokens: formatTokens(props.usage.totalTokens),
-            })}
+          ? gt`${{ share: formatPercent(props.share) }} of usage · ${{ cost: formatUsd(props.usage.costUsd) }}`
+          : gt`${{ share: formatPercent(props.share) }} of usage · ${{ tokens: formatTokens(props.usage.totalTokens) }} tokens`}
         {props.detail === null ? null : ` · ${props.detail}`}
       </Text>
       {value > 0 && props.peak > 0 ? (
@@ -128,9 +119,13 @@ function ShowAllRow(props: { readonly count: number; readonly onPress: () => voi
   return (
     <View className="border-t border-border-subtle">
       <ListActionRow
-        label={gt("{count, plural, one {Show all {count}} other {Show all {count}}}", {
-          count: props.count,
-        })}
+        label={gt`${plural(
+          { count: props.count },
+          {
+            one: part`Show all ${{ count: props.count }}`,
+            other: part`Show all ${{ count: props.count }}`,
+          },
+        )}`}
         onPress={props.onPress}
       />
     </View>
@@ -142,10 +137,7 @@ export function MissingAttributionNotice(props: { readonly labels: readonly stri
   if (props.labels.length === 0) return null;
   return (
     <Text className="text-sm text-foreground-muted">
-      {gt(
-        "Not split by project: {environments}. Their server is older or could not read its threads.",
-        { environments: props.labels.join(", ") },
-      )}
+      {gt`Not split by project: ${{ environments: props.labels.join(", ") }}. Their server is older or could not read its threads.`}
     </Text>
   );
 }
@@ -178,7 +170,7 @@ function ProjectName(props: {
         <Text className="shrink text-base text-foreground" numberOfLines={1}>
           {lastPathSegment(project.path ?? "")}
         </Text>
-        <Badge>{gt("Outside projects")}</Badge>
+        <Badge>{gt`Outside projects`}</Badge>
         {environment}
       </>
     );
@@ -186,9 +178,9 @@ function ProjectName(props: {
   return (
     <>
       <Text className="shrink text-base text-foreground" numberOfLines={1}>
-        {project.title ?? gt("Removed project")}
+        {project.title ?? gt`Removed project`}
       </Text>
-      {project.deleted ? <Badge>{gt("Deleted", { $context: "project state" })}</Badge> : null}
+      {project.deleted ? <Badge>{gt({ context: "project state" })`Deleted`}</Badge> : null}
       {environment}
     </>
   );
@@ -212,18 +204,15 @@ export function ProjectUsageSection(props: {
   const showEnvironment =
     new Set(projects.flatMap((project) => project.environmentId ?? [])).size > 1;
   return (
-    <SettingsSection title={gt("By project")}>
+    <SettingsSection title={gt`By project`}>
       {shown.map((project, index) => {
         const scheduledShare =
           project.totalTokens === 0 ? 0 : project.scheduled.totalTokens / project.totalTokens;
         const detail =
           project.kind === "unknown"
-            ? gt("Sessions that recorded no working directory")
+            ? gt`Sessions that recorded no working directory`
             : scheduledShare > 0
-              ? gt("{share} from scheduled tasks · {path}", {
-                  share: formatPercent(scheduledShare),
-                  path: project.path ?? "",
-                })
+              ? gt`${{ share: formatPercent(scheduledShare) }} from scheduled tasks · ${{ path: project.path ?? "" }}`
               : project.path;
         return (
           <ShareRow
@@ -240,7 +229,7 @@ export function ProjectUsageSection(props: {
                 periods={props.periods}
                 byPeriod={project.byPeriod}
                 metric={metric}
-                name={project.title ?? project.path ?? gt("Unknown project")}
+                name={project.title ?? project.path ?? gt`Unknown project`}
               />
             }
           />
@@ -293,7 +282,7 @@ export function ScheduledTaskUsageSection(props: {
   const total = props.attribution.scheduledTotal;
   return (
     <SettingsSection
-      title={gt("Scheduled tasks")}
+      title={gt`Scheduled tasks`}
       trailing={
         <Text className="text-sm tabular-nums text-foreground-muted">
           <T>
@@ -325,7 +314,7 @@ export function ScheduledTaskUsageSection(props: {
               periods={props.periods}
               byPeriod={task.byPeriod}
               metric={metric}
-              name={task.title ?? gt("Deleted scheduled task")}
+              name={task.title ?? gt`Deleted scheduled task`}
             />
           }
         />

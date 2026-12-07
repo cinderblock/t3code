@@ -27,7 +27,12 @@ import {
 
 export type ComposerTriggerKind = "path" | "pull-request" | "slash-command" | "skill";
 export type ComposerSlashCommand = "model" | "side" | "btw" | "clear";
-export type ComposerSubmissionIntent = "foreground" | "background" | "next-waiting" | "alternate";
+export type ComposerSubmissionIntent =
+  | "foreground"
+  | "background"
+  | "next"
+  | "next-waiting"
+  | "alternate";
 
 export interface ComposerTrigger {
   kind: ComposerTriggerKind;
@@ -68,7 +73,7 @@ export function composerSubmissionIntentForKey(input: {
   event: ShortcutEventLike & { isComposing?: boolean; keyCode?: number; repeat?: boolean };
   keybindings: ResolvedKeybindingsConfig;
   /** The when-clause context ChatView's shortcut listeners see, so both resolve Enter alike. */
-  context: Partial<ShortcutMatchContext>;
+  context: Partial<ShortcutMatchContext> | (() => Partial<ShortcutMatchContext>);
   platform?: string;
   isSoftwareKeyboardOpen: boolean;
   isDraftThread: boolean;
@@ -79,18 +84,32 @@ export function composerSubmissionIntentForKey(input: {
 }): ComposerSubmissionIntent | null {
   const { event } = input;
   if (event.isComposing || event.keyCode === 229 || event.repeat) return null;
-  if (input.isSoftwareKeyboardOpen && event.key === "Enter" && !event.metaKey && !event.ctrlKey)
+  // A software keyboard's Enter has no physical key behind it, so its `code` is empty. Android
+  // resizes both viewports for the keyboard, which the viewport check reads as a window resize.
+  const isSoftwareKeyboardEnter = input.isSoftwareKeyboardOpen || event.code === "";
+  if (isSoftwareKeyboardEnter && event.key === "Enter" && !event.metaKey && !event.ctrlKey)
     return null;
   const requiresModifier = composerRequiresModifier(input.sendShortcut, input.prompt ?? "");
   const command = resolveShortcutCommand(event, input.keybindings, {
     ...(input.platform === undefined ? {} : { platform: input.platform }),
-    context: {
-      ...input.context,
+    ...(event.key === "Enter"
+      ? {}
+      : {
+          matchCommand: (candidate) =>
+            candidate === "composer.sendAlternate" ||
+            candidate === "composer.sendBackground" ||
+            candidate === "composer.sendAndNewThread" ||
+            candidate === "composer.sendAndNextThread" ||
+            candidate === "composer.sendAndNextWaiting",
+        }),
+    readContext: () => ({
+      ...(typeof input.context === "function" ? input.context() : input.context),
       composerFocus: true,
+      editableFocus: true,
       draftThreadRoute: input.isDraftThread,
       turnRunning: input.isRunning === true,
       composerRequiresModifier: requiresModifier,
-    },
+    }),
   });
   if (command === "composer.sendAlternate" && (input.isRunning || input.isPaceHeld)) {
     return "alternate";
@@ -99,20 +118,31 @@ export function composerSubmissionIntentForKey(input: {
   if (command === "composer.sendAndNewThread" && !input.isDraftThread) return "background";
   if (command === "composer.sendAndNextWaiting" && !input.isDraftThread) return "next-waiting";
   // On a pace-held idle thread, Ctrl/Cmd+Enter (or Shift+Mod+Enter when Mod+Enter is normal send)
-  // overrides the pace gate and sends immediately.
+  // overrides the pace gate and sends immediately, ahead of Mod+Enter's send-and-next binding.
   if (
     input.isPaceHeld &&
     !input.isRunning &&
+    !input.isDraftThread &&
     event.key === "Enter" &&
     !event.altKey &&
     (event.metaKey || event.ctrlKey) &&
-    (requiresModifier
-      ? Boolean(event.shiftKey) && (command === null || command === "thread.steerQueuedMessage")
-      : !event.shiftKey && command === null)
+    Boolean(event.shiftKey) === requiresModifier &&
+    (command === null ||
+      command === "thread.steerQueuedMessage" ||
+      command === "composer.sendAndNextThread")
   ) {
     return "alternate";
   }
-  if (command !== null || event.key !== "Enter" || event.shiftKey || event.altKey) return null;
+  if (command === "composer.sendAndNextThread" && !input.isDraftThread) return "next";
+  // `useChatShortcuts` consumes `thread.steerQueuedMessage` whenever a queued message exists,
+  // so reaching here means the queue is empty.
+  if (
+    (command !== null && command !== "thread.steerQueuedMessage") ||
+    event.key !== "Enter" ||
+    event.shiftKey ||
+    event.altKey
+  )
+    return null;
   if (requiresModifier && !event.metaKey && !event.ctrlKey) return null;
   return "foreground";
 }

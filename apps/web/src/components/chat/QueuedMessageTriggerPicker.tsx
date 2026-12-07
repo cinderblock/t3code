@@ -66,7 +66,7 @@ export function describeQueuedMessageTrigger(
         hour: "numeric",
         minute: "2-digit",
       });
-      return resolve(msg("Sends at {time}", { time }));
+      return resolve(msg`Sends at ${{ time }}`);
     }
     case "window-reset":
       switch (triggerWindowKind(trigger.windowId)) {
@@ -77,31 +77,20 @@ export function describeQueuedMessageTrigger(
         case "monthly":
           return resolve(msg("Sends when the monthly window resets"));
         default:
-          return resolve(
-            msg("Sends when the {window} window resets", { window: trigger.windowId }),
-          );
+          return resolve(msg`Sends when the ${{ window: trigger.windowId }} window resets`);
       }
     case "headroom": {
       const percent = trigger.minRemainingPercent;
       switch (triggerWindowKind(trigger.windowId)) {
         case "session":
-          return resolve(
-            msg("Sends when >{percent}% remains near 5-hour window reset", { percent }),
-          );
+          return resolve(msg`Sends when >${{ percent }}% remains near 5-hour window reset`);
         case "weekly":
-          return resolve(
-            msg("Sends when >{percent}% remains near weekly window reset", { percent }),
-          );
+          return resolve(msg`Sends when >${{ percent }}% remains near weekly window reset`);
         case "monthly":
-          return resolve(
-            msg("Sends when >{percent}% remains near monthly window reset", { percent }),
-          );
+          return resolve(msg`Sends when >${{ percent }}% remains near monthly window reset`);
         default:
           return resolve(
-            msg("Sends when >{percent}% remains near {window} window reset", {
-              percent,
-              window: trigger.windowId,
-            }),
+            msg`Sends when >${{ percent }}% remains near ${{ window: trigger.windowId }} window reset`,
           );
       }
     }
@@ -207,19 +196,19 @@ export function QueuedMessageTriggerForm(props: {
     hasUsageAccount && (available || initialChoice === value);
   const choiceOptions: Array<{ value: TriggerChoice; label: string }> = [
     ...(offers("pace", hasUsageAccount)
-      ? [{ value: "pace" as const, label: gt("When usage is under pace") }]
+      ? [{ value: "pace" as const, label: gt`When usage is under pace` }]
       : []),
     ...(offers("session-reset", windowKinds.session)
-      ? [{ value: "session-reset" as const, label: gt("When the 5-hour window resets") }]
+      ? [{ value: "session-reset" as const, label: gt`When the 5-hour window resets` }]
       : []),
     ...(offers("weekly-reset", windowKinds.weekly)
-      ? [{ value: "weekly-reset" as const, label: gt("When the weekly window resets") }]
+      ? [{ value: "weekly-reset" as const, label: gt`When the weekly window resets` }]
       : []),
-    { value: "at" as const, label: gt("At a specific time") },
+    { value: "at" as const, label: gt`At a specific time` },
     ...(offers("headroom", headroomWindowOptions.length > 0)
-      ? [{ value: "headroom" as const, label: gt("When headroom remains near a window reset") }]
+      ? [{ value: "headroom" as const, label: gt`When headroom remains near a window reset` }]
       : []),
-    ...(thread ? [{ value: "thread" as const, label: gt("When another thread is done") }] : []),
+    ...(thread ? [{ value: "thread" as const, label: gt`When another thread is done` }] : []),
   ];
   // Limits refresh while the form is open; a choice whose window just went away falls back.
   const choice = choiceOptions.some((option) => option.value === selectedChoice)
@@ -292,7 +281,7 @@ export function QueuedMessageTriggerForm(props: {
         <T>Send later</T>
       </div>
       <RadioGroup
-        aria-label={gt("Send trigger")}
+        aria-label={gt`Send trigger`}
         value={choice}
         onValueChange={(value) => {
           const next = choiceOptions.find((option) => option.value === value);
@@ -350,7 +339,7 @@ export function QueuedMessageTriggerForm(props: {
             </span>
           </label>
           <ToggleGroup
-            aria-label={gt("Headroom window")}
+            aria-label={gt`Headroom window`}
             className="w-full *:flex-1"
             value={[headroomWindow]}
             onValueChange={(next) => {

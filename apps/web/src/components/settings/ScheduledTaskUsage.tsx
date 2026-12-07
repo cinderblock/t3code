@@ -92,12 +92,8 @@ export function ScheduledTaskUsageLabel({
   return (
     <span className="tabular-nums">
       {usage === null
-        ? gt("No usage, {period}", { period: readout.periodLabel })
-        : gt("{tokens} tokens · {share} of usage, {period}", {
-            tokens: formatTokens(usage.totalTokens),
-            share: formatPercent(usage.tokenShare),
-            period: readout.periodLabel,
-          })}
+        ? gt`No usage, ${{ period: readout.periodLabel }}`
+        : gt`${{ tokens: formatTokens(usage.totalTokens) }} tokens · ${{ share: formatPercent(usage.tokenShare) }} of usage, ${{ period: readout.periodLabel }}`}
     </span>
   );
 }

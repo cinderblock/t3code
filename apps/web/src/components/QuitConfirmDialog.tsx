@@ -1,4 +1,4 @@
-import { T, useGT } from "gt-react";
+import { part, plural, T, useGT } from "gt-react";
 import { useSyncExternalStore } from "react";
 
 import { readQuitGuard, subscribeQuitGuard } from "../quitGuard";
@@ -35,10 +35,7 @@ export function QuitConfirmDialog() {
       <AlertDialogPopup>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {gt(
-              "{count, plural, =1 {1 thread is still working} other {{count} threads are still working}}",
-              { count },
-            )}
+            {gt`${plural({ count }, { "=1": part`1 thread is still working`, other: part`${{ count }} threads are still working` })}`}
           </AlertDialogTitle>
           <AlertDialogDescription>
             <T>Quitting now stops them. T3 Code quits on its own once they finish.</T>
@@ -47,9 +44,9 @@ export function QuitConfirmDialog() {
         <ul className="max-h-60 list-disc space-y-1 overflow-y-auto ps-12 pe-6 pb-4 text-sm">
           {threads.map((thread) => (
             <li key={`${thread.environmentId}:${thread.threadId}`} className="break-words">
-              {thread.title || gt("Untitled thread")}
+              {thread.title || gt`Untitled thread`}
               {thread.kind === "background" ? (
-                <span className="text-muted-foreground"> {gt("(background task)")}</span>
+                <span className="text-muted-foreground"> {gt`(background task)`}</span>
               ) : null}
             </li>
           ))}

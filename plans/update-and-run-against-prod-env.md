@@ -75,7 +75,7 @@ Build/run a **local** T3 Code desktop build from the latest source, pointed at t
     `remoteStatus`, `readRemoteStatus`, `statusDetailsRemote`. Peak **17.3s** (> 15s probe timeout).
   - `server-child.log`: 10,902 `GitCommandError` (mostly `git fetch --no-tags origin ... timed out`).
 - Mechanism: remote status refreshes every 30s (`VcsStatusBroadcaster.ts:27
-DEFAULT_VCS_STATUS_REFRESH_INTERVAL=30s`) AND on window focus (`GitActionsControl.tsx:1202`
+  DEFAULT_VCS_STATUS_REFRESH_INTERVAL=30s`) AND on window focus (`GitActionsControl.tsx:1202`
   refreshes git status on the SAME focus/visibility event that fires the probe). Each refresh runs
   `fetchRemoteForStatus` = `git fetch` with a 20s timeout (`GitVcsDriver.ts:473 timeoutMs:20_000`).
   A hung fetch ties up the backend past the 15s probe window -> "did not respond to a connection

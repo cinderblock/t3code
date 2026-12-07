@@ -5,14 +5,11 @@ import {
   effectiveSnoozed,
   threadWokeAt,
 } from "@t3tools/client-runtime/state/thread-settled";
+import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 
-import {
-  filterSidebarV2VisibleThreads,
-  resolveSidebarThreadStatus,
-  resolveThreadLastVisitedAt,
-  resolveThreadWaitTier,
-} from "../Sidebar.logic";
+import { resolveThreadLastVisitedAt, resolveThreadWaitTier } from "../Sidebar.logic";
 
 export type NowSection = "needs-you" | "unread" | "working" | "waiting" | "snoozed";
 
@@ -81,7 +78,7 @@ function classify(
   lastVisitedAt: string | undefined,
   now: string,
 ): { section: NowSection; reason: NowReason; since: string | null } | null {
-  const status = resolveSidebarThreadStatus(thread);
+  const status = resolveThreadListStatus(thread);
   const runtimeAt = thread.runtime?.updatedAt ?? thread.updatedAt;
   if (status === "approval") return { section: "needs-you", reason: "approval", since: runtimeAt };
   if (status === "input") {
@@ -185,11 +182,9 @@ export function buildNowSummary(input: {
   };
   const attentionByLabel = new Map<string, number>();
   let attention = 0;
-  for (const thread of filterSidebarV2VisibleThreads(
-    input.threads,
-    null,
-    input.delegatedUnderParent,
-  )) {
+  for (const thread of filterVisibleThreadListThreads(input.threads, {
+    delegatedUnderParent: input.delegatedUnderParent,
+  })) {
     if (thread.deletedAt !== null) continue;
     const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
     const lastVisitedAt = resolveThreadLastVisitedAt(

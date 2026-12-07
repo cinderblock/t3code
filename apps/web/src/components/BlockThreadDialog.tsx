@@ -63,8 +63,8 @@ export function AwaitedThreadPicker(props: {
     <div className="flex min-h-0 flex-col gap-1.5">
       <Input
         size="sm"
-        placeholder={gt("Search threads")}
-        aria-label={gt("Search threads")}
+        placeholder={gt`Search threads`}
+        aria-label={gt`Search threads`}
         value={query}
         onValueChange={setQuery}
       />
@@ -105,7 +105,7 @@ export function AwaitedUntilToggle(props: {
   const gt = useGT();
   return (
     <ToggleGroup
-      aria-label={gt("Wait until")}
+      aria-label={gt`Wait until`}
       className="w-full *:flex-1"
       value={[props.value]}
       onValueChange={(next) => {
@@ -170,7 +170,7 @@ function BlockThreadDialog(props: { readonly target: BlockTarget }) {
               if (blockerThreadId !== null) finish({ blockerThreadId, until });
             }}
           >
-            {gt("Block", { $context: "verb, block this thread on another" })}
+            {gt({ context: "verb, block this thread on another" })`Block`}
           </Button>
         </DialogFooter>
       </DialogPopup>

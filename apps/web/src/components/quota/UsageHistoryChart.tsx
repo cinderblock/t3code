@@ -286,9 +286,7 @@ export function UsageHistoryChart(props: {
         viewBox={`0 0 ${width} ${CHART_HEIGHT}`}
         className="w-full"
         role="img"
-        aria-label={gt("{windows} usage history", {
-          windows: windows.map((window) => windowLongLabel(window, messages)).join(", "),
-        })}
+        aria-label={gt`${{ windows: windows.map((window) => windowLongLabel(window, messages)).join(", ") }} usage history`}
         onMouseMove={(event) => {
           const rect = event.currentTarget.getBoundingClientRect();
           const x = ((event.clientX - rect.left) / rect.width) * width;

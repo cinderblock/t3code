@@ -144,12 +144,12 @@ function limitGroupTitle(window: ServerProviderUsageWindow, resolve: MessageReso
   switch (window.kind) {
     case "session":
       return windowHours(window) === 5
-        ? resolve(msg("5-hour", { $context: "heading over the 5-hour usage limits" }))
-        : resolve(msg("Session", { $context: "heading over the session usage limits" }));
+        ? resolve(msg({ context: "heading over the 5-hour usage limits" })`5-hour`)
+        : resolve(msg({ context: "heading over the session usage limits" })`Session`);
     case "weekly":
-      return resolve(msg("Weekly", { $context: "heading over the weekly usage limits" }));
+      return resolve(msg({ context: "heading over the weekly usage limits" })`Weekly`);
     case "monthly":
-      return resolve(msg("Monthly", { $context: "heading over the monthly usage limits" }));
+      return resolve(msg({ context: "heading over the monthly usage limits" })`Monthly`);
     case "other":
       return null;
   }
@@ -181,16 +181,16 @@ export function windowShortLabel(
   switch (window.kind) {
     case "session":
       return windowHours(window) === 5
-        ? resolve(msg("5h", { $context: "5-hour usage window, abbreviated" }))
+        ? resolve(msg({ context: "5-hour usage window, abbreviated" })`5h`)
         : window.label;
     case "weekly":
       return scope === null
-        ? resolve(msg("Week", { $context: "weekly usage window" }))
-        : resolve(msg("Week · {scope}", { scope }));
+        ? resolve(msg({ context: "weekly usage window" })`Week`)
+        : resolve(msg`Week · ${{ scope }}`);
     case "monthly":
       return scope === null
-        ? resolve(msg("Month", { $context: "monthly usage window" }))
-        : resolve(msg("Month · {scope}", { scope }));
+        ? resolve(msg({ context: "monthly usage window" })`Month`)
+        : resolve(msg`Month · ${{ scope }}`);
     case "other":
       return window.label;
   }
@@ -217,12 +217,12 @@ export function windowLongLabel(
   switch (window.kind) {
     case "session":
       return windowHours(window) === 5
-        ? resolve(msg("5-hour window · {scope}", { scope: scopeLabel }))
-        : resolve(msg("{label} window · {scope}", { label: window.label, scope: scopeLabel }));
+        ? resolve(msg`5-hour window · ${{ scope: scopeLabel }}`)
+        : resolve(msg`${{ label: window.label }} window · ${{ scope: scopeLabel }}`);
     case "weekly":
-      return resolve(msg("Weekly window · {scope}", { scope: scopeLabel }));
+      return resolve(msg`Weekly window · ${{ scope: scopeLabel }}`);
     case "monthly":
-      return resolve(msg("Monthly window · {scope}", { scope: scopeLabel }));
+      return resolve(msg`Monthly window · ${{ scope: scopeLabel }}`);
     case "other":
       return `${window.label} · ${scopeLabel}`;
   }

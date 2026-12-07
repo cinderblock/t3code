@@ -72,7 +72,7 @@ function RelatedThreadRow(props: {
       >
         <Link2Icon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
         <span className="min-w-0 flex-1 truncate text-left">
-          {thread?.title ?? gt("Another thread")}
+          {thread?.title ?? gt`Another thread`}
         </span>
         {props.hint ? (
           <span className="shrink-0 text-2xs text-muted-foreground">{props.hint}</span>
@@ -133,15 +133,15 @@ export function ThreadDetailsOrganize(props: {
   return (
     <ThreadDetailsSection
       headingId="thread-details-organize-heading"
-      title={gt("Organize")}
+      title={gt`Organize`}
       data-thread-organize-panel
     >
       <div className="flex flex-col gap-0.5">
         {showPriority ? (
           <div className={`flex h-8 items-center ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS}`}>
-            <RowLabel>{gt("Priority")}</RowLabel>
+            <RowLabel>{gt`Priority`}</RowLabel>
             <ToggleGroup
-              aria-label={gt("Thread priority")}
+              aria-label={gt`Thread priority`}
               className="flex-1 *:flex-1"
               disabled={!canOperate}
               value={[priorityGroup]}
@@ -149,7 +149,7 @@ export function ThreadDetailsOrganize(props: {
                 const value = next[0];
                 if (value !== "high" && value !== "normal" && value !== "low") return;
                 void setThreadPriority(ref, PRIORITY_BY_GROUP[value]).then((result) =>
-                  reportFailure(gt("Failed to set thread priority"), result),
+                  reportFailure(gt`Failed to set thread priority`, result),
                 );
               }}
             >
@@ -171,7 +171,7 @@ export function ThreadDetailsOrganize(props: {
             <div
               className={`flex min-h-8 items-center py-0.5 ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS}`}
             >
-              <RowLabel>{gt("Project", { $context: "labels row" })}</RowLabel>
+              <RowLabel>{gt({ context: "labels row" })`Project`}</RowLabel>
               <div className="min-w-0 flex-1">
                 <LabelsEditor
                   owner="project"
@@ -184,24 +184,24 @@ export function ThreadDetailsOrganize(props: {
             <div
               className={`flex min-h-8 items-center py-0.5 ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS}`}
             >
-              <RowLabel>{gt("Thread", { $context: "labels row" })}</RowLabel>
+              <RowLabel>{gt({ context: "labels row" })`Thread`}</RowLabel>
               <div className="min-w-0 flex-1">
                 <LabelsEditor
                   owner="thread"
                   labels={threadLabels}
-                  emptyPlaceholder={gt("Same as project")}
+                  emptyPlaceholder={gt`Same as project`}
                   disabled={!canOperate}
                   onChange={(labels) => {
                     for (const label of threadLabels) {
                       if (labels.includes(label)) continue;
                       void setThreadLabel(ref, label, false).then((result) =>
-                        reportFailure(gt("Failed to remove thread label"), result),
+                        reportFailure(gt`Failed to remove thread label`, result),
                       );
                     }
                     for (const label of labels) {
                       if (threadLabels.includes(label)) continue;
                       void setThreadLabel(ref, label, true).then((result) =>
-                        reportFailure(gt("Failed to add thread label"), result),
+                        reportFailure(gt`Failed to add thread label`, result),
                       );
                     }
                   }}
@@ -217,15 +217,13 @@ export function ThreadDetailsOrganize(props: {
               <RelatedThreadRow
                 environmentId={props.environmentId}
                 threadId={thread.blockedOn.threadId}
-                hint={
-                  thread.blockedOn.until === "settled" ? gt("waits until settled") : gt("waits on")
-                }
+                hint={thread.blockedOn.until === "settled" ? gt`waits until settled` : gt`waits on`}
                 {...(canOperate
                   ? {
-                      removeLabel: gt("Stop waiting"),
+                      removeLabel: gt`Stop waiting`,
                       onRemove: () =>
                         void unblockThread(ref).then((result) =>
-                          reportFailure(gt("Failed to unblock thread"), result),
+                          reportFailure(gt`Failed to unblock thread`, result),
                         ),
                     }
                   : {})}
@@ -242,7 +240,7 @@ export function ThreadDetailsOrganize(props: {
                     void requestThreadBlock(ref).then(async (choice) => {
                       if (choice === null) return;
                       reportFailure(
-                        gt("Failed to block thread"),
+                        gt`Failed to block thread`,
                         await blockThread(ref, ThreadId.make(choice.blockerThreadId), choice.until),
                       );
                     })
@@ -260,7 +258,7 @@ export function ThreadDetailsOrganize(props: {
                 key={other.id}
                 environmentId={props.environmentId}
                 threadId={other.id}
-                hint={gt("waits on this")}
+                hint={gt`waits on this`}
               />
             ))}
           </ul>

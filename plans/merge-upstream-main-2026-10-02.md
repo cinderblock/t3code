@@ -88,7 +88,7 @@ From `docs/internals/legacy-orchestration-migration.md`:
   inherited from the T3 Code session). Run from the worktree, `vp test` then loads the main
   checkout's vitest runner while the test files import the worktree's vitest, and every suite
   fails with `Vitest failed to find the current suite` / `Cannot read properties of undefined
-(reading 'config')`. Use `<worktree>/node_modules/.bin/vp` for tests. (`vp run typecheck` is
+  (reading 'config')`. Use `<worktree>/node_modules/.bin/vp` for tests. (`vp run typecheck` is
   unaffected: the package script's `tsc` resolves from the worktree.)
 - Only two real typecheck root causes after the text merge: `contracts/src/queuedMessage.ts`
   imported `ModelSelection` / `RuntimeMode` / `ProviderInteractionMode` from the deleted
@@ -176,7 +176,7 @@ None open — both answered yes on 2026-10-02. Kept for the record:
 ## Relaunch facts (2026-10-02)
 
 - **Observed on the real relaunch:** `server-child.log` logged `Timed out after 60000ms waiting for
-desktop backend readiness` at 15:44 because the 6.4 GB backup copy outran the desktop shell's
+  desktop backend readiness` at 15:44 because the 6.4 GB backup copy outran the desktop shell's
   60 s readiness wait. Harmless here: the backend (pid 4576) kept running and the window connected
   once the copy finished. If a future first-launch copy is needed again, expect that log line.
 - `server.log` is stale (last write April); backend stdout now lands only in `server-child.log` and

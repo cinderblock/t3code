@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { CircleCheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -29,30 +29,32 @@ import {
 } from "./nowSummary.logic";
 import { NowThreadRequests } from "./NowThreadRequests";
 
-const SECTION_TITLE: Record<NowSection, string> = {
+const SECTION_TITLE: Record<NowSection, string | Msg> = {
   "needs-you": msg("Needs you"),
   unread: msg("New since you looked"),
-  working: msg("Working", { $context: "section of threads an agent is working on" }),
+  working: msg({ context: "section of threads an agent is working on" })`Working`,
   waiting: msg("Waiting on other threads"),
-  snoozed: msg("Snoozed", { $context: "section of snoozed threads" }),
+  snoozed: msg({ context: "section of snoozed threads" })`Snoozed`,
 };
 
 type BadgeVariant = "warning" | "info" | "success" | "error" | "secondary" | "outline";
 
-const REASON_BADGE: Record<NowReason, { readonly label: string; readonly variant: BadgeVariant }> =
-  {
-    approval: { label: msg("Approval", { $context: "thread status badge" }), variant: "warning" },
-    question: { label: msg("Question", { $context: "thread status badge" }), variant: "info" },
-    guest: { label: msg("Guest request"), variant: "info" },
-    plan: { label: msg("Plan ready"), variant: "info" },
-    done: { label: msg("Done", { $context: "thread status badge" }), variant: "success" },
-    failed: { label: msg("Failed", { $context: "thread status badge" }), variant: "error" },
-    limited: { label: msg("Usage limit", { $context: "thread status badge" }), variant: "warning" },
-    woke: { label: msg("Woke", { $context: "thread status badge" }), variant: "secondary" },
-    working: { label: msg("Working", { $context: "thread status badge" }), variant: "outline" },
-    waiting: { label: msg("Blocked", { $context: "thread status badge" }), variant: "outline" },
-    snoozed: { label: msg("Snoozed", { $context: "thread status badge" }), variant: "outline" },
-  };
+const REASON_BADGE: Record<
+  NowReason,
+  { readonly label: string | Msg; readonly variant: BadgeVariant }
+> = {
+  approval: { label: msg({ context: "thread status badge" })`Approval`, variant: "warning" },
+  question: { label: msg({ context: "thread status badge" })`Question`, variant: "info" },
+  guest: { label: msg("Guest request"), variant: "info" },
+  plan: { label: msg("Plan ready"), variant: "info" },
+  done: { label: msg({ context: "thread status badge" })`Done`, variant: "success" },
+  failed: { label: msg({ context: "thread status badge" })`Failed`, variant: "error" },
+  limited: { label: msg({ context: "thread status badge" })`Usage limit`, variant: "warning" },
+  woke: { label: msg({ context: "thread status badge" })`Woke`, variant: "secondary" },
+  working: { label: msg({ context: "thread status badge" })`Working`, variant: "outline" },
+  waiting: { label: msg({ context: "thread status badge" })`Blocked`, variant: "outline" },
+  snoozed: { label: msg({ context: "thread status badge" })`Snoozed`, variant: "outline" },
+};
 
 function entryTime(
   entry: NowEntry,
@@ -63,14 +65,10 @@ function entryTime(
   if (entry.since === null) return "";
   switch (entry.reason) {
     case "working":
-      return resolve(
-        msg("for {duration}", { duration: formatElapsedDurationLabel(entry.since, nowMs) }),
-      );
+      return resolve(msg`for ${{ duration: formatElapsedDurationLabel(entry.since, nowMs) }}`);
     case "snoozed":
       return resolve(
-        msg("until {time}", {
-          time: formatUpcomingTimestamp(entry.since, timestampFormat, nowMs),
-        }),
+        msg`until ${{ time: formatUpcomingTimestamp(entry.since, timestampFormat, nowMs) }}`,
       );
     default:
       return formatRelativeTimeLabel(entry.since, nowMs);
@@ -125,7 +123,7 @@ function LabelFilter(props: {
   return (
     <div
       role="group"
-      aria-label={gt("Show one label")}
+      aria-label={gt`Show one label`}
       className="flex flex-wrap items-center gap-0.5 self-start rounded-lg bg-muted p-0.5"
     >
       <Toggle
@@ -147,7 +145,7 @@ function LabelFilter(props: {
             size="segmented"
             className="min-w-0 max-w-full"
             pressed={props.selected === label}
-            aria-label={count > 0 ? gt("{label}, {count} need a look", { label, count }) : label}
+            aria-label={count > 0 ? gt`${{ label }}, ${{ count }} need a look` : label}
             onPressedChange={(pressed) => props.onSelect(pressed ? label : null)}
           >
             <span className="truncate">{label}</span>
@@ -198,7 +196,7 @@ export function NowPage(props: {
           {summary.attention > 0 ? (
             <Badge
               variant="warning"
-              aria-label={gt("{count} threads need a look", { count: summary.attention })}
+              aria-label={gt`${{ count: summary.attention }} threads need a look`}
             >
               {summary.attention}
             </Badge>

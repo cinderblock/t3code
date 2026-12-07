@@ -180,7 +180,7 @@ Client-settings template: `confirmThreadArchive` —
   file appears in the failure list. The count moved from a pre-change baseline of
   17 failed / 440 passed (457): +7 tests (the new integration cases, all passing) and
   one _additional_ failure, `DesktopObservability > bounds the number of retained
-backend child output chunks` — which passes on its own (6/6) and is a load-related
+  backend child output chunks` — which passes on its own (6/6) and is a load-related
   flake of the kind the `compute-budget` skill describes, not a regression.
 - Pre-existing failures in
   `DesktopEnvironment`, `DesktopAppIdentity`, `DesktopAssets`,
