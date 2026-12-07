@@ -297,3 +297,20 @@ server on the copy, and watch its log.
 Why it matters: AGENTS.md says to copy the live DB in for test data. A copy that resumes those
 runs would spend real tokens and repeat real side effects (emails, pushes, deploys) from a dev
 server, alongside the live app doing the same work.
+
+## The desktop shows a days-old copy of a remote environment's threads as if it were live
+
+Seen 2026-12-06 through 2026-12-08 on noook (desktop on master with upstream through
+`5ff8b08f4c`). The sidebar's BlackHole host filter reads 54 and every BlackHole thread is settled,
+while BlackHole itself (upstream 0.1.14) lists 138 threads, including unsettled ones the desktop
+never shows. Reloads and a full restart change nothing. The renderer's IndexedDB shell cache for
+BlackHole (`t3code:connection-runtime` → `shell`) holds exactly those 54 threads, with origin
+`serverVersion` 0.1.13, `databaseMigration` 119, `snapshotAt` 2026-12-04 10:14 AM PST (18:14Z).
+BlackHole answers `/.well-known/t3/environment` at `http://10.255.7.187:3773/` from noook
+(0.1.14, migration 130), and the noook server's own peer link to BlackHole works.
+
+Reproduce: unknown. Keep a remote environment saved in the desktop app until its connection stops
+syncing, then compare the sidebar with that environment's own UI.
+
+Why it matters: the sidebar presents a remote host's threads as current when they are days old,
+with nothing on screen saying so, so new work on that host is invisible.
