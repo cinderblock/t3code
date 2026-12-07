@@ -89,11 +89,14 @@ Predecessor: [`merge-upstream-main-2026-11-29.md`](./merge-upstream-main-2026-11
 - [x] packages/, apps/desktop conflicts (me); server, mobile, web via forks
 - [x] Docs conflicts
 - [x] `CI=true vp i`, typecheck, lint, focused tests
-- [ ] Merge commit
-- [ ] `vp run build:desktop`
-- [ ] Boot check against a copied DB
-- [ ] Fast-forward `master`, push
-- [ ] Idle watcher
+- [x] Merge commit `5d900a7bbf`; pre-existing settlement mock fix `17c0e95607`
+- [x] `vp run build:desktop` 6/6
+- [x] Boot: `migrate-dev-db` applied migrations 121–133 to the copy. The built server was booted on
+      an empty `--base-dir` instead (a copied DB resumes pending turns, see ISSUES.md): `/health`
+      200 in 4 s, no errors, stopped by PID
+- [x] `master` fast-forwarded to `17c0e95607`, 2026-12-06 6:05 PM PST (02:05Z)
+- [ ] Push `master` to origin (asked)
+- [x] Idle watcher: one was already running (pid 68304, started 6:05:32 PM PST), so none started
 
 ## Things not to do
 
