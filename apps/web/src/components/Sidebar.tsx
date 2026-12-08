@@ -96,6 +96,7 @@ import {
   PlusIcon,
   ServerIcon,
   SettingsIcon,
+  WifiOffIcon,
 } from "lucide-react";
 import {
   useEffect,
@@ -188,6 +189,7 @@ import {
   scheduledThreadKeysAtom,
 } from "../state/quota";
 import { primaryServerKeybindingsAtom } from "../state/server";
+import { offlineShellEnvironmentIdsAtom } from "../state/shell";
 import { environmentProjects } from "../state/projects";
 import { threadEnvironment } from "../state/threads";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../state/olderSettledShelf";
@@ -1379,6 +1381,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const chooseProjectScopeItem = (item: { readonly value: string }) =>
     item.value === "all" ? showAllProjects() : setProjectScopeKeys([item.value]);
   const { environments, catalogEnvironmentIds, hiddenEnvironmentIds } = useSidebarHostFilter();
+  const offlineEnvironmentIds = useAtomValue(offlineShellEnvironmentIdsAtom);
+  // An offline host's threads are a stale cache: the list leaves them out, as it does hidden hosts.
+  const listHiddenEnvironmentIds =
+    offlineEnvironmentIds.size === 0
+      ? hiddenEnvironmentIds
+      : new Set([...hiddenEnvironmentIds, ...offlineEnvironmentIds]);
   const setPersistedEnvironmentHidden = useUiStateStore(
     (store) => store.setSidebarEnvironmentHidden,
   );
@@ -1744,7 +1752,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   } = useSidebarThreads({
     projectScopeKey,
     scopedProjectKeys,
-    hiddenEnvironmentIds,
+    hiddenEnvironmentIds: listHiddenEnvironmentIds,
     serverConfigs,
     connectedEnvironmentIds,
     optimisticDrop,
@@ -1778,6 +1786,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     environments,
     primaryEnvironmentId,
     hiddenEnvironmentIds,
+    offlineEnvironmentIds,
     threadCountByEnvironmentId: countSidebarThreadsByEnvironment({
       threads,
       scopedProjectKeys,
@@ -4185,7 +4194,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 >
                   {gt({ context: "show every host" })`All`}
                 </Toggle>
-                {hostFilter.entries.map(({ environment, threadCount, hidden }) => (
+                {hostFilter.entries.map(({ environment, threadCount, hidden, offline }) => (
                   <Toggle
                     key={environment.environmentId}
                     variant="chip"
@@ -4211,12 +4220,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         { x: event.clientX, y: event.clientY },
                       );
                     }}
-                    aria-label={`${environment.label}: ${threadCount} ${
-                      threadCount === 1 ? "thread" : "threads"
-                    }${hidden ? ", hidden" : ""}`}
+                    aria-label={
+                      offline
+                        ? `${environment.label}: ${gt({ context: "host not syncing" })`offline`}${hidden ? ", hidden" : ""}`
+                        : `${environment.label}: ${threadCount} ${
+                            threadCount === 1 ? "thread" : "threads"
+                          }${hidden ? ", hidden" : ""}`
+                    }
                   >
                     {hidden ? (
                       <EyeOffIcon />
+                    ) : offline ? (
+                      <WifiOffIcon />
                     ) : (
                       <EnvironmentMachineIcon
                         kind={environmentMachineById.get(environment.environmentId) ?? "server"}
@@ -4224,7 +4239,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       />
                     )}
                     <span className="min-w-0 truncate">{environment.label}</span>
-                    <span className="tabular-nums opacity-70">{threadCount}</span>
+                    {offline ? (
+                      <span className="opacity-70">
+                        {gt({ context: "host not syncing" })`offline`}
+                      </span>
+                    ) : (
+                      <span className="tabular-nums opacity-70">{threadCount}</span>
+                    )}
                   </Toggle>
                 ))}
               </SidebarFilterRow>

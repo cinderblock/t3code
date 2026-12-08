@@ -9,7 +9,7 @@ import * as Option from "effect/Option";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
-import { createAllEnvironmentProjectSnapshotsReadyAtom } from "./shell";
+import { createAllEnvironmentProjectSnapshotsReadyAtom, isEnvironmentShellOffline } from "./shell";
 
 const LOCAL = EnvironmentId.make("local");
 const REMOTE = EnvironmentId.make("remote");
@@ -115,5 +115,24 @@ describe("project snapshot readiness", () => {
     registry.set(shells(REMOTE), shellState("live"));
     expect(registry.get(ready)).toBe(true);
     registry.dispose();
+  });
+});
+
+describe("isEnvironmentShellOffline", () => {
+  it("keeps cached rows while a connect is under way and drops them once it has failed", () => {
+    const offline = (
+      shellStatus: EnvironmentShellState["status"],
+      phase: Parameters<typeof isEnvironmentShellOffline>[0]["connection"]["phase"],
+      attempt = 1,
+    ) => isEnvironmentShellOffline({ shellStatus, connection: { phase, attempt } });
+
+    expect(offline("live", "offline")).toBe(false);
+    expect(offline("cached", "connecting")).toBe(false);
+    expect(offline("synchronizing", "connected")).toBe(false);
+    expect(offline("cached", "backoff", 2)).toBe(false);
+    expect(offline("cached", "backoff", 3)).toBe(true);
+    expect(offline("cached", "blocked")).toBe(true);
+    expect(offline("cached", "offline")).toBe(true);
+    expect(offline("cached", "available")).toBe(true);
   });
 });

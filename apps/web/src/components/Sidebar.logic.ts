@@ -1151,11 +1151,14 @@ export interface SidebarHostFilterEntry<TEnvironment extends { environmentId: st
   readonly environment: TEnvironment;
   readonly threadCount: number;
   readonly hidden: boolean;
+  /** Not syncing: its threads are a stale cache, so the list leaves them out. */
+  readonly offline: boolean;
 }
 
 /**
  * One row entry per environment, primary host first, catalog order after.
- * `hiddenThreadCount` is the number the "All" reset advertises.
+ * `hiddenThreadCount` is the number the "All" reset advertises; an offline
+ * host's cached threads aren't in it, since the filter isn't what hides them.
  */
 export function buildSidebarHostFilterEntries<
   TEnvironment extends { environmentId: string },
@@ -1163,6 +1166,7 @@ export function buildSidebarHostFilterEntries<
   environments: readonly TEnvironment[];
   primaryEnvironmentId: string | null;
   hiddenEnvironmentIds: ReadonlySet<string>;
+  offlineEnvironmentIds: ReadonlySet<string>;
   threadCountByEnvironmentId: ReadonlyMap<string, number>;
 }): {
   readonly entries: readonly SidebarHostFilterEntry<TEnvironment>[];
@@ -1180,9 +1184,10 @@ export function buildSidebarHostFilterEntries<
   const entries = ordered.map((environment) => {
     const threadCount = input.threadCountByEnvironmentId.get(environment.environmentId) ?? 0;
     const hidden = input.hiddenEnvironmentIds.has(environment.environmentId);
-    if (hidden) hiddenThreadCount += threadCount;
-    else visibleIds.push(environment.environmentId);
-    return { environment, threadCount, hidden };
+    const offline = input.offlineEnvironmentIds.has(environment.environmentId);
+    if (!hidden) visibleIds.push(environment.environmentId);
+    else if (!offline) hiddenThreadCount += threadCount;
+    return { environment, threadCount, hidden, offline };
   });
   return {
     entries,

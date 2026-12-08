@@ -1,6 +1,7 @@
 import {
   AVAILABLE_CONNECTION_STATE,
   connectionProjectionPhase,
+  type SupervisorConnectionState,
 } from "@t3tools/client-runtime/connection";
 import {
   createEnvironmentShellAtoms,
@@ -66,6 +67,56 @@ export const liveShellEnvironmentIdsAtom = Atom.make((get) => {
   previousLiveEnvironmentIds = next;
   return next;
 }).pipe(Atom.withLabel("web-live-shell-environment-ids"));
+
+/**
+ * A host whose threads are only a cache with no connection coming to refresh them. Cached rows
+ * bridge a connect in progress and its first two retries; past that they would pass off old
+ * threads as current, so the sidebar drops them and marks the host offline.
+ */
+export function isEnvironmentShellOffline(input: {
+  readonly shellStatus: EnvironmentShellStatus;
+  readonly connection: Pick<SupervisorConnectionState, "phase" | "attempt">;
+}): boolean {
+  if (input.shellStatus === "live") return false;
+  switch (input.connection.phase) {
+    case "connecting":
+    case "connected":
+      return false;
+    case "backoff":
+      return input.connection.attempt > 2;
+    case "available":
+    case "offline":
+    case "blocked":
+      return true;
+  }
+}
+
+let previousOfflineEnvironmentIds: ReadonlySet<EnvironmentId> = new Set();
+export const offlineShellEnvironmentIdsAtom = Atom.make((get) => {
+  const next = new Set<EnvironmentId>();
+  for (const environmentId of enabledEnvironmentIds(get(environmentCatalog.catalogValueAtom))) {
+    const connection = AsyncResult.getOrElse(
+      get(environmentCatalog.stateAtom(environmentId)),
+      () => AVAILABLE_CONNECTION_STATE,
+    );
+    if (
+      isEnvironmentShellOffline({
+        shellStatus: get(environmentShell.statusAtom(environmentId)),
+        connection,
+      })
+    ) {
+      next.add(environmentId);
+    }
+  }
+  if (
+    next.size === previousOfflineEnvironmentIds.size &&
+    [...next].every((environmentId) => previousOfflineEnvironmentIds.has(environmentId))
+  ) {
+    return previousOfflineEnvironmentIds;
+  }
+  previousOfflineEnvironmentIds = next;
+  return next;
+}).pipe(Atom.withLabel("web-offline-shell-environment-ids"));
 
 export const allEnvironmentShellsBootstrappedAtom = Atom.make((get) => {
   const catalog = AsyncResult.value(get(environmentCatalog.catalogAtom));

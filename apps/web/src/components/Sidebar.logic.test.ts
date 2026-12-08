@@ -193,6 +193,7 @@ describe("buildSidebarHostFilterEntries", () => {
         environments,
         primaryEnvironmentId: "env-a",
         hiddenEnvironmentIds: new Set(["env-b"]),
+        offlineEnvironmentIds: new Set(),
         threadCountByEnvironmentId: new Map([
           ["env-a", 3],
           ["env-b", 5],
@@ -200,8 +201,8 @@ describe("buildSidebarHostFilterEntries", () => {
       }),
     ).toEqual({
       entries: [
-        { environment: environments[1], threadCount: 3, hidden: false },
-        { environment: environments[0], threadCount: 5, hidden: true },
+        { environment: environments[1], threadCount: 3, hidden: false, offline: false },
+        { environment: environments[0], threadCount: 5, hidden: true, offline: false },
       ],
       hiddenThreadCount: 5,
       soloEnvironmentId: "env-a",
@@ -214,6 +215,7 @@ describe("buildSidebarHostFilterEntries", () => {
         environments,
         primaryEnvironmentId: null,
         hiddenEnvironmentIds: new Set(),
+        offlineEnvironmentIds: new Set(),
         threadCountByEnvironmentId: new Map(),
       }).soloEnvironmentId,
     ).toBeNull();
@@ -222,6 +224,7 @@ describe("buildSidebarHostFilterEntries", () => {
         environments: environments.slice(0, 1),
         primaryEnvironmentId: null,
         hiddenEnvironmentIds: new Set(),
+        offlineEnvironmentIds: new Set(),
         threadCountByEnvironmentId: new Map(),
       }).soloEnvironmentId,
     ).toBeNull();
@@ -233,15 +236,31 @@ describe("buildSidebarHostFilterEntries", () => {
         environments,
         primaryEnvironmentId: null,
         hiddenEnvironmentIds: new Set(),
+        offlineEnvironmentIds: new Set(),
         threadCountByEnvironmentId: new Map(),
       }),
     ).toEqual({
       entries: [
-        { environment: environments[0], threadCount: 0, hidden: false },
-        { environment: environments[1], threadCount: 0, hidden: false },
+        { environment: environments[0], threadCount: 0, hidden: false, offline: false },
+        { environment: environments[1], threadCount: 0, hidden: false, offline: false },
       ],
       hiddenThreadCount: 0,
       soloEnvironmentId: null,
+    });
+  });
+
+  it("leaves an offline host's cached threads out of the hidden total", () => {
+    expect(
+      buildSidebarHostFilterEntries({
+        environments,
+        primaryEnvironmentId: "env-a",
+        hiddenEnvironmentIds: new Set(["env-b"]),
+        offlineEnvironmentIds: new Set(["env-b"]),
+        threadCountByEnvironmentId: new Map([["env-b", 54]]),
+      }),
+    ).toMatchObject({
+      entries: [{ offline: false }, { threadCount: 54, hidden: true, offline: true }],
+      hiddenThreadCount: 0,
     });
   });
 });
