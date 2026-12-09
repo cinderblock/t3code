@@ -893,7 +893,8 @@ function MaintenanceSections(props: {
     key:
       | "enableProviderUpdateChecks"
       | "continueThreadsAfterServerUpdate"
-      | "keepAwakeWhileAgentsWork",
+      | "keepAwakeWhileAgentsWork"
+      | "recordActiveTime",
     title: string,
     description: string,
   ) => ReactNode;
@@ -937,6 +938,17 @@ function MaintenanceSections(props: {
           m(
             msg(
               "Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.",
+            ),
+          ),
+        )}
+      </GroupedSection>
+      <GroupedSection title={m(msg("Time tracking"))}>
+        {props.toggle(
+          "recordActiveTime",
+          m(msg("Record active time")),
+          m(
+            msg(
+              "Record when a thread here is in front of you: its window focused, the thread shown, and you active in the last few minutes. Stays on this machine, for time-tracking scripts that run t3 activity.",
             ),
           ),
         )}

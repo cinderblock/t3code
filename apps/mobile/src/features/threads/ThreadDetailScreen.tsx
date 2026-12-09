@@ -26,6 +26,7 @@ import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerL
 import { ThreadHandoffCard } from "./ThreadHandoffCard";
 import { useFocusEffect, useIsFocused, useNavigation } from "@react-navigation/native";
 import { useAppActive } from "../../lib/appState";
+import { useActiveTimeViewing } from "./activeTime";
 import {
   effectiveSnoozed,
   threadWokeAt,
@@ -362,6 +363,7 @@ function ThreadViewEffects(props: { readonly threadRef: ScopedThreadRef | null }
   const threadRef = screenIsFocused && appIsActive ? props.threadRef : null;
   const config = useEnvironmentServerConfig(threadRef?.environmentId ?? null);
   const theme = useHtmlRenderTheme();
+  useActiveTimeViewing(threadRef);
   useAtomMount(threadStreamHaptics(threadRef));
   useAtomMount(
     previewEnvironment.htmlPreviewTheme(

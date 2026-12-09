@@ -45,6 +45,7 @@ import type { RootRoutes, TabRoutes, TabStackRoutes, UsageRoutes } from "./route
 import { beginNewChat } from "./state/newChat.ts";
 import { loadPreferences, preferencesAtom } from "./state/preferences.ts";
 import { resolveAndroidNavigationStyle } from "./state/preferences.logic.ts";
+import { installActiveTimeTracking, noteActiveTimeInput } from "./state/activeTime.ts";
 import { appAtomRegistry } from "./state/registry.ts";
 import { workspaceConnections } from "./state/threadList.ts";
 import { startThreadOutbox } from "./state/threadOutbox.ts";
@@ -156,7 +157,9 @@ export function App() {
     const stopShortcuts = installAppShortcuts();
     const stopShares = installIncomingShareRuntime();
     const stopSplitSync = subscribeTabSplitLayout(syncComposeTabVisibility);
+    const stopActiveTime = installActiveTimeTracking();
     return () => {
+      stopActiveTime();
       stopShortcuts();
       stopShares();
       stopSplitSync();
@@ -173,6 +176,7 @@ export function App() {
         // Compact stacks hide the tab bar over pushed screens; expanded split views keep it beside
         // the sidebar (hiding on iOS only when the user collapses the sidebar into detail-only).
         onStateChange={() => {
+          noteActiveTimeInput();
           syncComposeTabVisibility();
           recordRootNavigationState();
         }}

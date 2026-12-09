@@ -269,10 +269,11 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.subscribeServerLifecycle]: AuthOrchestrationReadScope,
   [WS_METHODS.subscribeAuthAccess]: AuthAccessReadScope,
 
-  // Fork-only RPCs (usage meters, queued messages). Upstream moved scopes out of
-  // ws.ts into this typed record, where a missing entry is a compile error;
-  // these carry over the scopes the fork assigned in the old RPC_REQUIRED_SCOPE
-  // map. Reads are read-scope; anything mutating the queue is operate-scope.
+  // Fork-only RPCs (usage meters, queued messages, active time), carried over
+  // from the fork's old RPC_REQUIRED_SCOPE map. Reads and a client's own
+  // active-time reports are read-scope; anything mutating the queue is
+  // operate-scope.
+  [WS_METHODS.activityRecord]: AuthOrchestrationReadScope,
   [WS_METHODS.usageGetHistory]: AuthOrchestrationReadScope,
   [WS_METHODS.usageGetThreadUsage]: AuthOrchestrationReadScope,
   [WS_METHODS.queueListMessages]: AuthOrchestrationReadScope,

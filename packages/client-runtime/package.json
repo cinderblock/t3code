@@ -576,6 +576,10 @@
       "types": "./src/state/threadSearch.ts",
       "default": "./src/state/threadSearch.ts"
     },
+    "./state/active-time": {
+      "types": "./src/state/activeTime.ts",
+      "default": "./src/state/activeTime.ts"
+    },
     "./state/thread-visits": {
       "types": "./src/state/threadVisits.ts",
       "default": "./src/state/threadVisits.ts"

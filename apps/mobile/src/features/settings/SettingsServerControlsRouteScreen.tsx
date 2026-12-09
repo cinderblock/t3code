@@ -604,6 +604,21 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     />
                   </View>
                 </SettingsSection>
+                <SettingsSection title={gt`Time tracking`}>
+                  <SettingsSwitchRow
+                    icon="clock"
+                    label={gt`Record active time`}
+                    subtitle={managedSubtitle(
+                      "recordActiveTime",
+                      projectSelected
+                        ? gt`Environment-wide setting. Select All projects to change it.`
+                        : gt`Record when a thread here is in front of you: its window focused, the thread shown, and you active in the last few minutes. Stays on this machine, for time-tracking scripts that run t3 activity.`,
+                    )}
+                    value={uniform("recordActiveTime")}
+                    disabled={disabledFor("recordActiveTime")}
+                    onValueChange={(value) => write({ recordActiveTime: value })}
+                  />
+                </SettingsSection>
               </>
             ) : null}
           </>

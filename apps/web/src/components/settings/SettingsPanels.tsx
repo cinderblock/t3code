@@ -675,6 +675,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.keepAwakeWhileAgentsWork !== DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork
       ? [gt`Keep awake while agents work`]
       : []),
+    ...(settings.recordActiveTime !== DEFAULT_UNIFIED_SETTINGS.recordActiveTime
+      ? [gt`Record active time`]
+      : []),
     ...(settings.defaultThreadEnvMode !== DEFAULT_UNIFIED_SETTINGS.defaultThreadEnvMode
       ? [gt`New thread mode`]
       : []),
@@ -812,6 +815,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       continueThreadsAfterServerUpdate: DEFAULT_UNIFIED_SETTINGS.continueThreadsAfterServerUpdate,
       backgroundActivity: DEFAULT_UNIFIED_SETTINGS.backgroundActivity,
       keepAwakeWhileAgentsWork: DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork,
+      recordActiveTime: DEFAULT_UNIFIED_SETTINGS.recordActiveTime,
       backgroundActivityProfile: DEFAULT_UNIFIED_SETTINGS.backgroundActivityProfile,
       automaticGitFetchInterval: DEFAULT_UNIFIED_SETTINGS.automaticGitFetchInterval,
       providerHealthRefreshInterval: DEFAULT_UNIFIED_SETTINGS.providerHealthRefreshInterval,
@@ -2828,6 +2832,33 @@ export function MaintenanceSettingsPanel() {
                 updateSettings({ keepAwakeWhileAgentsWork: Boolean(checked) })
               }
               aria-label={gt`Keep awake while agents work`}
+            />
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection id="active-time" title={gt`Time tracking`}>
+        <SettingsRow
+          serverScoped
+          settingKeys={["recordActiveTime"]}
+          {...setting("record-active-time")}
+          description={gt`Record when a thread here is in front of you: its window focused, the thread shown, and you active in the last few minutes. Stays on this machine, for time-tracking scripts that run t3 activity.`}
+          resetAction={
+            settings.recordActiveTime !== DEFAULT_UNIFIED_SETTINGS.recordActiveTime ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset record active time to default`}
+                onClick={() =>
+                  updateSettings({ recordActiveTime: DEFAULT_UNIFIED_SETTINGS.recordActiveTime })
+                }
+              />
+            ) : null
+          }
+          control={
+            <ScopedSwitch
+              settingKeys={["recordActiveTime"]}
+              checked={settings.recordActiveTime}
+              onCheckedChange={(checked) => updateSettings({ recordActiveTime: Boolean(checked) })}
+              aria-label={gt`Record active time`}
             />
           }
         />

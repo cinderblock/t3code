@@ -91,6 +91,7 @@ import {
   setKeepFullHistory,
   useComposerDraftsReady,
 } from "../../state/composerDrafts.ts";
+import { noteActiveTimeInput } from "../../state/activeTime.ts";
 import { environmentPresentations } from "../../state/environments.ts";
 import { preferencesAtom } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -1324,6 +1325,7 @@ export function Composer(props: {
                       };
                     }}
                     onChange={(state) => {
+                      noteActiveTimeInput();
                       draftRef.current = state.text;
                       setDraft(state.text);
                       setComposerDraftText(composerKey, state.text);

@@ -1032,6 +1032,13 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("caffeinate sleep prevent stay awake power laptop lid inhibit")],
   },
   {
+    id: "record-active-time",
+    title: msg("Record active time"),
+    to: "/settings/maintenance",
+    scope: "environment-defaults",
+    searchTerms: [msg("time tracking hours timesheet focus attention activity billing")],
+  },
+  {
     id: "background-activity",
     title: msg("Background activity"),
     to: "/settings/maintenance",

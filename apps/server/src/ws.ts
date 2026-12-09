@@ -273,6 +273,7 @@ import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
 import * as VcsProvisioningService from "./vcs/VcsProvisioningService.ts";
 import * as ThreadUsage from "./quota/ThreadUsage.ts";
 import * as UsageHistoryRecorder from "./quota/UsageHistoryRecorder.ts";
+import * as ActivityLog from "./activity/ActivityLog.ts";
 import * as QueuedMessageService from "./queue/QueuedMessageService.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import { assertCheckoutIdle } from "./git/sharedCheckoutGuard.ts";
@@ -4721,29 +4722,47 @@ export const layerWsRpc = (
         yield* OtherWsRpcGroup.toHandlers(otherHandlers),
       );
     }),
-  ).pipe(Layer.merge(layerForkWsRpc));
+  ).pipe(Layer.merge(layerForkWsRpc(currentSession)));
 
-const layerForkWsRpc = ServerForkWsRpcGroup.toLayer(
-  Effect.gen(function* () {
-    const usageHistory = yield* UsageHistoryRecorder.UsageHistoryRecorder;
-    const threadUsage = yield* ThreadUsage.ThreadUsage;
-    const queuedMessages = yield* QueuedMessageService.QueuedMessageService;
-    const gitWorkflow = yield* GitWorkflowService.GitWorkflowService;
-    return ServerForkWsRpcGroup.of({
-      [WS_METHODS.usageGetHistory]: (input) => usageHistory.getHistory(input),
-      [WS_METHODS.usageGetThreadUsage]: (input) => threadUsage.getThreadUsage(input),
-      [WS_METHODS.queueEnqueueMessage]: (input) => queuedMessages.enqueue(input),
-      [WS_METHODS.queueUpdateMessage]: (input) => queuedMessages.update(input),
-      [WS_METHODS.queueCancelMessage]: (input) => queuedMessages.cancel(input),
-      [WS_METHODS.queueDiscardMessage]: (input) => queuedMessages.discard(input),
-      [WS_METHODS.queueSendNowMessage]: (input) => queuedMessages.sendNow(input),
-      [WS_METHODS.queueListMessages]: (input) => queuedMessages.list(input),
-      [WS_METHODS.subscribeQueuedMessages]: (input) => queuedMessages.streamMessages(input),
-      [WS_METHODS.vcsGraphSnapshot]: (input) => gitWorkflow.graphSnapshot(input),
-      [WS_METHODS.vcsWorktreeChanges]: (input) => gitWorkflow.worktreeChanges(input),
-    });
-  }),
-);
+const layerForkWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
+  ServerForkWsRpcGroup.toLayer(
+    Effect.gen(function* () {
+      const usageHistory = yield* UsageHistoryRecorder.UsageHistoryRecorder;
+      const activity = yield* ActivityLog.ActivityLog;
+      const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+      const threadUsage = yield* ThreadUsage.ThreadUsage;
+      const queuedMessages = yield* QueuedMessageService.QueuedMessageService;
+      const gitWorkflow = yield* GitWorkflowService.GitWorkflowService;
+      return ServerForkWsRpcGroup.of({
+        [WS_METHODS.activityRecord]: (input) =>
+          serverAuth.listClientSessions(currentSession.sessionId).pipe(
+            Effect.map((sessions) =>
+              EnvironmentAuth.clientSessionLabel(
+                sessions.find((session) => session.current)?.client,
+              ),
+            ),
+            Effect.orElseSucceed(() => EnvironmentAuth.clientSessionLabel(undefined)),
+            Effect.flatMap((sessionLabel) =>
+              activity.record(
+                { sessionId: currentSession.sessionId, sessionLabel },
+                input.intervals,
+              ),
+            ),
+          ),
+        [WS_METHODS.usageGetHistory]: (input) => usageHistory.getHistory(input),
+        [WS_METHODS.usageGetThreadUsage]: (input) => threadUsage.getThreadUsage(input),
+        [WS_METHODS.queueEnqueueMessage]: (input) => queuedMessages.enqueue(input),
+        [WS_METHODS.queueUpdateMessage]: (input) => queuedMessages.update(input),
+        [WS_METHODS.queueCancelMessage]: (input) => queuedMessages.cancel(input),
+        [WS_METHODS.queueDiscardMessage]: (input) => queuedMessages.discard(input),
+        [WS_METHODS.queueSendNowMessage]: (input) => queuedMessages.sendNow(input),
+        [WS_METHODS.queueListMessages]: (input) => queuedMessages.list(input),
+        [WS_METHODS.subscribeQueuedMessages]: (input) => queuedMessages.streamMessages(input),
+        [WS_METHODS.vcsGraphSnapshot]: (input) => gitWorkflow.graphSnapshot(input),
+        [WS_METHODS.vcsWorktreeChanges]: (input) => gitWorkflow.worktreeChanges(input),
+      });
+    }),
+  ).pipe(Layer.provide(ActivityLog.layer));
 
 // Default socket-level Defect frames end every pending client request.
 export const WS_RPC_SERVER_OPTIONS = {

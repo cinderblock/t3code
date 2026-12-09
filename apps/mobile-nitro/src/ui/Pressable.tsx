@@ -7,6 +7,8 @@ import {
   type ViewProps,
 } from "nitro-ui-renderer";
 
+import { noteActiveTimeInput } from "../state/activeTime.ts";
+
 // Long enough that a scroll moves past `allowableMovement` first, so flicks never count as a press.
 const PRESS_START_SECONDS = 0.05;
 const LONG_PRESS_SECONDS = 0.5;
@@ -35,12 +37,17 @@ export function Pressable(
   const observesLongPress = onLongPress !== undefined;
   const gestureRecognizers = useMemo(() => {
     const tap = new TapGestureRecognizer();
-    tap.onTap = () => handlers.current.onPress();
+    tap.onTap = () => {
+      noteActiveTimeInput();
+      handlers.current.onPress();
+    };
     if (observesLongPress) {
       const longPress = new LongPressGestureRecognizer();
       longPress.minimumPressDuration = LONG_PRESS_SECONDS;
       longPress.onLongPress = (recognizer) => {
-        if (recognizer.state === GestureRecognizerState.Began) handlers.current.onLongPress?.();
+        if (recognizer.state !== GestureRecognizerState.Began) return;
+        noteActiveTimeInput();
+        handlers.current.onLongPress?.();
       };
       return [tap, longPress];
     }
@@ -50,6 +57,7 @@ export function Pressable(
     hold.onLongPress = (recognizer) => {
       switch (recognizer.state) {
         case GestureRecognizerState.Began:
+          noteActiveTimeInput();
           handlers.current.onPressStart?.();
           break;
         case GestureRecognizerState.Ended:

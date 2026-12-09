@@ -289,6 +289,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.subscribeAuthAccess]: "auth",
   [WS_METHODS.vcsGraphSnapshot]: "vcs",
   [WS_METHODS.vcsWorktreeChanges]: "vcs",
+  [WS_METHODS.activityRecord]: "activity",
   [WS_METHODS.usageGetHistory]: "usage",
   [WS_METHODS.usageGetThreadUsage]: "usage",
   [WS_METHODS.queueEnqueueMessage]: "queue",

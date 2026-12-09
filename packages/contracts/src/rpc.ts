@@ -518,6 +518,7 @@ import {
   SourceControlSignInResult,
 } from "./sourceControl.ts";
 import { VcsError } from "./vcs.ts";
+import { ActivityRecordError, ActivityRecordInput, ActivityRecordResult } from "./activity.ts";
 import {
   ThreadUsageError,
   ThreadUsageInput,
@@ -800,6 +801,7 @@ export const WS_METHODS = {
   subscribeProjectClones: "subscribeProjectClones",
 
   usageGetHistory: "usage.getHistory",
+  activityRecord: "activity.record",
   usageGetThreadUsage: "usage.getThreadUsage",
 
   queueEnqueueMessage: "queue.enqueueMessage",
@@ -2728,6 +2730,12 @@ const WsSubscribeAuthAccessRpc = Rpc.make(WS_METHODS.subscribeAuthAccess, {
   stream: true,
 });
 
+const WsActivityRecordRpc = Rpc.make(WS_METHODS.activityRecord, {
+  payload: ActivityRecordInput,
+  success: ActivityRecordResult,
+  error: Schema.Union([ActivityRecordError, EnvironmentAuthorizationError]),
+});
+
 const WsUsageGetHistoryRpc = Rpc.make(WS_METHODS.usageGetHistory, {
   payload: UsageHistoryInput,
   success: UsageHistoryResult,
@@ -3078,6 +3086,7 @@ export const UpstreamWsRpcGroup = RpcGroup.make(
  * instantiation limit (TS2589 in `ws.ts`). Merged into `WsRpcGroup`; the wire is unchanged.
  */
 export const ForkWsRpcGroup = RpcGroup.make(
+  WsActivityRecordRpc,
   WsUsageGetHistoryRpc,
   WsUsageGetThreadUsageRpc,
   WsQueueEnqueueMessageRpc,

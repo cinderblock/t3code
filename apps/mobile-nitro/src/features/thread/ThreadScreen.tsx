@@ -118,6 +118,7 @@ import { ThreadReviewScreen } from "../review/ThreadReviewScreen.tsx";
 import { settingsTargetsAtom } from "../settings/EnvironmentPicker.tsx";
 import { ThreadTerminalScreen } from "../terminal/ThreadTerminalScreen.tsx";
 import { useThreadTerminalMenu } from "../terminal/useThreadTerminalMenu.ts";
+import { ActiveTimeViewing } from "./ActiveTimeViewing.tsx";
 import { ChildThreadApprovals } from "./ChildThreadApprovals.tsx";
 import { Composer, insertComposerCitation } from "./Composer.tsx";
 import { useThreadContentInsets, useTimelineEmbedWidth } from "./embedWidth.ts";
@@ -1350,6 +1351,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     >
       <TimelineContext.Provider value={actions}>
         {canUseInspector ? <SplitInspector config={inspectorConfig} /> : null}
+        {inspectorPreview === undefined ? <ActiveTimeViewing threadRef={threadRef} /> : null}
         {/* Native keyboard avoidance: the composer (last child) rides the keyboard, the list gains inset. */}
         <KeyboardInset anchorsToEnd layout={{ flex: 1 }} style={{ background: theme.screen }}>
           <NavigationBar

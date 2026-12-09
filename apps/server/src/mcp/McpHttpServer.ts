@@ -94,6 +94,9 @@ import * as SendLaterHandlers from "./toolkits/sendLater/handlers.ts";
 import { SendLaterToolkit } from "./toolkits/sendLater/tools.ts";
 import { WorkflowToolkit } from "./toolkits/workflow/tools.ts";
 import * as WorkflowHandlers from "./toolkits/workflow/handlers.ts";
+import { ActivityToolkit } from "./toolkits/activity/tools.ts";
+import * as ActivityHandlers from "./toolkits/activity/handlers.ts";
+import * as ActivityLog from "../activity/ActivityLog.ts";
 import * as ThreadHandlers from "./toolkits/thread/handlers.ts";
 import * as ThreadMetadataMcpService from "./ThreadMetadataMcpService.ts";
 import * as McpSessionRegistry from "./McpSessionRegistry.ts";
@@ -1577,6 +1580,11 @@ export const layerOrchestratorToolkit = toolkitRegistration(
 export const layerThreadToolkit = toolkitRegistration(ThreadToolkit, ThreadHandlers.layer);
 const layerWorkflowToolkit = toolkitRegistration(WorkflowToolkit, WorkflowHandlers.layer);
 
+// Stateless over the database and settings, so each consumer provides its own.
+const layerActivityToolkit = toolkitRegistration(ActivityToolkit, ActivityHandlers.layer).pipe(
+  Layer.provide(ActivityLog.layer),
+);
+
 export const layerSendLaterToolkit = toolkitRegistration(SendLaterToolkit, SendLaterHandlers.layer);
 
 export const layerMessageToolkit = toolkitRegistration(MessageToolkit, MessageHandlers.layer);
@@ -1675,7 +1683,7 @@ export const layerTools = Layer.mergeAll(
   layerOrchestratorToolkit,
   layerThreadToolkit,
   layerSendLaterToolkit,
-  layerWorkflowToolkit,
+  Layer.mergeAll(layerWorkflowToolkit, layerActivityToolkit),
   layerAttachmentToolkit,
   layerProjectRegistration,
   layerFeedbackToolkit,

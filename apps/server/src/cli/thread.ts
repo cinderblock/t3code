@@ -1010,7 +1010,7 @@ const messageArgument = Argument.String("message").pipe(
   Argument.withDescription("Message for the agent, or - to read it from stdin."),
 );
 const threadArgument = Argument.String("thread").pipe(Argument.withDescription("Thread id."));
-const environmentFlag = Flag.String("environment").pipe(
+export const environmentFlag = Flag.String("environment").pipe(
   Flag.withDescription(
     "A linked environment's id or label: act on that machine's T3 Code through this one.",
   ),

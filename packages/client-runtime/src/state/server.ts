@@ -2610,6 +2610,11 @@ export function createServerEnvironmentAtoms<R, E>(
           JSON.stringify([environmentId, input.threadId, input.turnItemId]),
       },
     }),
+    // Off the config lane, like answers: a report must not wait behind settings edits.
+    recordActivity: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:activity:record",
+      tag: WS_METHODS.activityRecord,
+    }),
     answerFeedbackRequest: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:agent-feedback:answer-request",
       tag: WS_METHODS.agentFeedbackAnswerRequest,
