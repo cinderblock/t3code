@@ -554,6 +554,8 @@ const make = Effect.gen(function* () {
           workspaceStrategy.type === "existing_worktree" ? workspaceStrategy.worktreePath : null,
         createdBy: "user",
         creationSource: "web",
+        ...(launch.priority === undefined ? {} : { priority: launch.priority }),
+        ...(launch.tags === undefined ? {} : { tags: launch.tags }),
       })
       .pipe(Effect.mapError(refused));
     return true;

@@ -3372,6 +3372,7 @@ export default function ChatView(props: ChatViewProps) {
       worktreePath: activeWorktreePath,
       branch: activeThreadBranch,
       startFromOrigin,
+      organize: draftThread?.organize,
     },
     setThreadError,
   });
@@ -3384,12 +3385,16 @@ export default function ChatView(props: ChatViewProps) {
     activeThread?.modelSelection ??
     activeProjectDefaultModelSelection;
   const paceNowMs = Date.parse(`${nowMinute}:00Z`);
+  // A draft's thread is created with its Organize priority, so it paces at that priority.
+  const pacePriority = isServerThread
+    ? (activeThread?.priority ?? null)
+    : (draftThread?.organize?.priority ?? null);
   const paceGateDecision = evaluateUsagePaceGate({
     providers: environmentProviders,
     instanceId:
       activePaceSelection?.instanceId ?? activeThread?.runtime?.providerInstanceId ?? null,
     model: activePaceSelection?.model ?? null,
-    priority: activeThread?.priority ?? null,
+    priority: pacePriority,
     nowMs: paceNowMs,
     settings,
   });
@@ -3410,7 +3415,7 @@ export default function ChatView(props: ChatViewProps) {
       providers: latestProviders,
       instanceId: resolved?.instanceId ?? activeThread?.runtime?.providerInstanceId ?? null,
       model: resolved?.model ?? null,
-      priority: activeThread?.priority ?? null,
+      priority: pacePriority,
       nowMs: Date.now(),
       settings,
     });

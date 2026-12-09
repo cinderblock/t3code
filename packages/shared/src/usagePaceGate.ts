@@ -8,7 +8,7 @@ import {
   type UsagePaceCaps,
 } from "@t3tools/contracts";
 
-import { elapsedShare, type PaceOptions } from "./usageLimits.ts";
+import { antigravityWindowAppliesToModel, elapsedShare, type PaceOptions } from "./usageLimits.ts";
 
 export type UsagePacePriorityGroup = "high" | "normal" | "low";
 
@@ -64,6 +64,7 @@ export type UsagePaceGateDecision =
 export interface ResolvedPaceAccount {
   readonly accountKey: string;
   readonly driver: ProviderDriverKind;
+  readonly provider: ServerProvider;
   readonly instanceIds: ReadonlyArray<ProviderInstanceId>;
   readonly limits: ServerProviderUsageLimits | undefined;
 }
@@ -123,6 +124,7 @@ export function resolvePaceAccount(
         : `${target.driver}:${email}`
       : String(target.instanceId),
     driver: target.driver,
+    provider: target,
     instanceIds: members.map((member) => member.instanceId),
     limits,
   };
@@ -132,10 +134,11 @@ const CLAUDE_SCOPED_PREFIX = "seven_day_";
 const scopeToken = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
 
 function windowAppliesToModel(
-  driver: ProviderDriverKind,
+  provider: ServerProvider,
   window: ServerProviderUsageWindow,
   model: string | null | undefined,
 ): boolean {
+  const { driver } = provider;
   if (model === undefined || model === null || model === "") {
     if (window.modelIds !== undefined || window.providerIds !== undefined) return false;
     if (driver === "claudeAgent" && window.id.startsWith(CLAUDE_SCOPED_PREFIX)) return false;
@@ -156,6 +159,9 @@ function windowAppliesToModel(
   if (driver === "opencode" && window.id.startsWith("go_")) {
     return model.startsWith("opencode-go/");
   }
+  if (driver === "antigravity") {
+    return antigravityWindowAppliesToModel(provider, window.id, model);
+  }
   return true;
 }
 
@@ -174,12 +180,12 @@ function isPaceableOrIdleWindow(window: ServerProviderUsageWindow): boolean {
  * 5-hour/session window so a send must be within pace on both.
  */
 function selectPaceGateWindows(
-  driver: ProviderDriverKind,
+  provider: ServerProvider,
   limits: ServerProviderUsageLimits,
   model?: string | null,
 ): ReadonlyArray<ServerProviderUsageWindow> {
   const applicable = limits.windows.filter(
-    (window) => windowAppliesToModel(driver, window, model) && isPaceableOrIdleWindow(window),
+    (window) => windowAppliesToModel(provider, window, model) && isPaceableOrIdleWindow(window),
   );
   const monthly = applicable.filter((window) => window.kind === "monthly");
   const weekly = applicable.filter((window) => window.kind === "weekly");
@@ -225,7 +231,7 @@ export function evaluateUsagePaceGate(input: {
   if (limits.unavailable?.reason === "probeFailed") {
     return { status: "hold", reason: "usage-unavailable", capPercent };
   }
-  const windows = selectPaceGateWindows(account.driver, limits, input.model);
+  const windows = selectPaceGateWindows(account.provider, limits, input.model);
   if (windows.length === 0) {
     return { status: "allow", reason: "no-quota" };
   }

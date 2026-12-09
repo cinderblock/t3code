@@ -36,6 +36,7 @@ import {
   useComposerDraftStore,
   type ComposerThreadTarget,
   type DraftThreadEnvMode,
+  type DraftThreadOrganize,
 } from "../../composerDraftStore";
 import type { ComposerHandleRef } from "../../composerHandleContext";
 import {
@@ -128,6 +129,8 @@ export function useQueuedMessageComposer(input: {
     readonly worktreePath: string | null;
     readonly branch: string | null;
     readonly startFromOrigin: boolean;
+    /** The draft's Organize priority and tags, which the queued launch creates the thread with. */
+    readonly organize: DraftThreadOrganize | undefined;
   };
   readonly setThreadError: (threadId: ScopedThreadRef["threadId"], error: string | null) => void;
 }) {
@@ -347,6 +350,12 @@ export function useQueuedMessageComposer(input: {
                         projectId: firstSend.projectId,
                         title: deriveComposerSendTitle(snapshot),
                         workspaceStrategy: launchStrategy,
+                        ...(firstSend.organize?.priority == null
+                          ? {}
+                          : { priority: firstSend.organize.priority }),
+                        ...(firstSend.organize?.tags.length
+                          ? { tags: firstSend.organize.tags }
+                          : {}),
                       },
                     }
                   : {}),

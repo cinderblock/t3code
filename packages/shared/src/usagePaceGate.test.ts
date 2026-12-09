@@ -160,6 +160,39 @@ describe("usagePaceGate", () => {
     }
   });
 
+  it("paces Antigravity Gemini and Claude/GPT models against their own pools", () => {
+    const provider = {
+      ...makeProvider({
+        instanceId: "antigravity",
+        driver: "antigravity",
+        usageLimits: {
+          checkedAt: iso(NOW - 60_000),
+          windows: [
+            makeWindow({ id: "gemini-5h", kind: "session", usedPercent: 21 }),
+            makeWindow({ id: "gemini-weekly", kind: "weekly", usedPercent: 50 }),
+            makeWindow({ id: "3p-weekly", kind: "weekly", usedPercent: 100 }),
+          ],
+        },
+      }),
+      models: [],
+    } as ServerProvider;
+    const decide = (model: string) =>
+      evaluateUsagePaceGate({
+        providers: [provider],
+        instanceId: "antigravity",
+        model,
+        priority: null,
+        nowMs: NOW,
+        settings: DEFAULT_SETTINGS,
+      });
+    expect(decide("gemini-4-neon")).toMatchObject({ status: "allow", reason: "under-pace" });
+    expect(decide("claude-opus-5-5")).toMatchObject({
+      status: "hold",
+      reason: "over-pace",
+      blockingWindow: { id: "3p-weekly" },
+    });
+  });
+
   it("prefers monthly over weekly as the longest cycle window while still checking session", () => {
     const provider = makeProvider({
       driver: "opencode",

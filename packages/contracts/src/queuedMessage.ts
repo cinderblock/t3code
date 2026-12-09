@@ -13,8 +13,10 @@ import { ModelSelection } from "./modelSelection.ts";
 import {
   OrchestrationV2ThreadLaunchWorkspaceStrategy,
   ThreadBlockUntil,
+  ThreadPriority,
 } from "./orchestrationV2.ts";
 import { ProviderInteractionMode, RuntimeMode } from "./providerPolicy.ts";
+import { ThreadTags } from "./threadTags.ts";
 
 /**
  * Queued messages: user messages held server-side until a trigger fires, then sent as a normal
@@ -114,6 +116,9 @@ export const QueuedMessageSendContext = Schema.Struct({
       projectId: ProjectId,
       title: TrimmedNonEmptyString,
       workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy,
+      /** The draft's Organize choices, so pacing sees the thread's priority from its first message. */
+      priority: Schema.optional(ThreadPriority),
+      tags: Schema.optional(ThreadTags),
     }),
   ),
 });
