@@ -8145,6 +8145,10 @@
   "05c1a270adf3cba8": "Snooze",
   "bc135855c1b081f2": "Stop waiting",
   "93d30d2f312fc483": "Blocked on a thread…",
+  "93249fd7edb824b9": "Current thread waits on this",
+  "fd5fc94caafc8b62": "Block current thread on this",
+  "ccea1ef0a84c74aa": "Until it finishes",
+  "8218bc582af1ffc8": "Until it settles",
   "8b6b79702f5776bd": "Rename thread",
   "3c857a9759c68dc6": "Regenerating…",
   "a63790d180d14271": "Regenerate title",
@@ -8162,6 +8166,10 @@
   "53f81ff92ff07943": "Thread ID",
   "875235e18aff9e7e": "Archive thread",
   "22cdd22bba830acc": "Delete",
+  "36a76f6297867bbd": "Block this thread until it finishes",
+  "7c2ef789710c9864": "Block this thread until it settles",
+  "c14ef1651db95d7f": "Open thread",
+  "90b4f7b247511d54": "Copy thread ID",
   "4f55be1fe16f685e": "On another machine, so this machine's agent can't read it. Remove it or switch back to send.",
   "5bbac0e5afeec779": "Current thread",
   "1f5e04895bb5ed00": ["Thread, ", ["title"]],
@@ -8193,7 +8201,6 @@
   "c49b9856256d0529": "Thread failed",
   "3cfff9baf0809826": "Guest request",
   "fdfb7966ab932a7c": "Input needed",
-  "c14ef1651db95d7f": "Open thread",
   "f3de0e2fedbaace6": "Could not load this thread",
   "70bdebaa3d291d3b": "Thread unavailable",
   "a351ebbdcf1a3f7a": "This thread is on an environment this app is not connected to.",
@@ -8723,6 +8730,17 @@
       }
     ]
   ],
+  "11a2623feecfd29e": [
+    "Blocked ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
   "f7fe3cc2801edda5": [
     "Unpinned ",
     [
@@ -8778,6 +8796,17 @@
       }
     ]
   ],
+  "ff28f0534bfafdb7": [
+    "Undid block of ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
   "ead08e66b5cca9e2": [
     "Undid unpin of ",
     [
@@ -8814,6 +8843,8 @@
   "5c08b15651d839e7": [["shortcut"], " to undo"],
   "c9d86f68f5e2e61f": "Undo",
   "5516c7d05e9e9565": [["summary"], ", ", ["label"]],
+  "24407f9ce17805d0": "This environment's server does not support blocked threads yet. Update the server to use them.",
+  "b4279c2e41065604": "Failed to undo block",
   "1cb8a5dbdef2d085": ["Clipboard API is unavailable while copying ", ["target"], "."],
   "7ee89f8b69b18700": ["Failed to copy ", ["target"], " to the clipboard."],
   "d1904a749c9a71c2": "Clipboard API is unavailable while copying text.",
@@ -10637,6 +10668,14 @@
       "v": "v"
     }
   ],
+  "7fafa96c2742b9dd": [
+    "Wait on ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d01d6319e7c891d7": "Drop one thread to wait on",
   "6cfcdea92cfd773f": "Version Control",
   "913eaa8bec3d6292": "To pick up a block, press Space or Enter. Use the arrow keys to move it, Space or Enter to drop it, and Escape to cancel.",
   "aef65e1ba59f67a4": ["Picked up ", ["item"], "."],
@@ -10729,18 +10768,29 @@
   "b4d3e3d43fd03323": "Disk",
   "41301931ddd142c7": [["used"], " of ", ["total"], " used, ", ["free"], " free"],
   "93634c1ac8305950": "Another thread",
+  "69af058c7aa8aece": "A thread can only wait on one thread at a time.",
+  "b47b72ebb658a680": "Threads can only wait on another thread in the same environment.",
+  "05e2a8845ab97287": "A thread cannot wait on itself.",
+  "9070e06cc5228e5a": "Settled or archived threads cannot be blocked.",
+  "7b27c583d16f4209": "This thread needs your attention or has a queued message and cannot be blocked right now.",
+  "0ddff6f5d909ccb8": "That thread could not be found.",
+  "00f920154c917651": "That thread is already settled or archived.",
+  "06814137a64ebcd6": "That thread is already waiting on this one.",
   "40a31ae2aabf95a2": "Failed to remove thread label",
   "149817464da918de": "Failed to add thread label",
   "7573fc7ac8f36eb4": "Thread priority",
   "7d3236b870e25e39": "Project",
   "e6402dea03830559": "Thread",
   "5d196fd83e3a4f70": "Same as project",
-  "52a03453f8a475f8": "waits until settled",
-  "8b3373cf56c863a5": "waits on",
+  "9de9a4576ec948ec": "until settled",
+  "42d0ecd7c55866b4": "until finished",
+  "2c999c1ef633010b": "Switch to wait until settled",
+  "f68e02e3f4b004e4": "Switch to wait until finished",
   "00c4f340f40480ca": "waits on this",
   "8d4fb80828571057": "High",
   "4f539d03289e0eb0": "Normal",
   "f56c1f79740c0a5c": "Low",
+  "e36d9bcd9d0f8813": "Drop thread to wait on",
   "57fd155bf3c3844f": "Blocked on a thread…",
   "8ab1235557b08956": "Choose what to show",
   "f3e7ef7251a8e6f4": "Added to the composer",
@@ -21986,6 +22036,16 @@
       {
         "=1": "Snoozed,",
         "other": ["Snoozed ", ["count"], ","]
+      }
+    ]
+  ],
+  "b21ba9dc8000fef4": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Blocked,",
+        "other": ["Blocked ", ["count"], ","]
       }
     ]
   ],

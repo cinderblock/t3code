@@ -14,7 +14,6 @@ import {
   EnvironmentAuthorizationError,
   EnvironmentId,
   type ScopedThreadRef,
-  type ThreadBlockUntil,
   ThreadId,
   sessionGrantsScope,
 } from "@t3tools/contracts";
@@ -45,7 +44,6 @@ import {
   readDelegatedUnderParent,
   readEnvironmentServerConfigLoaded,
   readEnvironmentSupportsAutoSettleOptOut,
-  readEnvironmentSupportsBlocking,
   readEnvironmentSupportsPriority,
   readEnvironmentThreadRefs,
   readProject,
@@ -66,6 +64,7 @@ import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { useClientSettings } from "./useSettings";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./showThreadUndoNotice";
+import { useBlockThreadActions } from "./useBlockThreadActions";
 import { useAtomCommand } from "../state/use-atom-command";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
@@ -135,18 +134,6 @@ function topOfPinnedRunOrderKey(): string | undefined {
     if (firstKey === null || shell.pinOrderKey < firstKey) firstKey = shell.pinOrderKey;
   }
   return pinOrderKeyBetween(null, firstKey) ?? undefined;
-}
-
-class ThreadBlockingUnsupportedError extends Schema.TaggedError<ThreadBlockingUnsupportedError>()(
-  "ThreadBlockingUnsupportedError",
-  {
-    environmentId: EnvironmentId,
-    threadId: ThreadId,
-  },
-) {
-  override get message(): string {
-    return "This environment's server does not support blocked threads yet. Update the server to use them.";
-  }
 }
 
 export class ThreadPriorityUnsupportedError extends Schema.TaggedError<ThreadPriorityUnsupportedError>()(
@@ -289,7 +276,7 @@ export function useAcknowledgeThreadWoke() {
 }
 
 // These Undos restore a thread's place in the list, which archiving or deleting it ends.
-const LIST_PLACEMENT_UNDO_KINDS = ["settle", "snooze", "pin"];
+const LIST_PLACEMENT_UNDO_KINDS = ["settle", "snooze", "pin", "block"];
 
 function expireThreadUndos(target: ScopedThreadRef, kinds: readonly string[]) {
   for (const kind of kinds) ThreadUndo.invalidate(kind, scopedThreadKey(target));
@@ -359,12 +346,7 @@ export function useThreadActions() {
   const setThreadAutoSettleMutation = useOrchestrationCommand(threadEnvironment.setAutoSettle, {
     reportFailure: false,
   });
-  const blockThreadMutation = useOrchestrationCommand(threadEnvironment.block, {
-    reportFailure: false,
-  });
-  const unblockThreadMutation = useOrchestrationCommand(threadEnvironment.unblock, {
-    reportFailure: false,
-  });
+  const { blockThread, unblockThread } = useBlockThreadActions();
   const setThreadPriorityMutation = useOrchestrationCommand(threadEnvironment.setPriority, {
     reportFailure: false,
   });
@@ -861,33 +843,6 @@ export function useThreadActions() {
     });
   };
 
-  const blockThread = async (
-    target: ScopedThreadRef,
-    blockerThreadId: ThreadId,
-    until: ThreadBlockUntil,
-  ) => {
-    if (!readEnvironmentSupportsBlocking(target.environmentId)) {
-      return AsyncResult.failure(
-        Cause.fail(
-          new ThreadBlockingUnsupportedError({
-            environmentId: target.environmentId,
-            threadId: target.threadId,
-          }),
-        ),
-      );
-    }
-    return blockThreadMutation({
-      environmentId: target.environmentId,
-      input: { threadId: target.threadId, blockerThreadId, until },
-    });
-  };
-
-  const unblockThread = async (target: ScopedThreadRef) =>
-    unblockThreadMutation({
-      environmentId: target.environmentId,
-      input: { threadId: target.threadId },
-    });
-
   const setThreadPriority = async (target: ScopedThreadRef, priority: number | null) => {
     if (!readEnvironmentSupportsPriority(target.environmentId)) {
       return AsyncResult.failure(
@@ -929,6 +884,7 @@ export function useThreadActions() {
     // Pinning clears snooze, so older Settled or Snoozed undos would fight this pin.
     ThreadUndo.invalidate("settle", scopedThreadKey(target));
     ThreadUndo.invalidate("snooze", scopedThreadKey(target));
+    ThreadUndo.invalidate("block", scopedThreadKey(target));
     return pinThreadMutation({
       environmentId: target.environmentId,
       input: {
@@ -994,6 +950,7 @@ export function useThreadActions() {
     // treats either as a promotion that un-settles; settling supersedes them.
     ThreadUndo.invalidate("pin", scopedThreadKey(target));
     ThreadUndo.invalidate("snooze", scopedThreadKey(target));
+    ThreadUndo.invalidate("block", scopedThreadKey(target));
     const action = ThreadUndo.begin("settle", scopedThreadKey(target));
     const result = await settleThreadMutation({
       environmentId: target.environmentId,
@@ -1109,6 +1066,7 @@ export function useThreadActions() {
         ),
       );
     }
+    ThreadUndo.invalidate("block", scopedThreadKey(target));
     const action = ThreadUndo.begin("snooze", scopedThreadKey(target));
     const result = await snoozeThreadMutation({
       environmentId: target.environmentId,

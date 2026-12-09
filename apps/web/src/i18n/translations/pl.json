@@ -9076,6 +9076,10 @@
   "05c1a270adf3cba8": "Uśpij",
   "bc135855c1b081f2": "Stop waiting",
   "93d30d2f312fc483": "Blocked on a thread…",
+  "93249fd7edb824b9": "Bieżący wątek czeka na ten",
+  "fd5fc94caafc8b62": "Zablokuj bieżący wątek tym",
+  "ccea1ef0a84c74aa": "Aż się zakończy",
+  "8218bc582af1ffc8": "Aż zostanie dokończony",
   "8b6b79702f5776bd": "Zmień nazwę wątku",
   "3c857a9759c68dc6": "Ponowne generowanie…",
   "a63790d180d14271": "Wygeneruj ponownie tytuł",
@@ -9093,6 +9097,10 @@
   "53f81ff92ff07943": "Identyfikator wątku",
   "875235e18aff9e7e": "Zarchiwizuj wątek",
   "22cdd22bba830acc": "Usuń",
+  "36a76f6297867bbd": "Zablokuj ten wątek, aż tamten się zakończy",
+  "7c2ef789710c9864": "Zablokuj ten wątek, aż tamten zostanie dokończony",
+  "c14ef1651db95d7f": "Otwórz wątek",
+  "90b4f7b247511d54": "Kopiuj ID wątku",
   "4f55be1fe16f685e": "Na innym komputerze, więc agent tego komputera nie może tego odczytać. Usuń to albo przełącz z powrotem na wysyłanie.",
   "5bbac0e5afeec779": "Bieżący wątek",
   "1f5e04895bb5ed00": ["Wątek, ", ["title"]],
@@ -9124,7 +9132,6 @@
   "c49b9856256d0529": "Wątek nie powiódł się",
   "3cfff9baf0809826": "Prośba gościa",
   "fdfb7966ab932a7c": "Wymagane dane",
-  "c14ef1651db95d7f": "Otwórz wątek",
   "f3de0e2fedbaace6": "Nie udało się wczytać tego wątku",
   "70bdebaa3d291d3b": "Wątek niedostępny",
   "a351ebbdcf1a3f7a": "Ten wątek znajduje się w środowisku, z którym ta aplikacja nie jest połączona.",
@@ -9792,6 +9799,17 @@
       }
     ]
   ],
+  "11a2623feecfd29e": [
+    "Zablokowano ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wątek"],
+        "other": [["count"], " wątki"]
+      }
+    ]
+  ],
   "f7fe3cc2801edda5": [
     "Odpięto ",
     [
@@ -9857,6 +9875,17 @@
       }
     ]
   ],
+  "ff28f0534bfafdb7": [
+    "Cofnięto zablokowanie ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wątku"],
+        "other": [["count"], " wątków"]
+      }
+    ]
+  ],
   "ead08e66b5cca9e2": [
     "Cofnięto odpięcie ",
     [
@@ -9899,6 +9928,8 @@
   "5c08b15651d839e7": [["shortcut"], ", aby cofnąć"],
   "c9d86f68f5e2e61f": "Cofnij",
   "5516c7d05e9e9565": [["summary"], ", ", ["label"]],
+  "24407f9ce17805d0": "Serwer tego środowiska nie obsługuje jeszcze zablokowanych wątków. Zaktualizuj serwer, aby z nich korzystać.",
+  "b4279c2e41065604": "Nie udało się cofnąć zablokowania",
   "1cb8a5dbdef2d085": ["Clipboard API jest niedostępne podczas kopiowania ", ["target"], "."],
   "7ee89f8b69b18700": ["Nie udało się skopiować ", ["target"], " do schowka."],
   "d1904a749c9a71c2": "Clipboard API jest niedostępne podczas kopiowania tekstu.",
@@ -11811,6 +11842,14 @@
       "v": "v"
     }
   ],
+  "7fafa96c2742b9dd": [
+    "Czekaj na ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d01d6319e7c891d7": "Upuść jeden wątek, na który czekać",
   "6cfcdea92cfd773f": "Kontrola wersji",
   "913eaa8bec3d6292": "Aby podnieść blok, naciśnij Spację lub Enter. Przesuwaj go strzałkami, upuść Spacją lub Enterem, a anuluj Escape.",
   "aef65e1ba59f67a4": ["Podniesiono: ", ["item"], "."],
@@ -11909,18 +11948,29 @@
   "b4d3e3d43fd03323": "Dysk",
   "41301931ddd142c7": ["Zajęto ", ["used"], " z ", ["total"], ", ", ["free"], " wolne"],
   "93634c1ac8305950": "Another thread",
+  "69af058c7aa8aece": "Wątek może czekać tylko na jeden wątek naraz.",
+  "b47b72ebb658a680": "Wątki mogą czekać tylko na inny wątek w tym samym środowisku.",
+  "05e2a8845ab97287": "Wątek nie może czekać na samego siebie.",
+  "9070e06cc5228e5a": "Dokończonych ani zarchiwizowanych wątków nie można zablokować.",
+  "7b27c583d16f4209": "Ten wątek wymaga Twojej uwagi lub ma wiadomość w kolejce i nie można go teraz zablokować.",
+  "0ddff6f5d909ccb8": "Nie znaleziono tego wątku.",
+  "00f920154c917651": "Ten wątek jest już dokończony lub zarchiwizowany.",
+  "06814137a64ebcd6": "Ten wątek już czeka na bieżący.",
   "40a31ae2aabf95a2": "Failed to remove thread label",
   "149817464da918de": "Failed to add thread label",
   "7573fc7ac8f36eb4": "Thread priority",
   "7d3236b870e25e39": "Project",
   "e6402dea03830559": "Thread",
   "5d196fd83e3a4f70": "Same as project",
-  "52a03453f8a475f8": "waits until settled",
-  "8b3373cf56c863a5": "waits on",
+  "9de9a4576ec948ec": "do dokończenia",
+  "42d0ecd7c55866b4": "do zakończenia",
+  "2c999c1ef633010b": "Przełącz na czekanie do dokończenia",
+  "f68e02e3f4b004e4": "Przełącz na czekanie do zakończenia",
   "00c4f340f40480ca": "waits on this",
   "8d4fb80828571057": "High",
   "4f539d03289e0eb0": "Normal",
   "f56c1f79740c0a5c": "Low",
+  "e36d9bcd9d0f8813": "Upuść wątek, aby na niego czekać",
   "57fd155bf3c3844f": "Blocked on a thread…",
   "8ab1235557b08956": "Wybierz, co pokazywać",
   "f3e7ef7251a8e6f4": "Dodano do kompozytora",
@@ -23825,6 +23875,16 @@
         "few": ["Uśpione ", ["count"], ","],
         "many": ["Uśpione ", ["count"], ","],
         "other": ["Uśpione ", ["count"], ","]
+      }
+    ]
+  ],
+  "b21ba9dc8000fef4": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Zablokowano,",
+        "other": ["Zablokowano ", ["count"], ","]
       }
     ]
   ],

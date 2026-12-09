@@ -35,20 +35,29 @@ export function useThreadContextDrop(
 const DROP_TARGET_ATTRIBUTE = "data-thread-context-drop";
 const DROP_OVER_ATTRIBUTE = "data-thread-context-over";
 
+export type ThreadContextDropKind = "context" | "block";
+
 export interface ThreadContextDragGhost {
   readonly x: number;
   readonly y: number;
   readonly title: string;
   readonly count: number;
+  readonly overKind: ThreadContextDropKind | null;
 }
 
 let ghost: ThreadContextDragGhost | null = null;
 const listeners = new Set<() => void>();
+const draggingListeners = new Set<() => void>();
 
 function setGhost(next: ThreadContextDragGhost | null) {
   if (ghost === next) return;
+  const wasDragging = ghost !== null;
+  const isDragging = next !== null;
   ghost = next;
   for (const listener of listeners) listener();
+  if (wasDragging !== isDragging) {
+    for (const listener of draggingListeners) listener();
+  }
 }
 
 export function useThreadContextDragGhost(): ThreadContextDragGhost | null {
@@ -59,6 +68,18 @@ export function useThreadContextDragGhost(): ThreadContextDragGhost | null {
     },
     () => ghost,
     () => null,
+  );
+}
+
+/** True only while a thread drag ghost is active; does not re-render on pointer movement. */
+export function useIsThreadContextDragging(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      draggingListeners.add(listener);
+      return () => draggingListeners.delete(listener);
+    },
+    () => ghost !== null,
+    () => false,
   );
 }
 
@@ -82,7 +103,13 @@ export function moveThreadContextDrag(
     target?.setAttribute(DROP_OVER_ATTRIBUTE, "true");
     overTarget = target;
   }
-  setGhost({ x: point.x, y: point.y, ...label });
+  const overKind: ThreadContextDropKind | null =
+    target === null
+      ? null
+      : target.getAttribute(DROP_TARGET_ATTRIBUTE) === "block"
+        ? "block"
+        : "context";
+  setGhost({ x: point.x, y: point.y, ...label, overKind });
 }
 
 export function endThreadContextDrag() {
@@ -101,6 +128,6 @@ export function dropThreadContext(
   return true;
 }
 
-export function threadContextDropTargetProps() {
-  return { [DROP_TARGET_ATTRIBUTE]: "true" } as const;
+export function threadContextDropTargetProps(kind: ThreadContextDropKind = "context") {
+  return { [DROP_TARGET_ATTRIBUTE]: kind } as const;
 }

@@ -1,11 +1,17 @@
-import type { ThreadBlockUntil } from "@t3tools/contracts";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { EnvironmentId, ThreadId, type ThreadBlockUntil } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { CheckIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 
+import {
+  canWaitUntilThreadFinishes,
+  validBlockUntils,
+  wouldBlockCreateCycle,
+} from "~/lib/threadBlock";
 import { cn } from "~/lib/utils";
-import { useThreadShells } from "../state/entities";
+import { readThreadShell, useThreadShell, useThreadShells } from "../state/entities";
 import { Button } from "./ui/button";
 import {
   Dialog,
@@ -36,15 +42,29 @@ function finish(choice: BlockChoice | null) {
 }
 
 /** Threads a thread can wait on: live ones in the same environment, newest first. */
-function useAwaitableThreads(target: BlockTarget, query: string) {
+function useAwaitableThreads(target: BlockTarget, query: string, excludeCycles = false) {
   const needle = query.trim().toLowerCase();
-  return useThreadShells()
+  const shells = useThreadShells();
+  const byId = excludeCycles
+    ? new Map(
+        shells
+          .filter((thread) => thread.environmentId === target.environmentId)
+          .map((thread) => [thread.id, thread]),
+      )
+    : null;
+  return shells
     .filter(
       (thread) =>
         thread.environmentId === target.environmentId &&
         thread.id !== target.threadId &&
         thread.archivedAt === null &&
         thread.settledOverride !== "settled" &&
+        (byId === null ||
+          !wouldBlockCreateCycle(
+            ThreadId.make(target.threadId),
+            thread,
+            (id) => byId.get(id) ?? null,
+          )) &&
         (needle === "" || thread.title.toLowerCase().includes(needle)),
     )
     .toSorted((left, right) => (right.updatedAt ?? "").localeCompare(left.updatedAt ?? ""));
@@ -55,10 +75,11 @@ export function AwaitedThreadPicker(props: {
   readonly target: BlockTarget;
   readonly value: string | null;
   readonly onChange: (threadId: string) => void;
+  readonly excludeCycles?: boolean;
 }) {
   const gt = useGT();
   const [query, setQuery] = useState("");
-  const threads = useAwaitableThreads(props.target, query);
+  const threads = useAwaitableThreads(props.target, query, props.excludeCycles);
   return (
     <div className="flex min-h-0 flex-col gap-1.5">
       <Input
@@ -101,6 +122,7 @@ export function AwaitedThreadPicker(props: {
 export function AwaitedUntilToggle(props: {
   readonly value: ThreadBlockUntil;
   readonly onChange: (until: ThreadBlockUntil) => void;
+  readonly finishedDisabled?: boolean;
 }) {
   const gt = useGT();
   return (
@@ -113,7 +135,7 @@ export function AwaitedUntilToggle(props: {
         if (value === "finished" || value === "settled") props.onChange(value);
       }}
     >
-      <Toggle value="finished">
+      <Toggle value="finished" disabled={props.finishedDisabled === true}>
         <T>It finishes</T>
       </Toggle>
       <Toggle value="settled">
@@ -134,6 +156,26 @@ function BlockThreadDialog(props: { readonly target: BlockTarget }) {
   const gt = useGT();
   const [blockerThreadId, setBlockerThreadId] = useState<string | null>(null);
   const [until, setUntil] = useState<ThreadBlockUntil>("finished");
+  const selectedBlocker = useThreadShell(
+    blockerThreadId === null
+      ? null
+      : scopeThreadRef(
+          EnvironmentId.make(props.target.environmentId),
+          ThreadId.make(blockerThreadId),
+        ),
+  );
+  const finishedDisabled = selectedBlocker !== null && !canWaitUntilThreadFinishes(selectedBlocker);
+  const effectiveUntil: ThreadBlockUntil = finishedDisabled ? "settled" : until;
+  const selectBlocker = (threadId: string) => {
+    setBlockerThreadId(threadId);
+    const shell = readThreadShell(
+      scopeThreadRef(EnvironmentId.make(props.target.environmentId), ThreadId.make(threadId)),
+    );
+    if (shell !== null) {
+      const { defaultUntil } = validBlockUntils(shell, new Date().toISOString());
+      if (defaultUntil !== null) setUntil(defaultUntil);
+    }
+  };
   return (
     <Dialog
       open
@@ -155,9 +197,14 @@ function BlockThreadDialog(props: { readonly target: BlockTarget }) {
             <AwaitedThreadPicker
               target={props.target}
               value={blockerThreadId}
-              onChange={setBlockerThreadId}
+              onChange={selectBlocker}
+              excludeCycles
             />
-            <AwaitedUntilToggle value={until} onChange={setUntil} />
+            <AwaitedUntilToggle
+              value={effectiveUntil}
+              onChange={setUntil}
+              finishedDisabled={finishedDisabled}
+            />
           </div>
         </DialogPanel>
         <DialogFooter>
@@ -167,7 +214,7 @@ function BlockThreadDialog(props: { readonly target: BlockTarget }) {
           <Button
             disabled={blockerThreadId === null}
             onClick={() => {
-              if (blockerThreadId !== null) finish({ blockerThreadId, until });
+              if (blockerThreadId !== null) finish({ blockerThreadId, until: effectiveUntil });
             }}
           >
             {gt({ context: "verb, block this thread on another" })`Block`}

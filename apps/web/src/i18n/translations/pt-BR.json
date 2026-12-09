@@ -8291,6 +8291,10 @@
   "05c1a270adf3cba8": "Adiar",
   "bc135855c1b081f2": "Parar de aguardar",
   "93d30d2f312fc483": "Bloqueada por uma thread…",
+  "93249fd7edb824b9": "A thread atual aguarda esta",
+  "fd5fc94caafc8b62": "Bloquear thread atual nesta",
+  "ccea1ef0a84c74aa": "Até ela terminar",
+  "8218bc582af1ffc8": "Até ela se estabilizar",
   "8b6b79702f5776bd": "Renomear thread",
   "3c857a9759c68dc6": "Gerando novamente…",
   "a63790d180d14271": "Gerar título novamente",
@@ -8308,6 +8312,10 @@
   "53f81ff92ff07943": "ID da thread",
   "875235e18aff9e7e": "Arquivar thread",
   "22cdd22bba830acc": "Excluir",
+  "36a76f6297867bbd": "Bloquear esta thread até ela terminar",
+  "7c2ef789710c9864": "Bloquear esta thread até ela se estabilizar",
+  "c14ef1651db95d7f": "Abrir thread",
+  "90b4f7b247511d54": "Copiar ID da thread",
   "4f55be1fe16f685e": "Está em outra máquina, então o agente desta máquina não consegue lê-lo. Remova-o ou volte para enviar.",
   "5bbac0e5afeec779": "Thread atual",
   "1f5e04895bb5ed00": ["Thread, ", ["title"]],
@@ -8339,7 +8347,6 @@
   "c49b9856256d0529": "A thread falhou",
   "3cfff9baf0809826": "Pedido de convidado",
   "fdfb7966ab932a7c": "Resposta necessária",
-  "c14ef1651db95d7f": "Abrir thread",
   "f3de0e2fedbaace6": "Não foi possível carregar este thread",
   "70bdebaa3d291d3b": "Thread indisponível",
   "a351ebbdcf1a3f7a": "Esta thread está em um ambiente ao qual este app não está conectado.",
@@ -8899,6 +8906,16 @@
       }
     ]
   ],
+  "11a2623feecfd29e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread bloqueada"],
+        "other": [["count"], " threads bloqueadas"]
+      }
+    ]
+  ],
   "f7fe3cc2801edda5": [
     [
       "count",
@@ -8951,6 +8968,17 @@
       }
     ]
   ],
+  "ff28f0534bfafdb7": [
+    "Bloqueio desfeito de ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
   "ead08e66b5cca9e2": [
     "Desafixação desfeita em ",
     [
@@ -8987,6 +9015,8 @@
   "5c08b15651d839e7": [["shortcut"], " para desfazer"],
   "c9d86f68f5e2e61f": "Desfazer",
   "5516c7d05e9e9565": [["summary"], ", ", ["label"]],
+  "24407f9ce17805d0": "O servidor deste ambiente ainda não oferece suporte a threads bloqueadas. Atualize o servidor para usá-las.",
+  "b4279c2e41065604": "Falha ao desfazer o bloqueio",
   "1cb8a5dbdef2d085": [
     "A API da área de transferência não está disponível ao copiar ",
     ["target"],
@@ -10852,6 +10882,14 @@
       "v": "v"
     }
   ],
+  "7fafa96c2742b9dd": [
+    "Aguardar ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d01d6319e7c891d7": "Solte apenas uma thread para aguardar",
   "6cfcdea92cfd773f": "Controle de versão",
   "913eaa8bec3d6292": "Para pegar um bloco, pressione Espaço ou Enter. Mova-o com as setas, solte-o com Espaço ou Enter e cancele com Esc.",
   "aef65e1ba59f67a4": [["item"], " selecionado."],
@@ -10943,18 +10981,29 @@
   "b4d3e3d43fd03323": "Disco",
   "41301931ddd142c7": [["used"], " de ", ["total"], " usados, ", ["free"], " livres"],
   "93634c1ac8305950": "Outra thread",
+  "69af058c7aa8aece": "Uma thread só pode aguardar uma outra thread por vez.",
+  "b47b72ebb658a680": "Threads só podem aguardar outra thread no mesmo ambiente.",
+  "05e2a8845ab97287": "Uma thread não pode aguardar a si mesma.",
+  "9070e06cc5228e5a": "Threads estabilizadas ou arquivadas não podem ser bloqueadas.",
+  "7b27c583d16f4209": "Esta thread precisa da sua atenção ou tem uma mensagem na fila e não pode ser bloqueada agora.",
+  "0ddff6f5d909ccb8": "Não foi possível encontrar essa thread.",
+  "00f920154c917651": "Essa thread já está estabilizada ou arquivada.",
+  "06814137a64ebcd6": "Essa thread já está aguardando esta.",
   "40a31ae2aabf95a2": "Falha ao remover o rótulo da thread",
   "149817464da918de": "Falha ao adicionar o rótulo à thread",
   "7573fc7ac8f36eb4": "Prioridade da thread",
   "7d3236b870e25e39": "Projeto",
   "e6402dea03830559": "Thread",
   "5d196fd83e3a4f70": "Igual ao projeto",
-  "52a03453f8a475f8": "aguarda até se estabilizar",
-  "8b3373cf56c863a5": "aguarda",
+  "9de9a4576ec948ec": "até estabilizar",
+  "42d0ecd7c55866b4": "até terminar",
+  "2c999c1ef633010b": "Alternar para aguardar até estabilizar",
+  "f68e02e3f4b004e4": "Alternar para aguardar até terminar",
   "00c4f340f40480ca": "aguarda esta",
   "8d4fb80828571057": "Alta",
   "4f539d03289e0eb0": "Normal",
   "f56c1f79740c0a5c": "Baixa",
+  "e36d9bcd9d0f8813": "Solte uma thread para aguardar",
   "57fd155bf3c3844f": "Bloqueada por uma thread…",
   "8ab1235557b08956": "Escolha o que mostrar",
   "f3e7ef7251a8e6f4": "Adicionado ao editor de mensagens",
@@ -22297,6 +22346,16 @@
       {
         "=1": "Adiada,",
         "other": [["count"], " adiadas,"]
+      }
+    ]
+  ],
+  "b21ba9dc8000fef4": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Bloqueada,",
+        "other": [["count"], " bloqueadas,"]
       }
     ]
   ],

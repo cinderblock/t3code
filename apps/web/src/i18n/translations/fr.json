@@ -8342,6 +8342,10 @@
   "05c1a270adf3cba8": "Reporter",
   "bc135855c1b081f2": "Ne plus attendre",
   "93d30d2f312fc483": "Bloqué par un fil…",
+  "93249fd7edb824b9": "Le fil actuel attend celui-ci",
+  "fd5fc94caafc8b62": "Bloquer le fil actuel sur celui-ci",
+  "ccea1ef0a84c74aa": "Jusqu’à ce qu’il se termine",
+  "8218bc582af1ffc8": "Jusqu’à ce qu’il soit clos",
   "8b6b79702f5776bd": "Renommer le fil",
   "3c857a9759c68dc6": "Régénération…",
   "a63790d180d14271": "Régénérer le titre",
@@ -8359,6 +8363,10 @@
   "53f81ff92ff07943": "ID du fil",
   "875235e18aff9e7e": "Archiver le fil",
   "22cdd22bba830acc": "Supprimer",
+  "36a76f6297867bbd": "Bloquer ce fil jusqu’à ce qu’il se termine",
+  "7c2ef789710c9864": "Bloquer ce fil jusqu’à ce qu’il soit clos",
+  "c14ef1651db95d7f": "Ouvrir le fil",
+  "90b4f7b247511d54": "Copier l’ID du fil",
   "4f55be1fe16f685e": "Sur une autre machine, l’agent de cette machine ne peut donc pas le lire. Retirez-le ou revenez en arrière pour envoyer.",
   "5bbac0e5afeec779": "Fil actuel",
   "1f5e04895bb5ed00": ["Fil, ", ["title"]],
@@ -8390,7 +8398,6 @@
   "c49b9856256d0529": "Échec du fil",
   "3cfff9baf0809826": "Demande d’invité",
   "fdfb7966ab932a7c": "Réponse requise",
-  "c14ef1651db95d7f": "Ouvrir le fil",
   "f3de0e2fedbaace6": "Impossible de charger ce fil",
   "70bdebaa3d291d3b": "Fil indisponible",
   "a351ebbdcf1a3f7a": "Ce fil se trouve dans un environnement auquel cette app n’est pas connectée.",
@@ -8921,6 +8928,16 @@
       }
     ]
   ],
+  "11a2623feecfd29e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil bloqué"],
+        "other": [["count"], " fils bloqués"]
+      }
+    ]
+  ],
   "f7fe3cc2801edda5": [
     [
       "count",
@@ -8973,6 +8990,17 @@
       }
     ]
   ],
+  "ff28f0534bfafdb7": [
+    "Blocage annulé pour ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil"],
+        "other": [["count"], " fils"]
+      }
+    ]
+  ],
   "ead08e66b5cca9e2": [
     "Désépinglage annulé pour ",
     [
@@ -9009,6 +9037,8 @@
   "5c08b15651d839e7": [["shortcut"], " pour annuler"],
   "c9d86f68f5e2e61f": "Annuler",
   "5516c7d05e9e9565": [["summary"], ", ", ["label"]],
+  "24407f9ce17805d0": "Le serveur de cet environnement ne prend pas encore en charge les fils bloqués. Mettez à jour le serveur pour les utiliser.",
+  "b4279c2e41065604": "Impossible d’annuler le blocage",
   "1cb8a5dbdef2d085": ["L’API Presse-papiers n’est pas disponible pour copier ", ["target"], "."],
   "7ee89f8b69b18700": ["Échec de la copie de ", ["target"], " dans le presse-papiers."],
   "d1904a749c9a71c2": "L’API Presse-papiers n’est pas disponible pour copier le texte.",
@@ -10891,6 +10921,14 @@
       "v": "v"
     }
   ],
+  "7fafa96c2742b9dd": [
+    "Attendre ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d01d6319e7c891d7": "Déposez un seul fil à attendre",
   "6cfcdea92cfd773f": "Gestion de versions",
   "913eaa8bec3d6292": "Pour saisir un bloc, appuie sur Espace ou Entrée. Déplace-le avec les flèches, dépose-le avec Espace ou Entrée, et annule avec Échap.",
   "aef65e1ba59f67a4": [["item"], " saisi."],
@@ -10983,18 +11021,29 @@
   "b4d3e3d43fd03323": "Disque",
   "41301931ddd142c7": [["used"], " sur ", ["total"], " utilisés, ", ["free"], " libres"],
   "93634c1ac8305950": "Un autre fil",
+  "69af058c7aa8aece": "Un fil ne peut attendre qu’un seul fil à la fois.",
+  "b47b72ebb658a680": "Un fil ne peut attendre qu’un autre fil du même environnement.",
+  "05e2a8845ab97287": "Un fil ne peut pas s’attendre lui-même.",
+  "9070e06cc5228e5a": "Les fils clos ou archivés ne peuvent pas être bloqués.",
+  "7b27c583d16f4209": "Ce fil demande votre attention ou a un message en file d’attente et ne peut pas être bloqué maintenant.",
+  "0ddff6f5d909ccb8": "Ce fil est introuvable.",
+  "00f920154c917651": "Ce fil est déjà clos ou archivé.",
+  "06814137a64ebcd6": "Ce fil attend déjà celui-ci.",
   "40a31ae2aabf95a2": "Impossible de retirer le libellé du fil",
   "149817464da918de": "Impossible d’ajouter le libellé au fil",
   "7573fc7ac8f36eb4": "Priorité du fil",
   "7d3236b870e25e39": "Projet",
   "e6402dea03830559": "Fil",
   "5d196fd83e3a4f70": "Comme le projet",
-  "52a03453f8a475f8": "attend la clôture",
-  "8b3373cf56c863a5": "attend",
+  "9de9a4576ec948ec": "jusqu’à clôture",
+  "42d0ecd7c55866b4": "jusqu’à la fin",
+  "2c999c1ef633010b": "Attendre plutôt qu’il soit clos",
+  "f68e02e3f4b004e4": "Attendre plutôt qu’il se termine",
   "00c4f340f40480ca": "attend celui-ci",
   "8d4fb80828571057": "Haute",
   "4f539d03289e0eb0": "Normale",
   "f56c1f79740c0a5c": "Basse",
+  "e36d9bcd9d0f8813": "Déposer un fil à attendre",
   "57fd155bf3c3844f": "Bloqué par un fil…",
   "8ab1235557b08956": "Choisir ce qui s’affiche",
   "f3e7ef7251a8e6f4": "Ajouté à la zone de saisie",
@@ -22388,6 +22437,16 @@
       {
         "=1": "Reporté,",
         "other": [["count"], " reportés,"]
+      }
+    ]
+  ],
+  "b21ba9dc8000fef4": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Bloqué,",
+        "other": ["Bloqués (", ["count"], "),"]
       }
     ]
   ],

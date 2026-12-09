@@ -8241,6 +8241,10 @@
   "05c1a270adf3cba8": "Snooza",
   "bc135855c1b081f2": "Sluta vänta",
   "93d30d2f312fc483": "Blockerad av en tråd…",
+  "93249fd7edb824b9": "Aktuell tråd väntar på denna",
+  "fd5fc94caafc8b62": "Blockera aktuell tråd på denna",
+  "ccea1ef0a84c74aa": "Tills den är klar",
+  "8218bc582af1ffc8": "Tills den har avslutats",
   "8b6b79702f5776bd": "Byt namn på tråd",
   "3c857a9759c68dc6": "Genererar om…",
   "a63790d180d14271": "Generera om titel",
@@ -8258,6 +8262,10 @@
   "53f81ff92ff07943": "Tråd-ID",
   "875235e18aff9e7e": "Arkivera tråd",
   "22cdd22bba830acc": "Ta bort",
+  "36a76f6297867bbd": "Blockera denna tråd tills den är klar",
+  "7c2ef789710c9864": "Blockera denna tråd tills den har avslutats",
+  "c14ef1651db95d7f": "Öppna tråd",
+  "90b4f7b247511d54": "Kopiera tråd-ID",
   "4f55be1fe16f685e": "Finns på en annan dator, så den här datorns agent kan inte läsa den. Ta bort den eller byt tillbaka för att skicka.",
   "5bbac0e5afeec779": "Aktuell tråd",
   "1f5e04895bb5ed00": ["Tråd, ", ["title"]],
@@ -8289,7 +8297,6 @@
   "c49b9856256d0529": "Tråden misslyckades",
   "3cfff9baf0809826": "Gästbegäran",
   "fdfb7966ab932a7c": "Input behövs",
-  "c14ef1651db95d7f": "Öppna tråd",
   "f3de0e2fedbaace6": "Det gick inte att läsa in den här tråden",
   "70bdebaa3d291d3b": "Tråden är inte tillgänglig",
   "a351ebbdcf1a3f7a": "Den här tråden finns i en miljö som den här appen inte är ansluten till.",
@@ -8822,6 +8829,17 @@
       }
     ]
   ],
+  "11a2623feecfd29e": [
+    "Blockerade ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tråd"],
+        "other": [["count"], " trådar"]
+      }
+    ]
+  ],
   "f7fe3cc2801edda5": [
     "Lossade ",
     [
@@ -8877,6 +8895,17 @@
       }
     ]
   ],
+  "ff28f0534bfafdb7": [
+    "Ångrade blockering av ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tråd"],
+        "other": [["count"], " trådar"]
+      }
+    ]
+  ],
   "ead08e66b5cca9e2": [
     "Ångrade lossning av ",
     [
@@ -8913,6 +8942,8 @@
   "5c08b15651d839e7": [["shortcut"], " för att ångra"],
   "c9d86f68f5e2e61f": "Ångra",
   "5516c7d05e9e9565": [["summary"], ", ", ["label"]],
+  "24407f9ce17805d0": "Den här miljöns server stöder inte blockerade trådar ännu. Uppdatera servern för att använda dem.",
+  "b4279c2e41065604": "Kunde inte ångra blockering",
   "1cb8a5dbdef2d085": ["Urklipps-API:t är inte tillgängligt vid kopiering av ", ["target"], "."],
   "7ee89f8b69b18700": ["Det gick inte att kopiera ", ["target"], " till urklipp."],
   "d1904a749c9a71c2": "Urklipps-API:t är inte tillgängligt vid kopiering av text.",
@@ -10776,6 +10807,14 @@
       "v": "v"
     }
   ],
+  "7fafa96c2742b9dd": [
+    "Vänta på ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d01d6319e7c891d7": "Släpp en tråd att vänta på",
   "6cfcdea92cfd773f": "Versionshantering",
   "913eaa8bec3d6292": "Tryck på blanksteg eller Retur för att plocka upp ett block. Flytta det med piltangenterna, släpp det med blanksteg eller Retur och avbryt med Escape.",
   "aef65e1ba59f67a4": [["item"], " har plockats upp."],
@@ -10868,18 +10907,29 @@
   "b4d3e3d43fd03323": "Disk",
   "41301931ddd142c7": [["used"], " av ", ["total"], " använt, ", ["free"], " ledigt"],
   "93634c1ac8305950": "En annan tråd",
+  "69af058c7aa8aece": "En tråd kan bara vänta på en tråd åt gången.",
+  "b47b72ebb658a680": "Trådar kan bara vänta på en annan tråd i samma miljö.",
+  "05e2a8845ab97287": "En tråd kan inte vänta på sig själv.",
+  "9070e06cc5228e5a": "Avslutade eller arkiverade trådar kan inte blockeras.",
+  "7b27c583d16f4209": "Den här tråden behöver din uppmärksamhet eller har ett köat meddelande och kan inte blockeras just nu.",
+  "0ddff6f5d909ccb8": "Den tråden kunde inte hittas.",
+  "00f920154c917651": "Den tråden är redan avslutad eller arkiverad.",
+  "06814137a64ebcd6": "Den tråden väntar redan på denna.",
   "40a31ae2aabf95a2": "Det gick inte att ta bort trådetiketten",
   "149817464da918de": "Det gick inte att lägga till trådetiketten",
   "7573fc7ac8f36eb4": "Trådprioritet",
   "7d3236b870e25e39": "Projekt",
   "e6402dea03830559": "Tråd",
   "5d196fd83e3a4f70": "Samma som projektet",
-  "52a03453f8a475f8": "väntar tills avslutad",
-  "8b3373cf56c863a5": "väntar på",
+  "9de9a4576ec948ec": "tills avslutad",
+  "42d0ecd7c55866b4": "tills klar",
+  "2c999c1ef633010b": "Byt till att vänta tills den avslutats",
+  "f68e02e3f4b004e4": "Byt till att vänta tills den är klar",
   "00c4f340f40480ca": "väntar på den här",
   "8d4fb80828571057": "Hög",
   "4f539d03289e0eb0": "Normal",
   "f56c1f79740c0a5c": "Låg",
+  "e36d9bcd9d0f8813": "Släpp tråd att vänta på",
   "57fd155bf3c3844f": "Blockerad av en tråd…",
   "8ab1235557b08956": "Välj vad som ska visas",
   "f3e7ef7251a8e6f4": "Tillagd i inmatningsfältet",
@@ -22154,6 +22204,16 @@
       {
         "=1": "Snoozad,",
         "other": ["Snoozade ", ["count"], ","]
+      }
+    ]
+  ],
+  "b21ba9dc8000fef4": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Blockerad,",
+        "other": ["Blockerade ", ["count"], ","]
       }
     ]
   ],

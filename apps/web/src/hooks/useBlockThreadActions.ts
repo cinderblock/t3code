@@ -1,0 +1,100 @@
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
+import {
+  EnvironmentId,
+  type ScopedThreadRef,
+  type ThreadBlockUntil,
+  ThreadId,
+} from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
+import * as Schema from "effect/Schema";
+import { AsyncResult } from "effect/reactivity";
+import { msg } from "gt-react";
+
+import { m } from "../i18n/messages";
+import { readEnvironmentSupportsBlocking, readThreadShell } from "../state/entities";
+import { threadEnvironment } from "../state/threads";
+import { useOrchestrationCommand } from "../state/use-orchestration-command";
+import { showThreadUndoNotice } from "./showThreadUndoNotice";
+
+class ThreadBlockingUnsupportedError extends Schema.TaggedError<ThreadBlockingUnsupportedError>()(
+  "ThreadBlockingUnsupportedError",
+  {
+    environmentId: EnvironmentId,
+    threadId: ThreadId,
+  },
+) {
+  override get message(): string {
+    return m(
+      msg(
+        "This environment's server does not support blocked threads yet. Update the server to use them.",
+      ),
+    );
+  }
+}
+
+/** Lightweight block/unblock commands with undo notice; safe to use in small components. */
+export function useBlockThreadActions() {
+  const blockThreadMutation = useOrchestrationCommand(threadEnvironment.block, {
+    reportFailure: false,
+  });
+  const unblockThreadMutation = useOrchestrationCommand(threadEnvironment.unblock, {
+    reportFailure: false,
+  });
+
+  const unblockThread = async (target: ScopedThreadRef) => {
+    ThreadUndo.invalidate("block", scopedThreadKey(target));
+    return unblockThreadMutation({
+      environmentId: target.environmentId,
+      input: { threadId: target.threadId },
+    });
+  };
+
+  const blockThread = async (
+    target: ScopedThreadRef,
+    blockerThreadId: ThreadId,
+    until: ThreadBlockUntil,
+  ) => {
+    if (!readEnvironmentSupportsBlocking(target.environmentId)) {
+      return AsyncResult.failure(
+        Cause.fail(
+          new ThreadBlockingUnsupportedError({
+            environmentId: target.environmentId,
+            threadId: target.threadId,
+          }),
+        ),
+      );
+    }
+    const key = scopedThreadKey(target);
+    const previous = readThreadShell(target)?.blockedOn ?? null;
+    ThreadUndo.invalidate("snooze", key);
+    const action = ThreadUndo.begin("block", key);
+    const result = await blockThreadMutation({
+      environmentId: target.environmentId,
+      input: { threadId: target.threadId, blockerThreadId, until },
+    });
+    if (result._tag !== "Success") {
+      action.finish();
+      return result;
+    }
+    showThreadUndoNotice({
+      action: "Blocked",
+      claim: action,
+      undo: () =>
+        previous !== null
+          ? blockThreadMutation({
+              environmentId: target.environmentId,
+              input: {
+                threadId: target.threadId,
+                blockerThreadId: previous.threadId,
+                until: previous.until,
+              },
+            })
+          : unblockThread(target),
+      failureTitle: m(msg("Failed to undo block")),
+    });
+    return result;
+  };
+
+  return { blockThread, unblockThread };
+}

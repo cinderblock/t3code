@@ -292,6 +292,7 @@ import {
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { titleRegenerationToast } from "./threadTitleRegenerationToast";
 import { copyThreadReference } from "../lib/copyThreadReference";
+import { resolveBlockCurrentThreadState } from "../lib/threadBlock";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { Button } from "./ui/button";
 import { Toggle } from "./ui/toggle";
@@ -3338,12 +3339,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         const isSettled = settledThreadKeysRef.current.has(threadKey);
         const isSnoozed = snoozedThreadKeysRef.current.has(threadKey) && thread.blockedOn == null;
         const isPinned = thread.pinnedAt != null;
+        const now = new Date();
+        const nowIso = now.toISOString();
         const snoozePresets = resolveSnoozePresets(
-          new Date(),
+          now,
           timestampFormat,
           thread.environmentId,
           readThreadSnoozeUsageResets(thread),
         );
+        const currentRouteThread = routeThreadRef ? readThreadShell(routeThreadRef) : null;
+        const blockCurrentThread = resolveBlockCurrentThreadState({
+          currentThread: currentRouteThread,
+          candidateBlocker: thread,
+          nowIso,
+          supportsBlocking,
+          lookupThread: (threadId) =>
+            readThreadShell(scopeThreadRef(thread.environmentId, threadId)),
+        });
         const threadProjectGroup =
           projectGroupsRef.current.find((project) =>
             project.memberProjectRefs.some(
@@ -3374,8 +3386,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               isSettled,
               autoSettleEnabled: thread.autoSettleDisabledAt == null,
               isSnoozed,
-              canSnoozeNow: canSnooze(thread, { now: new Date().toISOString() }),
+              canSnoozeNow: canSnooze(thread, { now: nowIso }),
               isBlocked: supportsBlocking && effectiveBlocked(thread),
+              blockCurrentThread,
               isRegeneratingTitle,
               isRunning: !threadRuntimeCanArchive(thread.runtime),
               hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
@@ -3497,6 +3510,38 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           case "unblock":
             attemptUnsnooze(threadRef);
             return;
+          case "block-current:finished":
+          case "block-current:settled": {
+            if (!routeThreadRef) return;
+            const until = clicked.value === "block-current:settled" ? "settled" : "finished";
+            const result = await blockThread(routeThreadRef, threadRef.threadId, until);
+            if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+              const error = squashAtomCommandFailure(result);
+              toastManager.add(
+                stackedThreadToast({
+                  type: "error",
+                  title: gt`Failed to block thread`,
+                  description: error instanceof Error ? error.message : gt`An error occurred.`,
+                }),
+              );
+            }
+            return;
+          }
+          case "unblock-current": {
+            if (!routeThreadRef) return;
+            const result = await unblockThread(routeThreadRef);
+            if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+              const error = squashAtomCommandFailure(result);
+              toastManager.add(
+                stackedThreadToast({
+                  type: "error",
+                  title: gt`Failed to unblock thread`,
+                  description: error instanceof Error ? error.message : gt`An error occurred.`,
+                }),
+              );
+            }
+            return;
+          }
           case "unsnooze":
             attemptUnsnooze(threadRef);
             return;

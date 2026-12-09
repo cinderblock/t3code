@@ -1,10 +1,15 @@
-import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  scopeProjectRef,
+  scopeThreadRef,
+  scopedThreadKey,
+} from "@t3tools/client-runtime/environment";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { inboxPriorityGroup } from "@t3tools/client-runtime/state/thread-inbox";
+import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
@@ -14,16 +19,29 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { ClockIcon, Link2Icon, XIcon } from "lucide-react";
+import { useRef } from "react";
 
 import { type DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { useThreadActions } from "../../hooks/useThreadActions";
+import { validBlockUntils, wouldBlockCreateCycle } from "../../lib/threadBlock";
+import { cn } from "../../lib/utils";
 import { buildThreadRouteParams } from "../../threadRoutes";
-import { useServerConfigs, useThreadShell, useThreadShells } from "../../state/entities";
+import {
+  readThreadShell,
+  useServerConfigs,
+  useThreadShell,
+  useThreadShells,
+} from "../../state/entities";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { requestThreadBlock } from "../BlockThreadDialog";
 import { LabelsEditor, useProjectGroupLabels } from "../LabelsEditor";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import {
+  threadContextDropTargetProps,
+  useIsThreadContextDragging,
+  useThreadContextDrop,
+} from "./threadContextDrag";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import {
@@ -59,6 +77,8 @@ function RelatedThreadRow(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly hint: string | null;
+  readonly onHintClick?: (() => void) | undefined;
+  readonly hintTitle?: string | undefined;
   readonly onRemove?: (() => void) | undefined;
   readonly removeLabel?: string;
 }) {
@@ -81,10 +101,23 @@ function RelatedThreadRow(props: {
         <span className="min-w-0 flex-1 truncate text-left">
           {thread?.title ?? gt`Another thread`}
         </span>
-        {props.hint ? (
+        {props.hint && !props.onHintClick ? (
           <span className="shrink-0 text-2xs text-muted-foreground">{props.hint}</span>
         ) : null}
       </ThreadDetailsControl>
+      {props.hint && props.onHintClick ? (
+        <ThreadDetailsControl
+          size="xs"
+          variant="ghost"
+          part="meta"
+          tone="muted"
+          title={props.hintTitle}
+          aria-label={props.hintTitle}
+          onClick={props.onHintClick}
+        >
+          {props.hint}
+        </ThreadDetailsControl>
+      ) : null}
       {props.onRemove ? (
         <ThreadDetailsControl
           size="icon-xs"
@@ -131,6 +164,72 @@ export function ThreadDetailsOrganize(props: {
   const projectLabels = useProjectGroupLabels(
     scopeProjectRef(props.environmentId, thread?.projectId ?? props.projectId),
   );
+  const blockerShell = useThreadShell(
+    !isDraft && thread?.blockedOn
+      ? scopeThreadRef(props.environmentId, thread.blockedOn.threadId)
+      : null,
+  );
+  const dependenciesDropRef = useRef<HTMLUListElement>(null);
+  const isDraggingThread = useIsThreadContextDragging();
+  useThreadContextDrop(dependenciesDropRef, props.environmentId, scopedThreadKey(ref), (refs) => {
+    if (isDraft || !canOperate) return;
+    const currentThread = readThreadShell(ref);
+    if (currentThread === null) return;
+    const reportDropError = (description: string) => {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Failed to block thread`,
+          description,
+        }),
+      );
+    };
+    if (refs.length !== 1) {
+      reportDropError(gt`A thread can only wait on one thread at a time.`);
+      return;
+    }
+    const droppedRef = refs[0]!;
+    if (droppedRef.environmentId !== props.environmentId) {
+      reportDropError(gt`Threads can only wait on another thread in the same environment.`);
+      return;
+    }
+    if (droppedRef.threadId === props.threadId) {
+      reportDropError(gt`A thread cannot wait on itself.`);
+      return;
+    }
+    if (currentThread.archivedAt !== null || currentThread.settledOverride === "settled") {
+      reportDropError(gt`Settled or archived threads cannot be blocked.`);
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    if (!canSnooze(currentThread, { now: nowIso })) {
+      reportDropError(
+        gt`This thread needs your attention or has a queued message and cannot be blocked right now.`,
+      );
+      return;
+    }
+    const droppedThread = readThreadShell(droppedRef);
+    if (droppedThread === null) {
+      reportDropError(gt`That thread could not be found.`);
+      return;
+    }
+    const { defaultUntil } = validBlockUntils(droppedThread, nowIso);
+    if (defaultUntil === null) {
+      reportDropError(gt`That thread is already settled or archived.`);
+      return;
+    }
+    if (
+      wouldBlockCreateCycle(currentThread.id, droppedThread, (threadId) =>
+        readThreadShell(scopeThreadRef(props.environmentId, threadId)),
+      )
+    ) {
+      reportDropError(gt`That thread is already waiting on this one.`);
+      return;
+    }
+    void blockThread(ref, droppedThread.id, defaultUntil).then((result) =>
+      reportFailure(gt`Failed to block thread`, result),
+    );
+  });
   if (!isDraft && thread === null) return null;
 
   // A draft's priority and labels ride on its launch, which older servers would drop.
@@ -184,6 +283,16 @@ export function ThreadDetailsOrganize(props: {
       );
     }
   };
+
+  const activeBlock = !isDraft ? (thread?.blockedOn ?? null) : null;
+  const nextBlockUntil = activeBlock?.until === "settled" ? "finished" : "settled";
+  const canToggleBlockUntil =
+    activeBlock !== null &&
+    canOperate &&
+    blockerShell !== null &&
+    (nextBlockUntil === "settled"
+      ? blockerShell.archivedAt === null && blockerShell.settledOverride !== "settled"
+      : validBlockUntils(blockerShell, activeBlock.blockedAt).canWaitUntilFinished);
 
   return (
     <ThreadDetailsSection
@@ -254,12 +363,33 @@ export function ThreadDetailsOrganize(props: {
         ) : null}
 
         {showDependencies ? (
-          <ul className="m-0 flex list-none flex-col p-0">
-            {thread?.blockedOn ? (
+          <ul
+            ref={dependenciesDropRef}
+            {...(canOperate ? threadContextDropTargetProps("block") : {})}
+            className={cn(
+              "m-0 flex list-none flex-col rounded-lg p-0 transition-colors",
+              canOperate &&
+                isDraggingThread &&
+                "bg-accent/20 outline-1 -outline-offset-1 outline-dashed outline-primary/45 data-[thread-context-over]:bg-accent/45 data-[thread-context-over]:outline-solid data-[thread-context-over]:outline-primary/75",
+            )}
+          >
+            {activeBlock ? (
               <RelatedThreadRow
                 environmentId={props.environmentId}
-                threadId={thread.blockedOn.threadId}
-                hint={thread.blockedOn.until === "settled" ? gt`waits until settled` : gt`waits on`}
+                threadId={activeBlock.threadId}
+                hint={activeBlock.until === "settled" ? gt`until settled` : gt`until finished`}
+                {...(canToggleBlockUntil
+                  ? {
+                      hintTitle:
+                        nextBlockUntil === "settled"
+                          ? gt`Switch to wait until settled`
+                          : gt`Switch to wait until finished`,
+                      onHintClick: () =>
+                        void blockThread(ref, activeBlock.threadId, nextBlockUntil).then((result) =>
+                          reportFailure(gt`Failed to block thread`, result),
+                        ),
+                    }
+                  : {})}
                 {...(canOperate
                   ? {
                       removeLabel: gt`Stop waiting`,
@@ -290,7 +420,11 @@ export function ThreadDetailsOrganize(props: {
                 >
                   <ClockIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
                   <span className="min-w-0 flex-1 truncate text-left">
-                    <T>Blocked on a thread…</T>
+                    {canOperate && isDraggingThread ? (
+                      <T>Drop thread to wait on</T>
+                    ) : (
+                      <T>Blocked on a thread…</T>
+                    )}
                   </span>
                 </ThreadDetailsControl>
               </li>

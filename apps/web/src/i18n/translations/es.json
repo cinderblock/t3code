@@ -8295,6 +8295,10 @@
   "05c1a270adf3cba8": "Posponer",
   "bc135855c1b081f2": "Dejar de esperar",
   "93d30d2f312fc483": "Bloqueado por un hilo…",
+  "93249fd7edb824b9": "El hilo actual espera a este",
+  "fd5fc94caafc8b62": "Bloquear el hilo actual con este",
+  "ccea1ef0a84c74aa": "Hasta que termine",
+  "8218bc582af1ffc8": "Hasta que se resuelva",
   "8b6b79702f5776bd": "Cambiar nombre del hilo",
   "3c857a9759c68dc6": "Regenerando…",
   "a63790d180d14271": "Regenerar título",
@@ -8312,6 +8316,10 @@
   "53f81ff92ff07943": "ID del hilo",
   "875235e18aff9e7e": "Archivar hilo",
   "22cdd22bba830acc": "Eliminar",
+  "36a76f6297867bbd": "Bloquear este hilo hasta que termine",
+  "7c2ef789710c9864": "Bloquear este hilo hasta que se resuelva",
+  "c14ef1651db95d7f": "Abrir hilo",
+  "90b4f7b247511d54": "Copiar ID del hilo",
   "4f55be1fe16f685e": "Está en otra máquina, así que el agente de esta máquina no puede leerlo. Quítalo o vuelve a cambiar para enviar.",
   "5bbac0e5afeec779": "Hilo actual",
   "1f5e04895bb5ed00": ["Hilo, ", ["title"]],
@@ -8343,7 +8351,6 @@
   "c49b9856256d0529": "El hilo falló",
   "3cfff9baf0809826": "Solicitud de invitado",
   "fdfb7966ab932a7c": "Se necesita una respuesta",
-  "c14ef1651db95d7f": "Abrir hilo",
   "f3de0e2fedbaace6": "No se pudo cargar este hilo",
   "70bdebaa3d291d3b": "Hilo no disponible",
   "a351ebbdcf1a3f7a": "Este hilo está en un entorno al que esta app no está conectada.",
@@ -8871,6 +8878,17 @@
       }
     ]
   ],
+  "11a2623feecfd29e": [
+    "Se ",
+    [
+      "count",
+      "plural",
+      {
+        "one": ["bloqueó ", ["count"], " hilo"],
+        "other": ["bloquearon ", ["count"], " hilos"]
+      }
+    ]
+  ],
   "f7fe3cc2801edda5": [
     [
       "count",
@@ -8921,6 +8939,17 @@
       }
     ]
   ],
+  "ff28f0534bfafdb7": [
+    "Se deshizo el bloqueo de ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hilo"],
+        "other": [["count"], " hilos"]
+      }
+    ]
+  ],
   "ead08e66b5cca9e2": [
     [
       "count",
@@ -8954,6 +8983,8 @@
   "5c08b15651d839e7": [["shortcut"], " para deshacer"],
   "c9d86f68f5e2e61f": "Deshacer",
   "5516c7d05e9e9565": [["summary"], ", ", ["label"]],
+  "24407f9ce17805d0": "El servidor de este entorno aún no admite hilos bloqueados. Actualiza el servidor para usarlos.",
+  "b4279c2e41065604": "No se pudo deshacer el bloqueo",
   "1cb8a5dbdef2d085": ["La API del portapapeles no está disponible al copiar ", ["target"], "."],
   "7ee89f8b69b18700": ["No se pudo copiar ", ["target"], " al portapapeles."],
   "d1904a749c9a71c2": "La API del portapapeles no está disponible al copiar texto.",
@@ -10811,6 +10842,14 @@
       "v": "v"
     }
   ],
+  "7fafa96c2742b9dd": [
+    "Esperar a ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d01d6319e7c891d7": "Suelta un solo hilo para esperar",
   "6cfcdea92cfd773f": "Control de versiones",
   "913eaa8bec3d6292": "Para tomar un bloque, pulsa Espacio o Intro. Muévelo con las flechas, suéltalo con Espacio o Intro y cancela con Escape.",
   "aef65e1ba59f67a4": [["item"], " seleccionado."],
@@ -10903,18 +10942,29 @@
   "b4d3e3d43fd03323": "Disco",
   "41301931ddd142c7": [["used"], " de ", ["total"], " usados, ", ["free"], " libres"],
   "93634c1ac8305950": "Otro hilo",
+  "69af058c7aa8aece": "Un hilo solo puede esperar a un hilo a la vez.",
+  "b47b72ebb658a680": "Los hilos solo pueden esperar a otro hilo en el mismo entorno.",
+  "05e2a8845ab97287": "Un hilo no puede esperarse a sí mismo.",
+  "9070e06cc5228e5a": "No se pueden bloquear hilos resueltos o archivados.",
+  "7b27c583d16f4209": "Este hilo requiere tu atención o tiene un mensaje en cola y no puede bloquearse ahora.",
+  "0ddff6f5d909ccb8": "No se encontró ese hilo.",
+  "00f920154c917651": "Ese hilo ya está resuelto o archivado.",
+  "06814137a64ebcd6": "Ese hilo ya está esperando a este.",
   "40a31ae2aabf95a2": "No se pudo quitar la etiqueta del hilo",
   "149817464da918de": "No se pudo añadir la etiqueta al hilo",
   "7573fc7ac8f36eb4": "Prioridad del hilo",
   "7d3236b870e25e39": "Proyecto",
   "e6402dea03830559": "Hilo",
   "5d196fd83e3a4f70": "Igual que el proyecto",
-  "52a03453f8a475f8": "espera hasta que se resuelva",
-  "8b3373cf56c863a5": "espera a",
+  "9de9a4576ec948ec": "hasta resolverse",
+  "42d0ecd7c55866b4": "hasta terminar",
+  "2c999c1ef633010b": "Cambiar a esperar hasta que se resuelva",
+  "f68e02e3f4b004e4": "Cambiar a esperar hasta que termine",
   "00c4f340f40480ca": "espera a este",
   "8d4fb80828571057": "Alta",
   "4f539d03289e0eb0": "Normal",
   "f56c1f79740c0a5c": "Baja",
+  "e36d9bcd9d0f8813": "Suelta un hilo para esperar",
   "57fd155bf3c3844f": "Bloqueado por un hilo…",
   "8ab1235557b08956": "Elige qué mostrar",
   "f3e7ef7251a8e6f4": "Añadido al cuadro de mensaje",
@@ -22269,6 +22319,16 @@
       {
         "=1": "Pospuesto,",
         "other": ["Pospuestos ", ["count"], ","]
+      }
+    ]
+  ],
+  "b21ba9dc8000fef4": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Bloqueado,",
+        "other": [["count"], " bloqueados,"]
       }
     ]
   ],

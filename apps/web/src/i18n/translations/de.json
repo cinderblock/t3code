@@ -8366,6 +8366,10 @@
   "05c1a270adf3cba8": "Zurückstellen",
   "bc135855c1b081f2": "Nicht mehr warten",
   "93d30d2f312fc483": "Blockiert durch einen Thread …",
+  "93249fd7edb824b9": "Aktueller Thread wartet hierauf",
+  "fd5fc94caafc8b62": "Aktuellen Thread hierdurch blockieren",
+  "ccea1ef0a84c74aa": "Bis er fertig ist",
+  "8218bc582af1ffc8": "Bis er erledigt ist",
   "8b6b79702f5776bd": "Thread umbenennen",
   "3c857a9759c68dc6": "Wird neu erzeugt…",
   "a63790d180d14271": "Titel neu erzeugen",
@@ -8383,6 +8387,10 @@
   "53f81ff92ff07943": "Thread-ID",
   "875235e18aff9e7e": "Thread archivieren",
   "22cdd22bba830acc": "Löschen",
+  "36a76f6297867bbd": "Diesen Thread blockieren, bis er fertig ist",
+  "7c2ef789710c9864": "Diesen Thread blockieren, bis er erledigt ist",
+  "c14ef1651db95d7f": "Thread öffnen",
+  "90b4f7b247511d54": "Thread-ID kopieren",
   "4f55be1fe16f685e": "Auf einem anderen Rechner, daher kann der Agent dieses Rechners es nicht lesen. Entferne es oder wechsle zum Senden zurück.",
   "5bbac0e5afeec779": "Aktueller Thread",
   "1f5e04895bb5ed00": ["Thread, ", ["title"]],
@@ -8414,7 +8422,6 @@
   "c49b9856256d0529": "Thread fehlgeschlagen",
   "3cfff9baf0809826": "Gastanfrage",
   "fdfb7966ab932a7c": "Eingabe nötig",
-  "c14ef1651db95d7f": "Thread öffnen",
   "f3de0e2fedbaace6": "Dieser Thread konnte nicht geladen werden",
   "70bdebaa3d291d3b": "Thread nicht verfügbar",
   "a351ebbdcf1a3f7a": "Dieser Thread liegt in einer Umgebung, mit der diese App nicht verbunden ist.",
@@ -8942,6 +8949,17 @@
     ],
     " zurückgestellt"
   ],
+  "11a2623feecfd29e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread"],
+        "other": [["count"], " Threads"]
+      }
+    ],
+    " blockiert"
+  ],
   "f7fe3cc2801edda5": [
     [
       "count",
@@ -8999,6 +9017,18 @@
     ],
     " rückgängig gemacht"
   ],
+  "ff28f0534bfafdb7": [
+    "Blockierung von ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread"],
+        "other": [["count"], " Threads"]
+      }
+    ],
+    " rückgängig gemacht"
+  ],
   "ead08e66b5cca9e2": [
     "Loslösen von ",
     [
@@ -9038,6 +9068,8 @@
   "5c08b15651d839e7": [["shortcut"], " zum Rückgängigmachen"],
   "c9d86f68f5e2e61f": "Rückgängig",
   "5516c7d05e9e9565": [["summary"], ", ", ["label"]],
+  "24407f9ce17805d0": "Der Server dieser Umgebung unterstützt blockierte Threads noch nicht. Aktualisiere den Server, um sie zu nutzen.",
+  "b4279c2e41065604": "Blockierung konnte nicht rückgängig gemacht werden",
   "1cb8a5dbdef2d085": [
     "Die Zwischenablage-API ist beim Kopieren von ",
     ["target"],
@@ -10924,6 +10956,14 @@
       "v": "v"
     }
   ],
+  "7fafa96c2742b9dd": [
+    "Warten auf ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d01d6319e7c891d7": "Einen Thread ablegen, um darauf zu warten",
   "6cfcdea92cfd773f": "Versionskontrolle",
   "913eaa8bec3d6292": "Drücke Leertaste oder Eingabe, um einen Block aufzunehmen. Verschiebe ihn mit den Pfeiltasten, lege ihn mit Leertaste oder Eingabe ab und brich mit Escape ab.",
   "aef65e1ba59f67a4": [["item"], " aufgenommen."],
@@ -11015,18 +11055,29 @@
   "b4d3e3d43fd03323": "Festplatte",
   "41301931ddd142c7": [["used"], " von ", ["total"], " belegt, ", ["free"], " frei"],
   "93634c1ac8305950": "Anderer Thread",
+  "69af058c7aa8aece": "Ein Thread kann jeweils nur auf einen anderen Thread warten.",
+  "b47b72ebb658a680": "Threads können nur auf einen anderen Thread in derselben Umgebung warten.",
+  "05e2a8845ab97287": "Ein Thread kann nicht auf sich selbst warten.",
+  "9070e06cc5228e5a": "Erledigte oder archivierte Threads können nicht blockiert werden.",
+  "7b27c583d16f4209": "Dieser Thread erfordert deine Aufmerksamkeit oder hat eine ausstehende Nachricht und kann derzeit nicht blockiert werden.",
+  "0ddff6f5d909ccb8": "Dieser Thread wurde nicht gefunden.",
+  "00f920154c917651": "Dieser Thread ist bereits erledigt oder archiviert.",
+  "06814137a64ebcd6": "Dieser Thread wartet bereits auf den aktuellen.",
   "40a31ae2aabf95a2": "Thread-Label konnte nicht entfernt werden",
   "149817464da918de": "Thread-Label konnte nicht hinzugefügt werden",
   "7573fc7ac8f36eb4": "Thread-Priorität",
   "7d3236b870e25e39": "Projekt",
   "e6402dea03830559": "Thread",
   "5d196fd83e3a4f70": "Wie Projekt",
-  "52a03453f8a475f8": "wartet, bis erledigt",
-  "8b3373cf56c863a5": "wartet auf",
+  "9de9a4576ec948ec": "bis erledigt",
+  "42d0ecd7c55866b4": "bis fertig",
+  "2c999c1ef633010b": "Auf „bis erledigt“ umschalten",
+  "f68e02e3f4b004e4": "Auf „bis fertig“ umschalten",
   "00c4f340f40480ca": "wartet hierauf",
   "8d4fb80828571057": "Hoch",
   "4f539d03289e0eb0": "Normal",
   "f56c1f79740c0a5c": "Niedrig",
+  "e36d9bcd9d0f8813": "Thread hier ablegen",
   "57fd155bf3c3844f": "Blockiert durch einen Thread …",
   "8ab1235557b08956": "Wähle, was angezeigt wird",
   "f3e7ef7251a8e6f4": "Zum Eingabefeld hinzugefügt",
@@ -22358,6 +22409,16 @@
       {
         "=1": "Zurückgestellt,",
         "other": [["count"], " zurückgestellt,"]
+      }
+    ]
+  ],
+  "b21ba9dc8000fef4": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Blockiert,",
+        "other": ["Blockiert (", ["count"], "),"]
       }
     ]
   ],

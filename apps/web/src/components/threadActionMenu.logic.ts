@@ -4,6 +4,7 @@ import { inboxPriorityGroup } from "@t3tools/client-runtime/state/thread-inbox";
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../i18n/messages";
+import type { BlockCurrentThreadState } from "../lib/threadBlock";
 
 export type ThreadActionMenuId =
   | "find"
@@ -28,6 +29,10 @@ export type ThreadActionMenuId =
   | "unsnooze"
   | "block"
   | "unblock"
+  | "block-current"
+  | "block-current:finished"
+  | "block-current:settled"
+  | "unblock-current"
   | "rename"
   | "regenerate-title"
   | "mark-unread"
@@ -128,6 +133,10 @@ export interface ThreadActionMenuState {
   readonly isSnoozed: boolean;
   readonly canSnoozeNow: boolean;
   readonly isBlocked: boolean;
+  readonly blockCurrentThread?: Pick<
+    BlockCurrentThreadState,
+    "canBlockNow" | "canWaitUntilFinished" | "canWaitUntilSettled" | "activeUntil"
+  > | null;
   readonly isRegeneratingTitle: boolean;
   /** Archive rejects attached providers, so disable it while running. */
   readonly isRunning: boolean;
@@ -276,6 +285,48 @@ export function buildThreadActionMenuItems(
                 icon: "clock",
                 disabled: !state.canSnoozeNow,
               },
+        ]
+      : []),
+    ...(state.blockCurrentThread
+      ? [
+          {
+            id: "block-current" as const,
+            label:
+              state.blockCurrentThread.activeUntil !== null
+                ? resolve(msg("Current thread waits on this"))
+                : resolve(msg("Block current thread on this")),
+            icon: "clock",
+            disabled:
+              !state.blockCurrentThread.canBlockNow &&
+              state.blockCurrentThread.activeUntil === null,
+            children: [
+              {
+                id: "block-current:finished" as const,
+                label: resolve(msg("Until it finishes")),
+                disabled:
+                  !state.blockCurrentThread.canBlockNow ||
+                  !state.blockCurrentThread.canWaitUntilFinished,
+                checked: state.blockCurrentThread.activeUntil === "finished",
+              },
+              {
+                id: "block-current:settled" as const,
+                label: resolve(msg("Until it settles")),
+                disabled:
+                  !state.blockCurrentThread.canBlockNow ||
+                  !state.blockCurrentThread.canWaitUntilSettled,
+                checked: state.blockCurrentThread.activeUntil === "settled",
+              },
+              ...(state.blockCurrentThread.activeUntil !== null
+                ? [
+                    {
+                      id: "unblock-current" as const,
+                      label: resolve(msg("Stop waiting")),
+                      separatorBefore: true,
+                    },
+                  ]
+                : []),
+            ],
+          },
         ]
       : []),
     {
