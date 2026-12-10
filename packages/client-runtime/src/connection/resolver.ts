@@ -309,6 +309,7 @@ export const make = Effect.gen(function* () {
       authorizedDescriptor ??
       (yield* fetchRemoteEnvironmentDescriptor({
         httpBaseUrl: prepared.httpBaseUrl,
+        retryWhileBusy: target._tag === "PrimaryConnectionTarget",
       }).pipe(
         Effect.mapError(mapRemoteEnvironmentError),
         Effect.provideService(HttpClient.HttpClient, httpClient),

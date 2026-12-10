@@ -5,25 +5,32 @@ import { environmentEndpointUrl } from "./endpoint.ts";
 import { executeEnvironmentHttpRequest, makeEnvironmentHttpApiGroupClient } from "../rpc/http.ts";
 
 const DEFAULT_REMOTE_REQUEST_TIMEOUT_MS = 10_000;
-// A busy-but-alive backend (e.g. the local status-refresh burst right after startup) can miss the
-// descriptor request's deadline while the endpoint is perfectly reachable. Retry a timed-out
-// request a few times before failing the connection attempt, so transient busyness surfaces as a
-// brief delay rather than a disconnect/reconnect cycle. Non-timeout errors are not retried.
-const DESCRIPTOR_MAX_ATTEMPTS = 3;
-const DESCRIPTOR_RETRY_DELAY = "1 second";
+const BUSY_BACKEND_MAX_ATTEMPTS = 3;
+const BUSY_BACKEND_RETRY_DELAY = "1 second";
 
 export const fetchRemoteEnvironmentDescriptor = Effect.fn(
   "clientRuntime.environment.fetchRemoteEnvironmentDescriptor",
-)(function* (input: { readonly httpBaseUrl: string; readonly timeoutMs?: number }) {
+)(function* (input: {
+  readonly httpBaseUrl: string;
+  readonly timeoutMs?: number;
+  /**
+   * Retry a timed-out read: only for this device's own backend, which can miss the deadline
+   * while busy right after startup. A remote route's check and connect deadlines assume one
+   * try; tripling them kept an unreachable route from yielding to one that answers.
+   */
+  readonly retryWhileBusy?: boolean;
+}) {
   const client = yield* makeEnvironmentHttpApiGroupClient(input.httpBaseUrl, "metadata");
-  return yield* executeEnvironmentHttpRequest(
+  const read = executeEnvironmentHttpRequest(
     environmentEndpointUrl(input.httpBaseUrl, "/.well-known/t3/environment"),
     input.timeoutMs ?? DEFAULT_REMOTE_REQUEST_TIMEOUT_MS,
     client.descriptor(),
-  ).pipe(
+  );
+  if (input.retryWhileBusy !== true) return yield* read;
+  return yield* read.pipe(
     Effect.retry({
-      schedule: Schedule.spaced(DESCRIPTOR_RETRY_DELAY),
-      times: DESCRIPTOR_MAX_ATTEMPTS - 1,
+      schedule: Schedule.spaced(BUSY_BACKEND_RETRY_DELAY),
+      times: BUSY_BACKEND_MAX_ATTEMPTS - 1,
       while: (error) => error._tag === "RemoteEnvironmentAuthTimeoutError",
     }),
   );

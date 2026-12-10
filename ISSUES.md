@@ -311,3 +311,16 @@ as live; it now marks the host offline (`plans/sidebar-offline-hosts.md`).
 Reproduce: open the desktop app on noook and look at BlackHole in Settings → Connections.
 
 Why it matters: BlackHole's threads can't be seen or driven from noook's desktop app.
+
+## A message sent while a remote environment reconnects is dropped
+
+On Quasar's fork run, 2026-12-10 1:53:06 AM PST (09:53:06Z), noook's socket failed its health
+check and the supervisor started reconnecting. A message sent to a noook thread in that moment
+failed with "Noook is not connected." and was not kept or resent; the connection was back 36 s
+later. Data: `P:\tmp\quasar-noook-routes\timeline.txt`.
+
+Reproduce: with a remote environment connected, make its host stop answering for ~20 s (pause
+its backend or the network path), send a message to one of its threads, then let it recover.
+
+Why it matters: the user loses what they typed and has to notice it, so a short blip looks like
+a broken connection (it sent Quasar back to upstream).
