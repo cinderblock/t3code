@@ -41,7 +41,8 @@ fallback, no credential-rule change.
       one" failed before, passes after. Blackhole timing 10,083 ms → 2,627 ms.
 - [x] Client-runtime tests (6 files, 120), typecheck 45/45, lint clean.
 - [x] ATTEMPTS.md entry; ISSUES.md entry for the dropped message.
-- [ ] Commit, push `master`, idle restart on noook.
+- [x] Commit `e4bf014033`, pushed to `origin/master` 2026-12-10 ~2:36 AM PST (10:36Z); no CI
+      runs on push. noook's existing idle watcher (pid 7532) builds `master` once idle.
 - [ ] Quasar re-switch (its own thread) and a live check.
 
 ## Open questions
