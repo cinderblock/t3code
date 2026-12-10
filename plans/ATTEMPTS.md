@@ -51,6 +51,7 @@ investigation after CPU for weeks.
 | Stalls directly cause the socket closes                                                                          | Worst pre-close stall **1.7 s**, far below any timeout. With stalls at a 29% duty cycle, finding one before any close is **expected by chance** — this correlation is NOT evidence.                                                                            | 2026-08-02 |
 | `application-active-reconnect` wakeup replaces the lease                                                         | **Mobile-only**; never fires on desktop                                                                                                                                                                                                                        | 2026-08-02 |
 | Quasar's fork lost noook for good because it only retried the Tailscale route, with no LAN route to fall back to | Quasar's trace: saved route is noook's public https address (no LAN route in the catalog; upstream uses the same one), and the fork **reconnected over it 36 s after the loss**. See the 2026-12-10 entry.                                                     | 2026-12-10 |
+| Slow Claude turns come from too many Claude sessions starting at once (needs inrush limiting)                    | 29 session opens in 75 min: never more than 2 overlapping, and an open takes the **same ~11 s alone or paired** (median 10.7 s vs 11.6 s). See the 2026-12-10 "Claude feels slow" entry.                                                                       | 2026-12-10 |
 
 ## Attempts log
 
@@ -615,6 +616,30 @@ failed "Noook is not connected" and Quasar went back to upstream 0.1.13. The Qua
   `ISSUES.md`), and noook's slow descriptor handler under probe load (this file's backend-load
   thread). The learned `100.64.0.1` route still ranks ahead of the public https route and is
   probed every 2 min from Quasar; harmless now that each probe costs 2.5 s, not 9.5 s.
+
+### 2026-12-10 — "Claude feels slow": not inrush; each new Claude session costs ~10 s to open
+
+Measured 3:00–3:26 PM PST (23:00–23:26Z) from `server.trace.ndjson*` (`effect-span` only, 75 min of
+history), with 19 live `claude.exe` children of the backend (pid 38316).
+
+- **Turn start** (`ProviderTurnStartService.start`, n=52): median **15 s**, p95 40 s, max 53 s.
+- **Session open** (`ClaudeAgentSdkQueryRunner.open`, n=29): median ~11 s. By the startup-phase
+  marks inside it, ~10 s is launch → `initializationResult()` and ~1 s is `setMcpServers`.
+- **Not concurrency.** Overlapping opens: 0 for 17 of them (median 10.7 s), 1 for 12 (median
+  11.6 s), never 2+. Throttling was also tried on 2026-07-03 and made things worse.
+- **Bare CLI boot is 3.5 s** on the same box at the same time: `claude.exe -p --input-format
+  stream-json`, time to the `initialize` control response, no prompt sent (2.3 s with
+  `--strict-mcp-config --setting-sources project`). So **~6 s of the 10 s is added inside T3**.
+  Unmeasured candidates: queueing on the Windows spawn lock in `SpawnWorker.ts` behind the git
+  spawns (`VcsProcess.spawn` n=1,374 in the window), the concurrent capability probe below, or
+  options T3 passes at launch.
+- After open, one protocol log (`events.3a23d13f…`) shows another **5.8 s** from prompt offer to
+  the CLI's `system/init`, then 3 s to the first token.
+- **Per-cwd probes boot an extra CLI.** `probeClaudeWorkspaceSnapshot` (n=50, median 7.7 s) runs
+  `discoverClaudeSkills` and a full `probeClaudeCapabilities` boot for each new cwd, so a thread in
+  a fresh worktree boots two CLIs. Every open in the window overlapped a `discoverClaudeSkills`.
+- Box: CPU pinned at 100% (12 cores). 5 s sample: MsMpEng 16.4%, Chrome 11.5%, T3 backend 3.2%,
+  all `claude.exe` together 4.6%. Event-loop stalls in the window: 2–4 s max, a few per hour.
 
 ## Unverified suspects (not yet tested)
 
