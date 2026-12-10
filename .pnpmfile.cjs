@@ -22,8 +22,17 @@ function forkTarballPatches(patchedDependencies) {
   );
 }
 
+// @cursor/sdk finds its vendored rg by package path, not PATH. The platform packages' `rg` bin
+// only lands in node_modules/.bin, which dev scripts put on PATH for every child process. On
+// Windows the Linux package's ELF can win that link, so `rg` opens Windows' "open with" dialog.
+const CURSOR_SDK_PLATFORM_PACKAGE = /^@cursor\/sdk-[a-z0-9]+-[a-z0-9]+$/;
+
 module.exports = {
   hooks: {
+    readPackage(pkg) {
+      if (CURSOR_SDK_PLATFORM_PACKAGE.test(pkg.name)) delete pkg.bin;
+      return pkg;
+    },
     updateConfig(config) {
       const forkPatches = forkTarballPatches(config.patchedDependencies);
       if (forkPatches.length > 0) {
