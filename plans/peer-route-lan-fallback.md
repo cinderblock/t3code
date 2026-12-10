@@ -43,7 +43,10 @@ fallback, no credential-rule change.
 - [x] ATTEMPTS.md entry; ISSUES.md entry for the dropped message.
 - [x] Commit `e4bf014033`, pushed to `origin/master` 2026-12-10 ~2:36 AM PST (10:36Z); no CI
       runs on push. noook's existing idle watcher (pid 7532) builds `master` once idle.
-- [ ] Quasar re-switch (its own thread) and a live check.
+- [x] Quasar re-switch: its idle watcher launched the fork at 2:42:51 AM PST; Quasar reported
+      `serverVersion` 0.1.14 at 2:45:25 AM PST (10:45:25Z). noook's link to Quasar: reachable.
+- [ ] Live check of a Quasar → noook reconnect on the fork (needs the next noook slowdown or a
+      deliberate blip).
 
 ## Open questions
 
