@@ -8682,6 +8682,8 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
             limitRecovery: sqlShell.limitRecovery,
             snoozedUntil: sqlShell.snoozedUntil,
             priority: sqlShell.priority ?? null,
+            providerInstanceId: projection.thread.providerInstanceId,
+            model: projection.thread.modelSelection.model,
           });
         } else assert.isUndefined(candidate);
         assert.isUndefined(candidates.find((row) => row.id === otherThreadId));
