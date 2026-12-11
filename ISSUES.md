@@ -324,3 +324,13 @@ its backend or the network path), send a message to one of its threads, then let
 
 Why it matters: the user loses what they typed and has to notice it, so a short blip looks like
 a broken connection (it sent Quasar back to upstream).
+
+## `ws.test.ts` "access changes made while the snapshot loads reach the client after it" times out
+
+Seen 2026-12-11 on `master` `0ccfbecf67` and on the upstream merge built from it: the test hangs
+until vitest's 120 s timeout (`TestTimeoutError`), logging `InterruptError: All fibers interrupted
+without error`. Reproduce: in `apps/server`,
+`vp test run src/ws.test.ts -t "access changes made while the snapshot loads"`.
+
+Why it matters: it costs two minutes of every `ws.test.ts` run and shows red on every run, which
+hides real regressions in the socket layer.
