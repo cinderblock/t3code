@@ -68,7 +68,10 @@ Findings apply here too: `vp` PATH, i18n scripts, GT v12, ShellWirePolicy, Windo
 - [x] `vp run build:desktop` 6/6; built server on an empty `--base-dir`: `/health` 200 in 5 s,
       stopped by PID
 - [x] `master` fast-forwarded to `8042fbe221`, 2026-12-11 1:04 PM PST (21:04Z)
-- [ ] Push `master` to origin (asked)
+- [x] `check:changed` before push: knip flagged 6 dead exports (dropped, `53076eabc2`); "unused
+      patches" fails on an unmet docs peer, not a patch (ISSUES.md); tests timed out at 900 s on
+      the 1,400-commit diff (focused suites above already ran)
+- [x] Pushed `master` to origin at `5cc0c1d4ed`; no CI run started (user: push freely here)
 - [x] Idle watcher started via WMI, pid 10324, 1:04 PM PST (21:04Z)
 - [ ] Relaunch (watcher fires once nothing is busy for 2 min)
 
