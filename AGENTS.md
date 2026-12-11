@@ -181,6 +181,8 @@ there saves the next agent a day of work.
   every suite with `Vitest failed to find the current suite`. `vp run check` is unaffected.
   Before the worktree's `vp i` finishes, read a check log's tail, not its error count:
   a failed task-graph load also prints zero errors.
+- Push `master` to `origin` without asking, after `vp run check:changed` passes. Pushes to
+  `master` start no CI here.
 - Run builds without asking (`vp run build:desktop`, or
   `scripts/start-t3.ps1 -NoElevate -BuildOnly` to also write the launcher stamp). Skip the
   rebuild when only a launcher or script run directly by `node` changed; only compiled sources

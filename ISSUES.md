@@ -334,3 +334,14 @@ without error`. Reproduce: in `apps/server`,
 
 Why it matters: it costs two minutes of every `ws.test.ts` run and shows red on every run, which
 hides real regressions in the socket layer.
+
+## `check:changed` "unused patches" fails on an unmet docs peer dependency
+
+Seen 2026-12-11 after the upstream merge: the step resolves fresh, without the lockfile, and
+`vp install --lockfile-only --ignore-scripts` stops with `ERR_PNPM_PEER_DEP_ISSUES`:
+`apps/docs ✕ unmet peer @astrojs/markdown-satteri — Installed: 0.4.10, Wanted: ^0.5.0`. No
+patch is reported unused. `apps/docs/package.json` and `pnpm-workspace.yaml` match upstream.
+Reproduce: `vp run check:changed` with any `package.json` change in the diff.
+
+Why it matters: the step shows FAIL on every manifest change, so a real unused patch would
+look like the same old noise.
