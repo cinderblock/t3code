@@ -65,7 +65,7 @@ export class ActivityLog extends Context.Service<
 const parseInstant = (value: string) =>
   Option.map(DateTime.make(value), (instant) => DateTime.toUtc(instant));
 
-export const resolveRange = Effect.fn("ActivityLog.resolveRange")(function* (range: ActivityRange) {
+const resolveRange = Effect.fn("ActivityLog.resolveRange")(function* (range: ActivityRange) {
   const since = parseInstant(range.since);
   const until = parseInstant(range.until);
   if (Option.isNone(since))
@@ -91,7 +91,7 @@ export const resolveRange = Effect.fn("ActivityLog.resolveRange")(function* (ran
 });
 
 /** An interval in stored form, or why it can't be stored. Ends past `now` are cut to `now`. */
-export const normalizeInterval = (
+const normalizeInterval = (
   report: ActivityIntervalReport,
   now: DateTime.Utc,
 ): { readonly startedAt: string; readonly endedAt: string } | string => {

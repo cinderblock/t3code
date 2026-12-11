@@ -3,11 +3,11 @@ import type { ActivityIntervalReport, EnvironmentId, ScopedThreadRef } from "@t3
 import { ACTIVITY_RECORD_MAX_INTERVALS } from "@t3tools/contracts";
 
 /** Without input for this long, the user has stepped away. */
-export const ACTIVE_TIME_IDLE_MS = 5 * 60_000;
+const ACTIVE_TIME_IDLE_MS = 5 * 60_000;
 /** Watching a reply stream needs no input, so a running thread waits longer. */
-export const ACTIVE_TIME_STREAMING_IDLE_MS = 15 * 60_000;
+const ACTIVE_TIME_STREAMING_IDLE_MS = 15 * 60_000;
 /** An open interval is sent this often, so a crash or a closed tab loses at most this much. */
-export const ACTIVE_TIME_CHECKPOINT_MS = 5 * 60_000;
+const ACTIVE_TIME_CHECKPOINT_MS = 5 * 60_000;
 /** Unsent intervals kept per environment while it can't be reached. */
 const MAX_PENDING_PER_ENVIRONMENT = 500;
 // Route changes on load show a thread for a few milliseconds before settling on it.
