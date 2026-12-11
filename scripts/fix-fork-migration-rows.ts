@@ -4,8 +4,8 @@
  * Dry run: `node scripts/fix-fork-migration-rows.ts`; add `--apply` (and `--db <path>`) to write.
  */
 
-// @effect-diagnostics nodeBuiltinImport:off - standalone `node scripts/...` utility, no Effect runtime
-// @effect-diagnostics globalConsole:off - its output IS the user interface; Effect.log would need a runtime
+// oxlint-disable effecttsgo/node-builtin-import -- standalone `node scripts/...` utility, no Effect runtime
+// oxlint-disable effecttsgo/global-console -- its output IS the user interface; Effect.log would need a runtime
 import * as NodeSqlite from "node:sqlite";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

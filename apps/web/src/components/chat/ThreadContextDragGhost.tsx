@@ -2,6 +2,8 @@ import { T, Var } from "gt-react";
 import { ClockIcon, MessagesSquareIcon } from "lucide-react";
 import { createPortal } from "react-dom";
 
+import { textDirection } from "~/textDirection";
+
 import { useThreadContextDragGhost } from "./threadContextDrag";
 
 export function ThreadContextDragGhost() {
@@ -19,7 +21,7 @@ export function ThreadContextDragGhost() {
       ) : (
         <MessagesSquareIcon className="size-4 shrink-0 text-secondary-label" />
       )}
-      <span className="truncate">
+      <span className="truncate" dir={isBlockDrop ? undefined : textDirection(ghost.title)}>
         {isBlockDrop ? (
           ghost.count === 1 ? (
             <T>

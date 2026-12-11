@@ -102,6 +102,20 @@ describe("searchSettings", () => {
     }
   });
 
+  it("finds settings by the section heading they sit under", () => {
+    const ids = (query: string) => searchSettings(query).map((item) => item.id);
+    expect(ids("creation")).toEqual(
+      expect.arrayContaining([
+        "storage-worktrees-location",
+        "worktree-submodules",
+        "start-from-origin",
+      ]),
+    );
+    expect(ids("confirmations")).toEqual(
+      expect.arrayContaining(["unpin-confirmation", "terminal-close-confirmation"]),
+    );
+  });
+
   it("matches query words across fields and ranks the strongest result first", () => {
     expect(searchSettings("pairing remote", ITEMS).map((item) => item.id)).toEqual([
       "network-access",
@@ -181,7 +195,11 @@ describe("searchSettings", () => {
       )
       .map((item) => item.id);
 
-    expect(blockedInAllScope).toEqual(["worktree-fast-checkout"]);
+    expect(blockedInAllScope).toEqual([
+      "linked-environments-private-network-http",
+      "linked-environments-trusted-http-hosts",
+      "worktree-fast-checkout",
+    ]);
   });
 
   it("opens commit and pull request writing targets from project and checkout scopes", () => {

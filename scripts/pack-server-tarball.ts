@@ -4,8 +4,8 @@
  * `npm install`, then `node node_modules/t3/dist/bin.mjs serve`. See plans/sentinel-fork-backend.md.
  */
 
-// @effect-diagnostics nodeBuiltinImport:off - standalone `node scripts/...` utility, no Effect runtime
-// @effect-diagnostics globalConsole:off - its output IS the user interface; Effect.log would need a runtime
+// oxlint-disable effecttsgo/node-builtin-import -- standalone `node scripts/...` utility, no Effect runtime
+// oxlint-disable effecttsgo/global-console -- its output IS the user interface; Effect.log would need a runtime
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

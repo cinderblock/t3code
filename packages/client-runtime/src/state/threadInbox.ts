@@ -1,7 +1,13 @@
-// @effect-diagnostics globalTimers:off - Shelf placement timers run in web and native clients, outside an Effect runtime.
+// oxlint-disable effecttsgo/global-timers -- Shelf placement timers run in web and native clients, outside an Effect runtime.
 import type { SidebarInboxSortDirections } from "@t3tools/contracts/settings";
 import { threadRuntimeIsActive, type EnvironmentThreadShell } from "./models.ts";
-import { toSortableTimestamp } from "./threadSort.ts";
+import {
+  activeOrderKeyAt,
+  activeSortKeys,
+  sortActiveThreadsByOrderKey,
+  type ActiveOrder,
+  toSortableTimestamp,
+} from "./threadSort.ts";
 import {
   effectiveBlocked,
   effectiveSnoozed,
@@ -83,7 +89,9 @@ type InboxThreadInput = Pick<
   EnvironmentThreadShell,
   "id" | "environmentId" | "createdAt" | "unsettledAt" | "latestRun"
 > &
-  ThreadSnoozeShell & { readonly priority?: number | null | undefined };
+  ThreadSnoozeShell & { readonly priority?: number | null | undefined } & Partial<
+    Pick<EnvironmentThreadShell, "activeOrderKey" | "activeOrderAt" | "archivedAt" | "group">
+  >;
 
 export function inboxPriorityGroup(
   priority: number | null | undefined,
@@ -104,39 +112,104 @@ export function stepThreadPriority(
   return next === 0 ? null : next;
 }
 
-/** Higher priority first; within a priority, by when the thread last came
-    back to the user, in that priority group's chosen direction. */
+const ORDER_CLOCK_SKEW_MS = 60_000;
+
+function inboxThreadSortKey(
+  thread: InboxThreadInput,
+  now: string,
+  observedReturnAt?: number,
+): string {
+  const returnedAt = Math.max(
+    toSortableTimestamp(thread.createdAt) ?? 0,
+    toSortableTimestamp(thread.unsettledAt ?? undefined) ?? 0,
+    toSortableTimestamp(thread.latestRun?.requestedAt ?? undefined) ?? 0,
+    toSortableTimestamp(thread.latestRun?.completedAt ?? undefined) ?? 0,
+    toSortableTimestamp(threadWokeAt(thread, { now }) ?? undefined) ?? 0,
+  );
+  // The tracker drops an observed return when it sees a later move, so one still here is newer
+  // than the move. Comparing it to the stamp would mix two clocks.
+  return (
+    (observedReturnAt === undefined ? arrangedInboxKey(thread, returnedAt) : null) ??
+    activeOrderKeyAt(Math.max(returnedAt, observedReturnAt ?? 0))
+  );
+}
+
+function arrangedInboxKey(thread: InboxThreadInput, returnedAt: number): string | null {
+  const orderedAt = toSortableTimestamp(thread.activeOrderAt ?? undefined);
+  // No stamp: saved before Working allowed moves, or by a server too old to stamp. Sort by return.
+  if (thread.activeOrderKey == null || orderedAt === null || returnedAt > orderedAt) return null;
+  // A midpoint above the first row can sort years into the future. A later return must beat it.
+  // The margin keeps a drop above a fresh return in place when the two servers' clocks differ.
+  const top = activeOrderKeyAt(orderedAt + ORDER_CLOCK_SKEW_MS);
+  return thread.activeOrderKey < top ? top : thread.activeOrderKey;
+}
+
+/** Active order with the Working section on: a thread goes to the top when it returns. */
+export function inboxActiveOrder<T extends InboxThreadInput>(
+  now: string,
+  observedReturnAt?: (thread: T) => number | undefined,
+): ActiveOrder<T> {
+  return {
+    key: (thread) => inboxThreadSortKey(thread, now, observedReturnAt?.(thread)),
+    arrangedKey: arrangedInboxKey,
+    originAt: inboxOriginAt,
+  };
+}
+
+// The run a group's first thread last returned from before the group formed, by thread and
+// formation time. One entry per group seen, so it stays small.
+const originReturns = new Map<string, number>();
+
+// The shell keeps only the latest run, so a run after the group formed hides the earlier return.
+// This client then uses the return it saw before. A client that never saw it uses the formation
+// time: the latest place the thread could have had, and exact when it opened the child mid-run.
+function inboxOriginAt(thread: InboxThreadInput, formedAt: number): number {
+  const run = [thread.latestRun?.requestedAt, thread.latestRun?.completedAt].map(
+    (at) => toSortableTimestamp(at ?? undefined) ?? 0,
+  );
+  const key = `${thread.environmentId}:${thread.id}:${formedAt}`;
+  if (run.some((at) => at > formedAt)) return originReturns.get(key) ?? formedAt;
+  const returnedAt = Math.max(...run);
+  if (formedAt !== Number.POSITIVE_INFINITY) originReturns.set(key, returnedAt);
+  return returnedAt;
+}
+
+/** Higher priority first; within a priority, upstream's Active order (a thread goes to the top
+    when it returns, unless moved since), reversed when that priority group sorts oldest first. */
 export function sortInboxThreadsByReturn<T extends InboxThreadInput>(
   threads: readonly T[],
   directions: SidebarInboxSortDirections,
   now: string,
   observedReturnAt?: (thread: T) => number | undefined,
+  context?: readonly T[],
 ): T[] {
-  const timestamps = new Map(
-    threads.map((thread) => [
-      thread,
-      Math.max(
-        toSortableTimestamp(thread.createdAt) ?? 0,
-        toSortableTimestamp(thread.unsettledAt ?? undefined) ?? 0,
-        toSortableTimestamp(thread.latestRun?.requestedAt ?? undefined) ?? 0,
-        toSortableTimestamp(thread.latestRun?.completedAt ?? undefined) ?? 0,
-        toSortableTimestamp(threadWokeAt(thread, { now }) ?? undefined) ?? 0,
-        observedReturnAt?.(thread) ?? 0,
-      ),
-    ]),
-  );
-  return [...threads].sort((left, right) => {
-    const leftPriority = left.priority ?? 0;
-    const rightPriority = right.priority ?? 0;
-    if (leftPriority !== rightPriority) return rightPriority - leftPriority;
-    const newestFirst = directions[inboxPriorityGroup(leftPriority)] === "newest_first";
-    const byTime = timestamps.get(right)! - timestamps.get(left)!;
-    return (
-      (newestFirst ? byTime : -byTime) ||
-      left.id.localeCompare(right.id) ||
-      left.environmentId.localeCompare(right.environmentId)
-    );
-  });
+  const order = inboxActiveOrder(now, observedReturnAt);
+  const byPriority = new Map<number, T[]>();
+  for (const thread of threads) {
+    const priority = thread.priority ?? 0;
+    const bucket = byPriority.get(priority);
+    if (bucket === undefined) byPriority.set(priority, [thread]);
+    else bucket.push(thread);
+  }
+  return [...byPriority.keys()]
+    .sort((left, right) => right - left)
+    .flatMap((priority) => {
+      const bucket = byPriority.get(priority)!;
+      if (directions[inboxPriorityGroup(priority)] === "newest_first") {
+        return sortActiveThreadsByOrderKey(bucket, order, context);
+      }
+      // Oldest first flips the order keys only, so ties keep the same id order either way.
+      const keys = activeSortKeys(bucket, order, context);
+      return [...bucket].sort((left, right) => {
+        const leftKey = keys.get(left)!;
+        const rightKey = keys.get(right)!;
+        return (
+          (leftKey < rightKey ? 1 : leftKey > rightKey ? -1 : 0) ||
+          left.id.localeCompare(right.id) ||
+          (left.environmentId ?? "").localeCompare(right.environmentId ?? "")
+        );
+      });
+    });
 }
 
 type WorkingSortInput = Pick<
@@ -186,7 +259,6 @@ type TrackedInboxThread = WorkingThreadInput &
       | "snoozedAt"
       | "snoozedUntil"
       | "blockedOn"
-      | "activeOrderKey"
       | "pendingGuestMessageCount"
     >
   >;
@@ -218,11 +290,13 @@ export function createInboxReturnTracker() {
     string,
     {
       shelf: InboxShelf | null;
-      /** Where the thread lands when `deadline` passes. */
+      /** Where the thread lands when `pending.deadline` passes. */
       target: InboxShelf | null;
-      deadline: number | null;
+      /** `completedAt` is the return time for a thread leaving Working, else null. */
+      pending: { deadline: number; completedAt: number | null } | null;
       placement: string | null;
       endedAt: number | null;
+      orderedAt: string | null;
     }
   >();
   const returns = new Map<string, number>();
@@ -232,7 +306,7 @@ export function createInboxReturnTracker() {
   const untrackedShelf = (thread: WorkingThreadInput): InboxShelf | null =>
     isThreadWorking(thread) ? "working" : null;
   const now = () => {
-    // @effect-diagnostics-next-line globalDate:off - The grace deadline is wall-clock time shared by web and native clients.
+    // oxlint-disable-next-line effecttsgo/global-date -- The grace deadline is wall-clock time shared by web and native clients.
     return Date.now();
   };
   const schedule = () => {
@@ -240,17 +314,17 @@ export function createInboxReturnTracker() {
     timer = undefined;
     let next = Infinity;
     for (const state of states.values()) {
-      if (state.deadline !== null) next = Math.min(next, state.deadline);
+      if (state.pending !== null) next = Math.min(next, state.pending.deadline);
     }
     if (next === Infinity) return;
     timer = setTimeout(
       () => {
         const at = now();
         for (const [key, state] of states) {
-          if (state.deadline !== null && state.deadline <= at) {
+          if (state.pending !== null && state.pending.deadline <= at) {
             state.shelf = state.target;
-            state.deadline = null;
-            if (state.shelf === null) returns.set(key, at);
+            if (state.shelf === null) returns.set(key, state.pending.completedAt ?? at);
+            state.pending = null;
           }
         }
         schedule();
@@ -289,7 +363,7 @@ export function createInboxReturnTracker() {
       }
       const present = new Set<string>();
       const at = now();
-      // @effect-diagnostics-next-line globalDate:off - Snooze checks compare wall-clock ISO times.
+      // oxlint-disable-next-line effecttsgo/global-date -- Snooze checks compare wall-clock ISO times.
       const observedAt = new Date(at).toISOString();
       for (const thread of threads) {
         const key = keyOf(thread);
@@ -341,7 +415,15 @@ export function createInboxReturnTracker() {
           endedAt !== null &&
           endedAt <= at - STALE_EXIT_MS &&
           previous?.endedAt !== endedAt;
-        const deadline =
+        // Use the same completion time before and after reload. The grace delays display only.
+        // Background work can return without a new completion, so keep its observed return time.
+        const completedAt =
+          from !== "working"
+            ? null
+            : endedAt !== previous?.endedAt
+              ? endedAt
+              : (previous?.pending?.completedAt ?? null);
+        const pending =
           from !== null &&
           from !== actual &&
           actual !== "working" &&
@@ -349,17 +431,21 @@ export function createInboxReturnTracker() {
           !moved &&
           !excluded &&
           !endedLongAgo
-            ? (previous?.deadline ?? at + WORKING_EXIT_GRACE_MS)
+            ? { deadline: previous?.pending?.deadline ?? at + WORKING_EXIT_GRACE_MS, completedAt }
             : null;
-        const held = deadline !== null && deadline > at;
+        const held = pending !== null && pending.deadline > at;
         const shelf = held ? from : actual;
-        if (from !== null && shelf === null) returns.set(key, at);
+        if (from !== null && shelf === null) returns.set(key, completedAt ?? at);
+        // A move seen after the return replaces it, whatever the client and server clocks say.
+        const orderedAt = thread.activeOrderAt ?? null;
+        if (previous !== undefined && previous.orderedAt !== orderedAt) returns.delete(key);
         states.set(key, {
           shelf,
           target: actual,
-          deadline: held ? deadline : null,
+          pending: held ? pending : null,
           placement,
           endedAt,
+          orderedAt,
         });
       }
       for (const key of states.keys()) {

@@ -14,6 +14,7 @@ import {
   paceOf,
   paceRemainingPercent,
   remainingPercent,
+  usageLimitDisplayPercent,
 } from "@t3tools/shared/usageLimits";
 import { useAtomValue } from "@effect/atom-react";
 import { formatTokens, formatUsd } from "@t3tools/shared/usageFormat";
@@ -207,6 +208,7 @@ function LimitGroupRows({
   const gt = useGT();
   const m = useMessages();
   const paceOptions = usePaceOptions();
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const { windows } = group;
   const resetsIn = group.sharedReset ? formatResetsIn(group.sharedReset, now, m) : null;
   const heading =
@@ -240,7 +242,7 @@ function LimitGroupRows({
         >
           <span
             className="absolute inset-y-[7.5px] w-px -translate-x-1/2 bg-foreground/60"
-            style={{ left: `${sharedTick}%` }}
+            style={{ left: `${usageLimitDisplayPercent(sharedTick, showUsed)}%` }}
           />
         </span>
       ) : null}
@@ -541,13 +543,16 @@ function LimitRow({
   readonly grouped?: boolean;
   readonly accountLabel?: string;
 }) {
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const gt = useGT();
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const paceOptions = usePaceOptions();
   const left = remainingPercent(window);
+  const displayed = usageLimitDisplayPercent(left, showUsed);
   const pace = paceOf(window, now, paceOptions);
   const timeLeft = paceRemainingPercent(window, now, paceOptions);
+  const tickLeft = tick === undefined ? timeLeft : tick;
   const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
   const details = [
     accountLabel || null,
@@ -561,18 +566,20 @@ function LimitRow({
   return (
     <UsageRow
       label={label}
-      fill={left}
+      fill={displayed}
       tone={limitTone(left)}
-      tick={tick === undefined ? timeLeft : tick}
+      tick={tickLeft === null ? null : usageLimitDisplayPercent(tickLeft, showUsed)}
       {...(gridRow === undefined ? {} : { gridRow })}
-      value={`${left}%`}
-      ariaValue={gt`${{ left }}% left`}
+      value={`${displayed}%`}
+      ariaValue={showUsed ? gt`${{ used: displayed }}% used` : gt`${{ left }}% left`}
       description={details}
       opensUsage={!grouped}
       tooltip={
         <>
           <span className="text-foreground">
-            {gt`${{ label: window.label }}: ${{ left }}% left`}
+            {showUsed
+              ? gt`${{ label: window.label }}: ${{ used: displayed }}% used`
+              : gt`${{ label: window.label }}: ${{ left }}% left`}
           </span>
           {details.map((detail) => (
             <span key={detail} className="text-muted-foreground">
@@ -592,10 +599,12 @@ function LimitRow({
 }
 
 function PoolRow({ window, now }: { readonly window: LimitPoolWindow; readonly now: number }) {
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const gt = useGT();
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const left = window.remainingPercent;
+  const displayed = usageLimitDisplayPercent(left, showUsed);
   const accounts = window.members.length;
   const from = poolSources(window);
   const sourceLabels = [...from.hubs, ...(from.signedIn ? [gt`Signed-in accounts`] : [])];
@@ -620,19 +629,27 @@ function PoolRow({ window, now }: { readonly window: LimitPoolWindow; readonly n
   return (
     <UsageRow
       label={window.label}
-      fill={left}
+      fill={displayed}
       tone={limitTone(left)}
-      tick={window.paceRemainingPercent}
-      value={`${left}%`}
-      ariaValue={gt`${{ left }}% left`}
+      tick={
+        window.paceRemainingPercent === null
+          ? null
+          : usageLimitDisplayPercent(window.paceRemainingPercent, showUsed)
+      }
+      value={`${displayed}%`}
+      ariaValue={showUsed ? gt`${{ used: displayed }}% used` : gt`${{ left }}% left`}
       description={details}
       opensUsage
       tooltip={
         <>
           <span className="text-foreground">
-            {accounts > 1
-              ? gt`${{ label: window.label }}: ${{ left }}% left across ${{ accounts }} accounts`
-              : gt`${{ label: window.label }}: ${{ left }}% left`}
+            {showUsed
+              ? accounts > 1
+                ? gt`${{ label: window.label }}: ${{ used: displayed }}% used across ${{ accounts }} accounts`
+                : gt`${{ label: window.label }}: ${{ used: displayed }}% used`
+              : accounts > 1
+                ? gt`${{ label: window.label }}: ${{ left }}% left across ${{ accounts }} accounts`
+                : gt`${{ label: window.label }}: ${{ left }}% left`}
           </span>
           {details.map((detail) => (
             <span key={detail} className="text-muted-foreground">
@@ -739,7 +756,7 @@ export function UsageRow({
         <span
           className={cn(
             // Text-only rows span the bar column so they never widen the shared value column.
-            "text-end font-medium tabular-nums",
+            "text-end font-medium whitespace-nowrap tabular-nums",
             fill === null && "col-span-2",
             tone === "error"
               ? "text-error-foreground"

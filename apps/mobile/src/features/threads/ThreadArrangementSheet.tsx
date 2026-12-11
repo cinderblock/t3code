@@ -240,6 +240,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
               inboxSortDirections,
               now,
               threadListInboxReturns.returnedAt,
+              threads,
             )
           : active,
       snoozed: parked.filter((thread) => effectiveSnoozed(thread, { now })),

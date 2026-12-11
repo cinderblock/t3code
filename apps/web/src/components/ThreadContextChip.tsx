@@ -32,6 +32,7 @@ import {
   useProject,
   useThreadShell,
 } from "~/state/entities";
+import { textDirection } from "~/textDirection";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { useEnvironmentQuery } from "~/state/query";
 import { readEnvironmentScope } from "~/state/session";
@@ -200,7 +201,7 @@ export function ThreadContextChip(props: {
             ) : (
               <MessagesSquareIcon />
             )}
-            <ContextChipLabel>{title}</ContextChipLabel>
+            <ContextChipLabel dir={textDirection(title)}>{title}</ContextChipLabel>
           </ContextChip>
         }
       />

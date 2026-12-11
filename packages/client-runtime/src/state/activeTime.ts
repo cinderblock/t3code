@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off globalDate:off - The tracker runs on UI events, outside an Effect runtime.
+// oxlint-disable effecttsgo/global-timers, effecttsgo/global-date -- The tracker runs on UI events, outside an Effect runtime.
 import type { ActivityIntervalReport, EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { ACTIVITY_RECORD_MAX_INTERVALS } from "@t3tools/contracts";
 

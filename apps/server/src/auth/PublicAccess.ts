@@ -3,7 +3,7 @@
  * session that enrolled it; one enrolled with every standard scope tracks the current standard
  * set. Revoking a passkey revokes its sessions. Challenges are single-use, short-lived and bounded.
  */
-// @effect-diagnostics-next-line nodeBuiltinImport:off - WebAuthn needs JWK public keys and signature verification, which Effect Crypto does not provide.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- WebAuthn needs JWK public keys and signature verification, which Effect Crypto does not provide.
 import * as NodeCrypto from "node:crypto";
 import * as NodeNet from "node:net";
 

@@ -272,6 +272,7 @@ export function useQueuedMessageComposer(input: {
       const config = appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId) ?? null;
       return fileAttachmentCapabilityBlockReason({
         files: snapshot.files,
+        environmentId,
         attachmentUploadsCapabilityKnown: config !== null,
         supportsAttachmentUploads: config?.environment.capabilities.attachmentUploads === true,
         maxFileAttachmentBytes:

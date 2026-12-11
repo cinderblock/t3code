@@ -5,9 +5,9 @@
 // node:inspector needs no diagnostics suppression -- it has no Effect
 // equivalent, so the rule does not flag it (adding one is itself a warning).
 import * as NodeInspector from "node:inspector";
-// @effect-diagnostics-next-line nodeBuiltinImport:off - one-shot diagnostic write, outside the app's FileSystem layer
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- one-shot diagnostic write, outside the app's FileSystem layer
 import * as NodeFSP from "node:fs/promises";
-// @effect-diagnostics-next-line nodeBuiltinImport:off - path join for the same one-shot write
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- path join for the same one-shot write
 import * as NodePath from "node:path";
 
 import * as Duration from "effect/Duration";

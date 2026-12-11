@@ -2,7 +2,7 @@
  * A software WebAuthn authenticator for tests. It produces the same
  * base64url JSON a browser hands to the server, signed with a real key.
  */
-// @effect-diagnostics-next-line nodeBuiltinImport:off - The test authenticator generates key pairs and signs assertions, which Effect Crypto does not provide.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- The test authenticator generates key pairs and signs assertions, which Effect Crypto does not provide.
 import * as NodeCrypto from "node:crypto";
 
 import type {

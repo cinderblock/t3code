@@ -69,11 +69,11 @@ export function SettingsLabsRouteScreen() {
           </Text>
         </View>
         <MachineBetaSection
-          title={gt`Linked environments`}
-          icon="link"
-          capability="peerLinks"
-          setting="linkedEnvironmentsEnabled"
-          description={gt`Let agents on a machine work on your other machines, and theirs on it. Turn it on for each machine. While off, nothing new starts over a link; running tasks finish.`}
+          title={gt`Thread groups`}
+          icon="square.grid.2x2"
+          capability="threadGroups"
+          setting="threadGroupsEnabled"
+          description={gt`Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Create and edit groups on web or desktop.`}
         />
         <MachineBetaSection
           title={gt`Fast worktree checkout`}
@@ -82,6 +82,7 @@ export function SettingsLabsRouteScreen() {
           setting="fastWorktreeCheckout"
           description={gt`On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
         />
+        <PlainHttpLinksSections />
         <AgentFeedbackSection />
       </ScrollView>
     </SettingsScreen>
@@ -334,7 +335,7 @@ const INBOX_SORT_DIRECTION_CHOICES = [
   { direction: "newest_first", label: msg("Newest first") },
 ] as const;
 
-type MachineBetaSetting = "linkedEnvironmentsEnabled" | "fastWorktreeCheckout";
+type MachineBetaSetting = "fastWorktreeCheckout" | "threadGroupsEnabled";
 
 const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   readonly mode: AgentFeedbackMode;
@@ -428,7 +429,7 @@ function MachineBetaSection({
 }: {
   readonly title: string;
   readonly icon: ComponentProps<typeof SettingsSwitchRow>["icon"];
-  readonly capability: "peerLinks" | "fastWorktreeCheckout";
+  readonly capability: "fastWorktreeCheckout" | "threadGroups";
   readonly setting: MachineBetaSetting;
   readonly description: string;
 }) {
@@ -467,10 +468,7 @@ function MachineBetaSection({
                 void updateSettings({
                   environmentId: environment.environmentId,
                   input: {
-                    patch:
-                      setting === "linkedEnvironmentsEnabled"
-                        ? { linkedEnvironmentsEnabled: value }
-                        : { fastWorktreeCheckout: value },
+                    patch: { [setting]: value },
                   },
                 })
               }
@@ -479,20 +477,33 @@ function MachineBetaSection({
         })}
       </SettingsSection>
       <Text className="px-2 text-sm text-foreground-muted">{description}</Text>
-      {capability === "peerLinks"
-        ? supported.map((environment) => (
-            <PlainHttpLinksSettings
-              key={environment.environmentId}
-              environment={environment}
-              writable={writable.has(environment.environmentId)}
-              update={(patch) =>
-                void updateSettings({ environmentId: environment.environmentId, input: { patch } })
-              }
-            />
-          ))
-        : null}
     </View>
   );
+}
+
+/** Plain-http link settings for each connected machine that can link environments. */
+function PlainHttpLinksSections() {
+  const { environments } = useEnvironments();
+  const supported = environments.filter(
+    (environment) =>
+      environment.connection.phase === "connected" &&
+      environment.serverConfig?.environment.capabilities.peerLinks === true,
+  );
+  const writable = useEnvironmentsWithScope(supported, AuthSettingsWriteScope);
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
+    label: "plain-http links update",
+    reportFailure: true,
+  });
+  return supported.map((environment) => (
+    <PlainHttpLinksSettings
+      key={environment.environmentId}
+      environment={environment}
+      writable={writable.has(environment.environmentId)}
+      update={(patch) =>
+        void updateSettings({ environmentId: environment.environmentId, input: { patch } })
+      }
+    />
+  ));
 }
 
 /** Which plain-http addresses links from one machine may use; the linking side enforces it. */

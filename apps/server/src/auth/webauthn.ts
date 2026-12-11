@@ -3,7 +3,7 @@
  * trust comes from the session that enrolls the credential. Both ceremonies require user
  * verification and check challenge, origin (browser-signed, so not proxy-dependent) and RP ID hash.
  */
-// @effect-diagnostics-next-line nodeBuiltinImport:off - WebAuthn needs JWK public keys and signature verification, which Effect Crypto does not provide.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- WebAuthn needs JWK public keys and signature verification, which Effect Crypto does not provide.
 import * as NodeCrypto from "node:crypto";
 
 import type {

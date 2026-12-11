@@ -2,7 +2,7 @@
 // threshold, `1` for the 250 ms default), `T3_DIAGNOSTICS_FILE` (append each stall as JSON).
 // Writes its own file because backend stdout capture and the rotating trace lose the evidence.
 
-// @effect-diagnostics-next-line nodeBuiltinImport:off - diagnostic sink must not depend on the app's FileSystem layer or its logger
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- diagnostic sink must not depend on the app's FileSystem layer or its logger
 import * as NodeFS from "node:fs";
 // node:os needs no suppression (no Effect equivalent, so the rule ignores it);
 // adding one is itself a TS377000 warning that fails typecheck.

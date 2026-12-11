@@ -167,7 +167,6 @@ describe("threadBlock", () => {
     const sidebarItems = buildThreadActionMenuItems({
       canOperate: true,
       branch: null,
-      projectFilter: null,
       isPinned: false,
       priority: null,
       isSettled: false,
