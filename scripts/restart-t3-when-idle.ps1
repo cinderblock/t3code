@@ -12,10 +12,11 @@ build takes minutes), stops the running app and launches the new build.
 
 Run it OUTSIDE the app's process tree, or stopping the app kills it too. From
 inside T3 Code (an agent's shell), start it through WMI, which parents it to
-the WMI service instead:
+the WMI service instead. Use Windows PowerShell: a Store (MSIX) pwsh started
+this way has failed to list processes.
 
   Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine =
-    'pwsh -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File <repo>\scripts\restart-t3-when-idle.ps1' }
+    'powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File <repo>\scripts\restart-t3-when-idle.ps1' }
 
 An elevated caller gives an elevated watcher, so the launch needs no UAC click.
 Progress goes to C:\temp\t3runs\restart-when-idle.log.
@@ -40,6 +41,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 't3-toolchain.ps1')
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $Database = Join-Path $env:USERPROFILE '.t3\userdata\statev2.sqlite'
 $LogPath = Join-Path $RunsRoot 'restart-when-idle.log'
@@ -64,14 +66,9 @@ if (-not $ownsWatch) {
   exit 0
 }
 
-$node = Join-Path $env:USERPROFILE '.vite-plus\bin\node.exe'
-if (-not (Test-Path $node)) { $node = (Get-Command node -CommandType Application | Select-Object -First 1).Source }
-
-function Get-Busy {
-  $json = & $node (Join-Path $PSScriptRoot 't3-busy.mjs') $Database 2>&1
-  if ($LASTEXITCODE -ne 0) { throw "database query failed: $json" }
-  @($json | ConvertFrom-Json)
-}
+$node = Get-VitePlusNode
+# Fail now, not after the restart, if this shell cannot see the running app.
+[void](Get-Win32Processes "Name = 'electron.exe' OR Name LIKE 'T3 Code%'")
 
 $limit = if ($MaxHours -gt 0) { "give up after ${MaxHours}h" } else { 'no time limit' }
 Write-Log "watching for idle (quiet ${QuietSeconds}s, poll ${PollSeconds}s, $limit, pid $PID)"
@@ -79,12 +76,11 @@ $deadline = if ($MaxHours -gt 0) { (Get-Date).AddHours($MaxHours) } else { [date
 $idleSince = $null
 $lastReport = ''
 while ($true) {
-  $busy = @()
   # Nothing in one poll may end the watch; a failed poll just counts as busy.
-  try { $busy = Get-Busy } catch {
-    Write-Log "WARN $($_.Exception.Message)"
-    $idleSince = $null
-  }
+  $busy = @(try { Get-T3Busy $node $Database } catch {
+      Write-Log "WARN $($_.Exception.Message)"
+      [pscustomobject]@{ status = 'unknown'; title = 'database query failed' }
+    })
 
   if ($busy.Count -gt 0) {
     $idleSince = $null
@@ -112,7 +108,7 @@ function Get-LatestRun {
 # Same identity as Get-T3Processes in start-t3.ps1.
 function Test-T3Running {
   $electronRoot = (Join-Path $RepoRoot 'node_modules') + '\'
-  @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue -Filter "Name = 'electron.exe' OR Name LIKE 'T3 Code%'" |
+  @(Get-Win32Processes "Name = 'electron.exe' OR Name LIKE 'T3 Code%'" |
       Where-Object { $_.Name -like 'T3 Code*' -or ($_.ExecutablePath -and $_.ExecutablePath.StartsWith($electronRoot, [StringComparison]::OrdinalIgnoreCase)) }
   ).Count -gt 0
 }

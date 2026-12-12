@@ -59,6 +59,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 't3-toolchain.ps1')
 
 # ========================= RUN CONFIGURATION =========================
 # Claude edits this block between debugging sessions. Nothing here is a
@@ -229,8 +230,7 @@ trap {
 # lives under their own node_modules, out of it.
 function Get-T3Processes {
   $electronRoot = (Join-Path $RepoRoot 'node_modules') + '\'
-  $all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue -Filter (
-      "Name = 'electron.exe' OR Name LIKE 'T3 Code%' OR Name = 'pwsh.exe' OR Name = 'powershell.exe'"))
+  $all = Get-Win32Processes "Name = 'electron.exe' OR Name LIKE 'T3 Code%' OR Name = 'pwsh.exe' OR Name = 'powershell.exe'"
   [pscustomobject]@{
     Apps      = @($all | Where-Object {
         ($_.Name -eq 'electron.exe' -and $_.ExecutablePath -and
@@ -260,16 +260,13 @@ function Wait-Until {
 function Wait-T3Idle {
   $database = Join-Path $env:USERPROFILE '.t3\userdata\statev2.sqlite'
   $query = Join-Path $PSScriptRoot 't3-busy.mjs'
-  # A WMI-started watcher's PATH need not include node.
-  $node = Join-Path $env:USERPROFILE '.vite-plus\bin\node.exe'
-  if (-not (Test-Path $node)) { $node = 'node' }
+  $node = Get-VitePlusNode
   $idleSince = $null
   $last = ''
   while ($true) {
-    $json = & $node $query $database 2>&1
-    $busy = if ($LASTEXITCODE -eq 0) { @($json | ConvertFrom-Json) } else {
-      @([pscustomobject]@{ status = 'query failed'; title = "$json" })
-    }
+    $busy = @(try { Get-T3Busy $node $database } catch {
+        [pscustomobject]@{ status = 'query failed'; title = $_.Exception.Message }
+      })
     if ($busy.Count -gt 0) {
       $idleSince = $null
       $report = ($busy | ForEach-Object { "$($_.status): $($_.title)" } | Sort-Object -Unique) -join '; '
@@ -388,14 +385,9 @@ Set-Location $RepoRoot
 # shims were left, off PATH, and a fresh elevated shell failed with "The term
 # 'pnpm' is not recognized" while already-open terminals, with PATH cached
 # from before, kept working.
-# The vite-plus installer only adds its bin to PATH through the shell profile
-# (~\.vite-plus\env.ps1), and this script runs -NoProfile, so add it here.
-$vpBin = Join-Path $env:USERPROFILE '.vite-plus\bin'
-if ((Test-Path $vpBin) -and ($env:Path -split ';' -notcontains $vpBin)) {
+$vpBin = Join-Path (Get-VitePlusHome) 'bin'
+if ($env:Path -split ';' -notcontains $vpBin) {
   $env:Path = "$vpBin;$env:Path"
-}
-if (-not (Get-Command vp -ErrorAction SilentlyContinue)) {
-  throw "vp (vite-plus) not found on PATH. Install it or add $env:USERPROFILE\.vite-plus\bin to PATH."
 }
 
 # --- run directory + markers ---------------------------------------------
@@ -487,20 +479,20 @@ if ($needsInstall -and $Config.Build -ne 'never' -and $DryRun) {
     # vp.exe is only a launcher: it loads the project's vite-plus out of
     # node_modules, so once node_modules is gone (pnpm purges it when the
     # layout changes) `vp i` itself fails with "Cannot find module". vite-plus
-    # keeps the pnpm versions it manages under ~\.vite-plus; bootstrap with the
-    # one package.json pins, then vp works again for the build.
+    # keeps the pnpm versions it manages; bootstrap with the one package.json
+    # pins, then vp works again for the build.
     if (Test-Path (Join-Path $RepoRoot 'node_modules\vite-plus\bin\vp')) {
       & vp i
       if ($LASTEXITCODE -ne 0) { throw "vp i failed ($LASTEXITCODE)" }
     } else {
       $pinned = (Get-Content (Join-Path $RepoRoot 'package.json') -Raw | ConvertFrom-Json).packageManager
       $pnpmVersion = ($pinned -split '@')[-1]
-      $pnpmCjs = Join-Path $env:USERPROFILE ".vite-plus\package_manager\pnpm\$pnpmVersion\pnpm\bin\pnpm.cjs"
-      if (-not (Test-Path $pnpmCjs)) {
-        throw "node_modules is gone and vite-plus has no cached pnpm $pnpmVersion at $pnpmCjs; run 'vp i' from a shell where vp resolves"
+      $pnpm = Get-VitePlusPnpm $pnpmVersion
+      if (-not $pnpm) {
+        throw "node_modules is gone and vite-plus has no cached pnpm $pnpmVersion; run 'vp i' from a shell where vp resolves"
       }
-      Write-Host "  install : node_modules is gone - bootstrapping with pnpm $pnpmVersion from ~\.vite-plus" -ForegroundColor Yellow
-      & node $pnpmCjs install
+      Write-Host "  install : node_modules is gone - bootstrapping with pnpm $pnpmVersion from vite-plus" -ForegroundColor Yellow
+      & $pnpm[0] @($pnpm | Select-Object -Skip 1) install
       if ($LASTEXITCODE -ne 0) { throw "pnpm install failed ($LASTEXITCODE)" }
     }
   } finally {
@@ -774,11 +766,7 @@ Write-Host ''
 
 # vp.exe directly, not through PATH: a terminal that already has a project's
 # node_modules\.bin on PATH would resolve vp.ps1, which Process.Start cannot run.
-$vpExe = Join-Path $env:USERPROFILE '.vite-plus\bin\vp.exe'
-if (-not (Test-Path $vpExe)) {
-  $vpExe = (Get-Command vp -CommandType Application | Where-Object { $_.Source -like '*.exe' } |
-      Select-Object -First 1).Source
-}
+$vpExe = Join-Path $vpBin 'vp.exe'
 $startInfo = New-Object System.Diagnostics.ProcessStartInfo $vpExe
 $startInfo.Arguments = (@('run', 'start:desktop') + $electronArgs | ForEach-Object {
     if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '

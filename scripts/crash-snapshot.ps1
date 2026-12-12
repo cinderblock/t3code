@@ -47,8 +47,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$vpBin = Join-Path $env:USERPROFILE ".vite-plus\bin"
-if (Test-Path $vpBin) { $env:Path = "$vpBin;$env:Path" }
+. (Join-Path $PSScriptRoot 't3-toolchain.ps1')
+$env:Path = "$(Join-Path (Get-VitePlusHome) 'bin');$env:Path"
 
 function Write-Info($msg)  { Write-Host "  $msg" -ForegroundColor Cyan }
 function Write-Warn2($msg) { Write-Host "  $msg" -ForegroundColor Yellow }

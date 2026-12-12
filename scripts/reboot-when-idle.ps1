@@ -19,7 +19,7 @@ the watcher too. From inside T3 Code (an agent's shell), start it through WMI,
 which parents it to the WMI service instead:
 
   Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine =
-    'pwsh -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File <repo>\scripts\reboot-when-idle.ps1' }
+    'powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File <repo>\scripts\reboot-when-idle.ps1' }
 
 Stop a waiting watcher by ending its process (the pid is in the log).
 Progress goes to C:\temp\t3runs\reboot-when-idle.log.
@@ -42,6 +42,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 't3-toolchain.ps1')
 $Database = Join-Path $env:USERPROFILE '.t3\userdata\statev2.sqlite'
 $LogPath = 'C:\temp\t3runs\reboot-when-idle.log'
 New-Item -ItemType Directory -Force -Path (Split-Path $LogPath) | Out-Null
@@ -54,14 +55,7 @@ function Write-Log {
   Write-Host $line
 }
 
-$node = Join-Path $env:USERPROFILE '.vite-plus\bin\node.exe'
-if (-not (Test-Path $node)) { $node = (Get-Command node -CommandType Application | Select-Object -First 1).Source }
-
-function Get-Busy {
-  $json = & $node (Join-Path $PSScriptRoot 't3-busy.mjs') $Database 2>&1
-  if ($LASTEXITCODE -ne 0) { throw "database query failed: $json" }
-  @($json | ConvertFrom-Json)
-}
+$node = Get-VitePlusNode
 
 $start = Get-Date $At
 $limit = if ($MaxHours -gt 0) { "give up ${MaxHours}h after that" } else { 'no time limit' }
@@ -81,7 +75,7 @@ $lastReport = ''
 while ($true) {
   $busy = @()
   # Nothing in one poll may end the watch; a failed poll just counts as busy.
-  try { $busy = @(Get-Busy) } catch {
+  try { $busy = @(Get-T3Busy $node $Database) } catch {
     Write-Log "WARN $($_.Exception.Message)"
     $busy = @([pscustomobject]@{ status = 'unknown'; title = 'database query failed' })
   }
@@ -98,7 +92,7 @@ while ($true) {
     # The quiet period ended a poll ago; make sure nothing started since.
     # An empty result unrolls to $null, so success is tracked separately.
     $rechecked = $false
-    try { $recheck = @(Get-Busy); $rechecked = $true } catch { Write-Log "WARN $($_.Exception.Message)" }
+    try { $recheck = @(Get-T3Busy $node $Database); $rechecked = $true } catch { Write-Log "WARN $($_.Exception.Message)" }
     if ($rechecked -and $recheck.Count -eq 0) { break }
     $idleSince = $null
     continue

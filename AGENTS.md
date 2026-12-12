@@ -190,7 +190,8 @@ there saves the next agent a day of work.
   the live app is closed before `start:desktop`.
 - After merging work into `master`, start `scripts/restart-t3-when-idle.ps1` yourself, without
   asking. Launch it through WMI (`Invoke-CimMethod Win32_Process -MethodName Create`, hidden
-  `pwsh`) so it sits outside the app's process tree; its header shows the command.
+  `powershell`; a Store `pwsh` started this way has failed to list processes) so it sits
+  outside the app's process tree; its header shows the command.
 - To test a desktop build end to end without touching the live app or the screen, follow
   [Testing a desktop build off-screen on Windows](docs/operations/windows-isolated-desktop.md).
 

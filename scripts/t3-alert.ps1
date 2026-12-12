@@ -38,6 +38,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 't3-toolchain.ps1')
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $RunsRoot = 'C:\temp\t3runs'
 $WatcherLog = Join-Path $RunsRoot 'restart-when-idle.log'
@@ -134,8 +135,7 @@ $fixMessage = "Read $PromptPath and follow it."
 # The running app's own CLI, so it speaks that server's protocol. Returns the
 # thread's deep link; throws when the app cannot take the thread.
 function Start-T3Fix {
-  $node = Join-Path $env:USERPROFILE '.vite-plus\bin\node.exe'
-  if (-not (Test-Path $node)) { $node = (Get-Command node -CommandType Application | Select-Object -First 1).Source }
+  $node = Get-VitePlusNode
   $start = [Diagnostics.ProcessStartInfo]::new($node)
   $start.WorkingDirectory = $RepoRoot
   $start.UseShellExecute = $false
