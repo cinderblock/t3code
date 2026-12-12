@@ -345,3 +345,20 @@ Reproduce: `vp run check:changed` with any `package.json` change in the diff.
 
 Why it matters: the step shows FAIL on every manifest change, so a real unused patch would
 look like the same old noise.
+
+## Local images don't load on a remote client: `html_render` frames and Markdown `![](C:/…)`
+
+Seen 2026-12-12 1:01 AM PST (09:01Z) on a noook thread viewed from a remote fork client. An
+`html_render` of a page whose `<img src>` were absolute local paths (inlined by `html_preview`,
+~600 KB total, height 959) showed as a blank white frame remotely, while the same message on noook's
+own client rendered fine. Earlier in the same thread, Markdown image embeds with absolute local paths
+(`![x](T:/Clients/…/foo.jpg)`, paths containing spaces) also didn't load on the remote client.
+Attachment id of the render: `c4cfa7b2-61cf-4f5c-b062-8349bba9e616-0a61cb52-1119-47e7-b679-dfc35034d6df-html`.
+Screenshots: `C:\Users\camer\.t3\userdata\attachments\c4cfa7b2-61cf-4f5c-b062-8349bba9e616-48bfa5e0-c245-482e-a907-c3f5b212baba.png`
+(remote, blank) and `…-ae186578-1ba0-4f84-871a-8861baed288d.png` (noook, working).
+
+Reproduce: from a thread on noook, `html_render` a page with a few local JPG/PNG `<img>` paths, and
+send a Markdown reply embedding a local image path; open the thread from a remote client.
+
+Why it matters: visuals the agent shows (charts, photos, renders) are invisible to the user whenever
+they're not at the host machine, with no error, so the agent believes it showed them.
