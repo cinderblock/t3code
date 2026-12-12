@@ -348,6 +348,8 @@ look like the same old noise.
 
 ## Local images don't load on a remote client: `html_render` frames and Markdown `![](C:/…)`
 
+**in progress — fix-remote-local-image-load thread.**
+
 Seen 2026-12-12 1:01 AM PST (09:01Z) on a noook thread viewed from a remote fork client. An
 `html_render` of a page whose `<img src>` were absolute local paths (inlined by `html_preview`,
 ~600 KB total, height 959) showed as a blank white frame remotely, while the same message on noook's
