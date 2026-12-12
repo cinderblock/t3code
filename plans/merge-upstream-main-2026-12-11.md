@@ -73,7 +73,7 @@ Findings apply here too: `vp` PATH, i18n scripts, GT v12, ShellWirePolicy, Windo
       the 1,400-commit diff (focused suites above already ran)
 - [x] Pushed `master` to origin at `5cc0c1d4ed`; no CI run started (user: push freely here)
 - [x] Idle watcher started via WMI, pid 10324, 1:04 PM PST (21:04Z)
-- [ ] Relaunch (watcher fires once nothing is busy for 2 min)
+- [x] Relaunched with the merge, 2026-12-11 2:45 PM PST (22:45Z), run `C:\temp\t3runs\20261211-144027`
 
 More test fixes found in the merge: fork test expected a question to survive archive, but upstream
 `200e36b997` now cancels pending questions on archive (fork block removed); oldest-first inbox
