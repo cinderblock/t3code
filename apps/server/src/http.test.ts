@@ -55,6 +55,8 @@ import * as BrowserTraceCollector from "./observability/BrowserTraceCollector.ts
 import { assetResponseHeaders, assetFileResponse, downloadContentDisposition } from "./http.ts";
 import * as ServerHttp from "./http.ts";
 
+const FRAME_ANCESTORS = "frame-ancestors * t3code://app t3code-dev://app";
+
 describe("MCP app asset responses", () => {
   it.effect(
     "transforms existing snapshots only with explicit render intent and fresh metadata",
@@ -93,7 +95,7 @@ describe("MCP app asset responses", () => {
           expect(response.headers.get("cache-control")).toBe("private, no-store");
           expect(response.headers.get("referrer-policy")).toBe("no-referrer");
           expect(response.headers.get("content-security-policy")).toBe(
-            "sandbox allow-scripts allow-forms allow-popups allow-downloads",
+            `sandbox allow-scripts allow-forms allow-popups allow-downloads; ${FRAME_ANCESTORS}`,
           );
           expect(yield* Effect.promise(() => response.text())).toBe(
             method === "HEAD" ? "" : expected,
@@ -1472,7 +1474,7 @@ describe("asset conditional requests", () => {
 describe("assetResponseHeaders", () => {
   it("sandboxes SVG and other XML assets", () => {
     expect(assetResponseHeaders("/attachments/user-image.svg")).toMatchObject({
-      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+      "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; sandbox; ${FRAME_ANCESTORS}`,
       "X-Content-Type-Options": "nosniff",
     });
     expect(assetResponseHeaders("/attachments/user-image.SVG")).toHaveProperty(
@@ -1481,24 +1483,31 @@ describe("assetResponseHeaders", () => {
     for (const name of ["page.xhtml", "page.XHT", "feed.xml", "sheet.xsl", "feed.rss"]) {
       expect(assetResponseHeaders(`/workspace/${name}`)).toHaveProperty(
         "Content-Security-Policy",
-        "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        `default-src 'none'; style-src 'unsafe-inline'; sandbox; ${FRAME_ANCESTORS}`,
       );
     }
-    expect(assetResponseHeaders("/workspace/photo.png")).not.toHaveProperty(
-      "Content-Security-Policy",
-    );
+  });
+
+  // A proxy's X-Frame-Options: SAMEORIGIN blanked html_render frames in a desktop app on another
+  // machine; browsers drop that header when frame-ancestors is set, and `*` omits t3code://.
+  it("lets every client frame an inline asset, the desktop's custom scheme included", () => {
+    for (const name of ["render.html", "photo.png", "chart.svg"]) {
+      expect(
+        assetResponseHeaders(`/attachments/${name}`)["Content-Security-Policy"]?.split("; ").at(-1),
+      ).toBe(FRAME_ANCESTORS);
+    }
   });
 
   it("chooses the sandbox from the same type it serves", () => {
     for (const name of ["page.html", "page.HTM", "page.shtml"]) {
       expect(assetResponseHeaders(`/workspace/${name}`)).toMatchObject({
         "Content-Type": "text/html; charset=utf-8",
-        "Content-Security-Policy": "sandbox allow-scripts allow-forms allow-popups allow-downloads",
+        "Content-Security-Policy": `sandbox allow-scripts allow-forms allow-popups allow-downloads; ${FRAME_ANCESTORS}`,
       });
     }
     expect(assetResponseHeaders("/workspace/page.xhtml")).toMatchObject({
       "Content-Type": "application/xhtml+xml",
-      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+      "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; sandbox; ${FRAME_ANCESTORS}`,
     });
     expect(assetResponseHeaders("/workspace/report.docx")).toHaveProperty(
       "Content-Type",
@@ -1519,7 +1528,7 @@ describe("assetResponseHeaders", () => {
       assetResponseHeaders("/attachments/upload.bin", { mimeType: "text/html" }),
     ).toMatchObject({
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": "sandbox allow-scripts allow-forms allow-popups allow-downloads",
+      "Content-Security-Policy": `sandbox allow-scripts allow-forms allow-popups allow-downloads; ${FRAME_ANCESTORS}`,
     });
   });
 

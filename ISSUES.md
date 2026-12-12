@@ -348,7 +348,12 @@ look like the same old noise.
 
 ## Local images don't load on a remote client: `html_render` frames and Markdown `![](C:/…)`
 
-**in progress — fix-remote-local-image-load thread.**
+**Fixed 2026-12-12** (the `html_render` half). The remote client reached noook through the
+Cloudflare tunnel, whose zone-wide response-header rule sets `X-Frame-Options: SAMEORIGIN`, so the
+desktop renderer (`t3code://app`) was refused the cross-origin asset frame and showed a blank page.
+Inline asset responses now carry `frame-ancestors * t3code://app t3code-dev://app`, which browsers
+honor over `X-Frame-Options` (`*` alone does not match the desktop's custom scheme). The Markdown half
+has a different cause and its own entry below. Kept below for the record.
 
 Seen 2026-12-12 1:01 AM PST (09:01Z) on a noook thread viewed from a remote fork client. An
 `html_render` of a page whose `<img src>` were absolute local paths (inlined by `html_preview`,
@@ -364,3 +369,17 @@ send a Markdown reply embedding a local image path; open the thread from a remot
 
 Why it matters: visuals the agent shows (charts, photos, renders) are invisible to the user whenever
 they're not at the host machine, with no error, so the agent believes it showed them.
+
+## Markdown images whose drive path contains a space render as literal text
+
+Seen 2026-12-12 1:00 AM PST (09:00Z): an agent reply embedded photos as
+`![label](T:/…/Some Folder/docs/x.jpg)`, a bare destination with a space in it. The chat shows the
+whole `![label](…)` source as plain text on every client, the host's own included; with the path in
+angle brackets (`![label](<T:/…/Some Folder/docs/x.jpg>)`) the image renders. Agents are told to embed
+images "using Markdown image syntax with absolute file paths", and Windows paths often hold spaces.
+
+Reproduce: send an assistant message containing `![x](C:/Users/me/My Pictures/x.png)` for a real
+file; it renders as text. Run the chat remark pipeline (`CHAT_MARKDOWN_REMARK_PLUGINS`) over it to
+see a single text node.
+
+Why it matters: the agent believes it showed the pictures, and the user sees raw Markdown instead.

@@ -92,6 +92,9 @@ const SVG_CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'unsafe-inlin
 // Agent HTML can open without a click, so disallow blocking modals.
 const HTML_CONTENT_SECURITY_POLICY =
   "sandbox allow-scripts allow-forms allow-popups allow-downloads";
+// Any client may frame an inline asset. Proxies such as Cloudflare often add X-Frame-Options:
+// SAMEORIGIN, which browsers ignore once frame-ancestors is set; `*` omits custom schemes.
+const ASSET_FRAME_ANCESTORS = `frame-ancestors * ${DESKTOP_RENDERER_ORIGINS.join(" ")}`;
 
 const XML_DOCUMENT_MIME_TYPE_PATTERN = /(?:\/xml(?:$|-)|\+xml$)/i;
 // Proxies may strip disposition; force document-capable downloads to octet-stream.
@@ -153,16 +156,16 @@ export function assetResponseHeaders(
     return {
       ...base,
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": HTML_CONTENT_SECURITY_POLICY,
+      "Content-Security-Policy": `${HTML_CONTENT_SECURITY_POLICY}; ${ASSET_FRAME_ANCESTORS}`,
     };
   }
   return {
     ...base,
     "Content-Type": mimeType,
     // XML types render as documents, so they get the same policy as SVG.
-    ...(XML_DOCUMENT_MIME_TYPE_PATTERN.test(mimeType)
-      ? { "Content-Security-Policy": SVG_CONTENT_SECURITY_POLICY }
-      : {}),
+    "Content-Security-Policy": XML_DOCUMENT_MIME_TYPE_PATTERN.test(mimeType)
+      ? `${SVG_CONTENT_SECURITY_POLICY}; ${ASSET_FRAME_ANCESTORS}`
+      : ASSET_FRAME_ANCESTORS,
   };
 }
 
