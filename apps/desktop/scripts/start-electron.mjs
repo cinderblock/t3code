@@ -3,6 +3,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import { desktopDir, resolveElectronLaunchCommand } from "./electron-launcher.mjs";
+import { withoutPackageRunnerEnvironment } from "./package-runner-environment.mjs";
 
 // Pin Electron's userData dir to the app's runtime location (<appData>/t3code, or t3code-dev).
 // Unpackaged Electron otherwise binds the os_crypt/safeStorage key under %APPDATA%\Electron before
@@ -32,7 +33,8 @@ NodeChildProcess.execFileSync(
   { stdio: "inherit" },
 );
 
-const childEnv = { ...process.env };
+// oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher script has no Effect runtime.
+const childEnv = withoutPackageRunnerEnvironment(process.env, process.platform);
 delete childEnv.ELECTRON_RUN_AS_NODE;
 
 const electronCommand = resolveElectronLaunchCommand([

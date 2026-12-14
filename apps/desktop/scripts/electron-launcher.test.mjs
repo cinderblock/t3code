@@ -7,6 +7,8 @@ import * as NodeVM from "node:vm";
 
 import { assert, it } from "vite-plus/test";
 
+import { withoutPackageRunnerEnvironment } from "./package-runner-environment.mjs";
+
 // Supply inert imports so the real startup runs without launching Electron or signalling processes.
 async function runDevElectronStartup({
   desktopDir = "/repo/apps/desktop",
@@ -30,6 +32,7 @@ async function runDevElectronStartup({
       resolveDevProtocolClient: () => null,
       resolveElectronLaunchCommand: (args) => ({ electronPath: "electron", args }),
       waitForResources: async () => undefined,
+      withoutPackageRunnerEnvironment: (env) => ({ ...env }),
       URL,
       ...makeFakeClock(),
       process: {
@@ -149,4 +152,29 @@ it
       }),
     );
   }
+});
+
+it("launches the app without the package runner's bins and lifecycle variables", () => {
+  const env = withoutPackageRunnerEnvironment(
+    {
+      Path: [
+        "C:\\repo\\apps\\desktop\\node_modules\\.bin",
+        "C:\\Repo\\Node_Modules\\.bin\\",
+        "C:\\vp\\pnpm\\bin",
+        "C:\\Program Files\\WinGet\\Links",
+      ].join(";"),
+      npm_execpath: "C:\\vp\\pnpm\\bin\\pnpm.exe",
+      npm_config_user_agent: "pnpm",
+      npm_config_registry: "https://registry.example/",
+      npm_package_name: "@t3tools/desktop",
+      VP_RUN: "1",
+      VP_HOME: "C:\\vp",
+    },
+    "win32",
+  );
+  assert.deepEqual(env, {
+    Path: "C:\\Program Files\\WinGet\\Links",
+    npm_config_registry: "https://registry.example/",
+    VP_HOME: "C:\\vp",
+  });
 });
