@@ -378,7 +378,7 @@ export function ThreadDetailsOrganize(props: {
                 threadId={activeBlock.threadId}
                 hint={
                   activeBlock.unreachableSince !== undefined
-                    ? gt`its machine isn't answering`
+                    ? gt`offline`
                     : activeBlock.until === "settled"
                       ? gt`until settled`
                       : gt`until finished`
