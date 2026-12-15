@@ -54,8 +54,8 @@ one on the same server. Asked 2026-12-14 after finding blocks are local-only. Bu
 8. [x] User docs (`docs/user/thread-sidebar.md`). [ ] Tool text evals: need paid API keys, waiting on approval.
 9. [x] Tests (new: remote block release + reachability in `Orchestrator.control-reads.test.ts`), `vp run check` on changed paths
 10. [x] Merged to master (`c8eeb033be`, `3ba9f6a37c`, `7bf1210399`), pushed, idle restart started 2026-12-14
-11. [ ] Integrated pass with two linked dev servers ← open, needs a go-ahead
-12. [ ] MCP tool-use evals for the new params ← open, paid API, needs approval
+11. [x] Integrated pass with two linked dev servers (2026-12-14): picker lists the linked machine's threads, block set from the menu, "Can't reach …" within a minute of the peer stopping, back to "Waiting on …" when it returns, released ~45 s after the remote thread settled. Organize hint shortened to "offline" (`50c292eb32`).
+12. [ ] MCP tool-use evals for the new params ← blocked: no Anthropic key on this machine (env, repo `.env`, `~/.codex` proxy and `op` all checked); user declined the secret card
 
 ## Findings / gotchas
 
@@ -71,6 +71,10 @@ one on the same server. Asked 2026-12-14 after finding blocks are local-only. Bu
   background).
 - `gt generate` reorders the whole catalog (~400k lines of churn); add only the new keys by hand.
 - `workflows/WorkflowStore.ts(1128)` TS2769 is pre-existing, not from this branch.
+- Two dev servers from one worktree: the second `vp run dev` fails on Vite's command lock once the first is up.
+  Start the second backend with `apps/server/scripts/dev.ts` (`T3CODE_HOME`, `T3CODE_PORT`) and its web with
+  `vp dev --bypass-lock` (`T3CODE_PORT`, `PORT`, `T3CODE_SINGLE_ORIGIN_DEV=1`). Add it to the client through its
+  web port (`localhost:<webPort>`); the raw backend port fails the cross-origin `.well-known` fetch.
 - Already failing on `master` before this merge: `ThreadLaunchService.test.ts` (4, Windows paths and layout
   command), `HandoffGit.test.ts` (3, spawns a missing `C:\Program Files\Git\ucrt64\bin\git.exe`), the `ws.test.ts`
   snapshot-access timeout, `AgentContextBudget` (budget now reset to the measured 66573). `check:changed` also
