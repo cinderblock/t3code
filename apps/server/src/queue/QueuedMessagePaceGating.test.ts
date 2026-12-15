@@ -38,6 +38,7 @@ import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as UsagePacePacer from "../scheduling/UsagePacePacer.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as QueuedMessageService from "./QueuedMessageService.ts";
+import * as LinkedThreadState from "../peer/LinkedThreadState.ts";
 
 const START_MS = Date.parse("2026-07-08T12:00:00.000Z");
 const iso = (ms: number) => DateTime.formatIso(DateTime.makeUnsafe(ms));
@@ -144,6 +145,7 @@ const makeHarness = (options: {
     usagePaceCaps: DEFAULT_USAGE_PACE_CAPS,
   });
   return QueuedMessageService.layer.pipe(
+    Layer.provide(LinkedThreadState.layerWithoutLinks),
     Layer.provide(UsagePacePacer.layerWithActivity(() => Ref.get(options.activity))),
     Layer.provide(providers),
     Layer.provide(ResetTriggerPacer.layer),

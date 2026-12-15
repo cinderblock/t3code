@@ -1,4 +1,5 @@
 import {
+  scopeBlockerRef,
   scopeProjectRef,
   scopeThreadRef,
   scopedThreadKey,
@@ -165,9 +166,7 @@ export function ThreadDetailsOrganize(props: {
     scopeProjectRef(props.environmentId, thread?.projectId ?? props.projectId),
   );
   const blockerShell = useThreadShell(
-    !isDraft && thread?.blockedOn
-      ? scopeThreadRef(props.environmentId, thread.blockedOn.threadId)
-      : null,
+    !isDraft && thread?.blockedOn ? scopeBlockerRef(props.environmentId, thread.blockedOn) : null,
   );
   const dependenciesDropRef = useRef<HTMLUListElement>(null);
   const isDraggingThread = useIsThreadContextDragging();
@@ -226,8 +225,8 @@ export function ThreadDetailsOrganize(props: {
       reportDropError(gt`That thread is already waiting on this one.`);
       return;
     }
-    void blockThread(ref, droppedThread.id, defaultUntil).then((result) =>
-      reportFailure(gt`Failed to block thread`, result),
+    void blockThread(ref, scopeThreadRef(props.environmentId, droppedThread.id), defaultUntil).then(
+      (result) => reportFailure(gt`Failed to block thread`, result),
     );
   });
   if (!isDraft && thread === null) return null;
@@ -375,9 +374,15 @@ export function ThreadDetailsOrganize(props: {
           >
             {activeBlock ? (
               <RelatedThreadRow
-                environmentId={props.environmentId}
+                environmentId={activeBlock.environmentId ?? props.environmentId}
                 threadId={activeBlock.threadId}
-                hint={activeBlock.until === "settled" ? gt`until settled` : gt`until finished`}
+                hint={
+                  activeBlock.unreachableSince !== undefined
+                    ? gt`its machine isn't answering`
+                    : activeBlock.until === "settled"
+                      ? gt`until settled`
+                      : gt`until finished`
+                }
                 {...(canToggleBlockUntil
                   ? {
                       hintTitle:
@@ -385,9 +390,11 @@ export function ThreadDetailsOrganize(props: {
                           ? gt`Switch to wait until settled`
                           : gt`Switch to wait until finished`,
                       onHintClick: () =>
-                        void blockThread(ref, activeBlock.threadId, nextBlockUntil).then((result) =>
-                          reportFailure(gt`Failed to block thread`, result),
-                        ),
+                        void blockThread(
+                          ref,
+                          scopeBlockerRef(props.environmentId, activeBlock),
+                          nextBlockUntil,
+                        ).then((result) => reportFailure(gt`Failed to block thread`, result)),
                     }
                   : {})}
                 {...(canOperate
@@ -413,7 +420,7 @@ export function ThreadDetailsOrganize(props: {
                       if (choice === null) return;
                       reportFailure(
                         gt`Failed to block thread`,
-                        await blockThread(ref, ThreadId.make(choice.blockerThreadId), choice.until),
+                        await blockThread(ref, choice.blocker, choice.until),
                       );
                     })
                   }

@@ -1,5 +1,10 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ThreadId, type ThreadBlockUntil } from "@t3tools/contracts";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  EnvironmentId,
+  type ScopedThreadRef,
+  ThreadId,
+  type ThreadBlockUntil,
+} from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { CheckIcon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -12,6 +17,7 @@ import {
 } from "~/lib/threadBlock";
 import { cn } from "~/lib/utils";
 import { readThreadShell, useThreadShell, useThreadShells } from "../state/entities";
+import { useLinkedEnvironments } from "../state/peerLinks";
 import { Button } from "./ui/button";
 import {
   Dialog,
@@ -25,7 +31,7 @@ import {
 import { Input } from "./ui/input";
 import { Toggle, ToggleGroup } from "./ui/toggle-group";
 
-type BlockChoice = { readonly blockerThreadId: string; readonly until: ThreadBlockUntil };
+type BlockChoice = { readonly blocker: ScopedThreadRef; readonly until: ThreadBlockUntil };
 type BlockTarget = { readonly environmentId: string; readonly threadId: string };
 type Request = { readonly target: BlockTarget; readonly resolve: (c: BlockChoice | null) => void };
 const useRequest = create<{ request: Request | null }>(() => ({ request: null }));
@@ -41,10 +47,14 @@ function finish(choice: BlockChoice | null) {
   request?.resolve(choice);
 }
 
-/** Threads a thread can wait on: live ones in the same environment, newest first. */
+/**
+ * Threads a thread can wait on, newest first: live ones in its environment, and in the
+ * environments that one links to and this client also reaches.
+ */
 function useAwaitableThreads(target: BlockTarget, query: string, excludeCycles = false) {
   const needle = query.trim().toLowerCase();
   const shells = useThreadShells();
+  const linked = useLinkedEnvironments(EnvironmentId.make(target.environmentId));
   const byId = excludeCycles
     ? new Map(
         shells
@@ -52,29 +62,39 @@ function useAwaitableThreads(target: BlockTarget, query: string, excludeCycles =
           .map((thread) => [thread.id, thread]),
       )
     : null;
+  const waitsBack = (thread: (typeof shells)[number]) =>
+    thread.environmentId === target.environmentId
+      ? byId !== null &&
+        wouldBlockCreateCycle(ThreadId.make(target.threadId), thread, (id) => byId.get(id) ?? null)
+      : // Across machines only the hop straight back is known here, as the server checks it.
+        excludeCycles &&
+        thread.blockedOn?.threadId === target.threadId &&
+        thread.blockedOn.environmentId === target.environmentId;
   return shells
     .filter(
       (thread) =>
-        thread.environmentId === target.environmentId &&
-        thread.id !== target.threadId &&
+        (thread.environmentId === target.environmentId || linked.has(thread.environmentId)) &&
+        !(thread.environmentId === target.environmentId && thread.id === target.threadId) &&
         thread.archivedAt === null &&
         thread.settledOverride !== "settled" &&
-        (byId === null ||
-          !wouldBlockCreateCycle(
-            ThreadId.make(target.threadId),
-            thread,
-            (id) => byId.get(id) ?? null,
-          )) &&
+        !waitsBack(thread) &&
         (needle === "" || thread.title.toLowerCase().includes(needle)),
     )
-    .toSorted((left, right) => (right.updatedAt ?? "").localeCompare(left.updatedAt ?? ""));
+    .toSorted((left, right) => (right.updatedAt ?? "").localeCompare(left.updatedAt ?? ""))
+    .map((thread) => ({
+      thread,
+      machine:
+        thread.environmentId === target.environmentId
+          ? null
+          : (linked.get(thread.environmentId) ?? null),
+    }));
 }
 
 /** Search and pick one thread; shared by this dialog and the send-later trigger form. */
 export function AwaitedThreadPicker(props: {
   readonly target: BlockTarget;
-  readonly value: string | null;
-  readonly onChange: (threadId: string) => void;
+  readonly value: ScopedThreadRef | null;
+  readonly onChange: (thread: ScopedThreadRef) => void;
   readonly excludeCycles?: boolean;
 }) {
   const gt = useGT();
@@ -95,25 +115,33 @@ export function AwaitedThreadPicker(props: {
             <T>No matching threads.</T>
           </p>
         ) : null}
-        {threads.map((thread) => (
-          <button
-            key={thread.id}
-            type="button"
-            role="option"
-            aria-selected={props.value === thread.id}
-            onClick={() => props.onChange(thread.id)}
-            className={cn(
-              "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent hover:text-foreground",
-              props.value === thread.id ? "text-foreground" : "text-muted-foreground",
-            )}
-          >
-            <span className="min-w-0 flex-1 truncate">{thread.title}</span>
-            <CheckIcon
-              aria-hidden
-              className={cn("size-3.5 shrink-0", props.value !== thread.id && "invisible")}
-            />
-          </button>
-        ))}
+        {threads.map(({ thread, machine }) => {
+          const ref = scopeThreadRef(thread.environmentId, thread.id);
+          const selected =
+            props.value !== null && scopedThreadKey(props.value) === scopedThreadKey(ref);
+          return (
+            <button
+              key={scopedThreadKey(ref)}
+              type="button"
+              role="option"
+              aria-selected={selected}
+              onClick={() => props.onChange(ref)}
+              className={cn(
+                "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent hover:text-foreground",
+                selected ? "text-foreground" : "text-muted-foreground",
+              )}
+            >
+              <span className="min-w-0 flex-1 truncate">{thread.title}</span>
+              {machine === null ? null : (
+                <span className="max-w-24 shrink-0 truncate text-muted-foreground">{machine}</span>
+              )}
+              <CheckIcon
+                aria-hidden
+                className={cn("size-3.5 shrink-0", !selected && "invisible")}
+              />
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -154,23 +182,14 @@ export function BlockThreadDialogHost() {
 
 function BlockThreadDialog(props: { readonly target: BlockTarget }) {
   const gt = useGT();
-  const [blockerThreadId, setBlockerThreadId] = useState<string | null>(null);
+  const [blocker, setBlocker] = useState<ScopedThreadRef | null>(null);
   const [until, setUntil] = useState<ThreadBlockUntil>("finished");
-  const selectedBlocker = useThreadShell(
-    blockerThreadId === null
-      ? null
-      : scopeThreadRef(
-          EnvironmentId.make(props.target.environmentId),
-          ThreadId.make(blockerThreadId),
-        ),
-  );
+  const selectedBlocker = useThreadShell(blocker);
   const finishedDisabled = selectedBlocker !== null && !canWaitUntilThreadFinishes(selectedBlocker);
   const effectiveUntil: ThreadBlockUntil = finishedDisabled ? "settled" : until;
-  const selectBlocker = (threadId: string) => {
-    setBlockerThreadId(threadId);
-    const shell = readThreadShell(
-      scopeThreadRef(EnvironmentId.make(props.target.environmentId), ThreadId.make(threadId)),
-    );
+  const selectBlocker = (ref: ScopedThreadRef) => {
+    setBlocker(ref);
+    const shell = readThreadShell(ref);
     if (shell !== null) {
       const { defaultUntil } = validBlockUntils(shell, new Date().toISOString());
       if (defaultUntil !== null) setUntil(defaultUntil);
@@ -196,7 +215,7 @@ function BlockThreadDialog(props: { readonly target: BlockTarget }) {
           <div className="flex flex-col gap-3">
             <AwaitedThreadPicker
               target={props.target}
-              value={blockerThreadId}
+              value={blocker}
               onChange={selectBlocker}
               excludeCycles
             />
@@ -212,9 +231,9 @@ function BlockThreadDialog(props: { readonly target: BlockTarget }) {
             <T>Cancel</T>
           </Button>
           <Button
-            disabled={blockerThreadId === null}
+            disabled={blocker === null}
             onClick={() => {
-              if (blockerThreadId !== null) finish({ blockerThreadId, until: effectiveUntil });
+              if (blocker !== null) finish({ blocker, until: effectiveUntil });
             }}
           >
             {gt({ context: "verb, block this thread on another" })`Block`}

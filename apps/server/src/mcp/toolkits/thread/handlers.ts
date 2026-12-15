@@ -8,6 +8,7 @@ import {
   OrchestratorMcpFailure,
   type OrchestrationV2Command,
 } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -33,6 +34,9 @@ import * as ScheduledTasks from "../../../scheduledTasks/ScheduledTaskService.ts
 import { queuedRunsInDeliveryOrder } from "../../../orchestration-v2/QueuedRunOrder.ts";
 import { rejectionText } from "../../../orchestration-v2/runOutput.ts";
 import { ThreadToolkit } from "./tools.ts";
+import { assertNotLinked } from "../../linkOrigin.ts";
+import * as LinkedThreadState from "../../../peer/LinkedThreadState.ts";
+import { remoteTarget } from "../../../peer/PeerForwarding.ts";
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const MARK = /^\p{M}/u;
@@ -531,12 +535,38 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
               message: "block requires blockerThreadId and until.",
             });
           }
-          command = {
-            ...common,
-            type: "thread.block",
-            blockerThreadId: input.blockerThreadId,
-            until: input.until,
-          };
+          {
+            const scope = yield* McpInvocationContext.McpInvocationContext;
+            const blockerEnvironmentId = remoteTarget(scope, input.blockerEnvironmentId);
+            if (blockerEnvironmentId !== undefined) {
+              yield* assertNotLinked({ scope, caller }, "wait on a thread in a linked environment");
+              const linked = yield* LinkedThreadState.LinkedThreadState;
+              yield* linked
+                .checkNewWait({
+                  waiter: projection.thread,
+                  environmentId: blockerEnvironmentId,
+                  threadId: input.blockerThreadId,
+                  until: input.until,
+                  now: yield* DateTime.now,
+                })
+                .pipe(
+                  Effect.mapError(
+                    (error) =>
+                      new OrchestratorMcpFailure({
+                        code: "invalid_request",
+                        message: error.message,
+                      }),
+                  ),
+                );
+            }
+            command = {
+              ...common,
+              type: "thread.block",
+              blockerThreadId: input.blockerThreadId,
+              ...(blockerEnvironmentId === undefined ? {} : { blockerEnvironmentId }),
+              until: input.until,
+            };
+          }
           break;
         case "mark_unread":
           command = { ...common, type: "thread.mark-unread" };

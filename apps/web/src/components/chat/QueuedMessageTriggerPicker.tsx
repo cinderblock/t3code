@@ -1,4 +1,10 @@
-import { ThreadId, type QueuedMessageTrigger, type ThreadBlockUntil } from "@t3tools/contracts";
+import { scopeBlockerRef } from "@t3tools/client-runtime/environment";
+import {
+  EnvironmentId,
+  type QueuedMessageTrigger,
+  type ScopedThreadRef,
+  type ThreadBlockUntil,
+} from "@t3tools/contracts";
 import { msg, T, useGT, Var } from "gt-react";
 import { useState } from "react";
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -158,8 +164,10 @@ export function QueuedMessageTriggerForm(props: {
     initialChoiceForTrigger(initialTrigger, hasUsageAccount, windowKinds),
   );
   const [selectedChoice, setChoice] = useState<TriggerChoice>(initialChoice);
-  const [awaitedThreadId, setAwaitedThreadId] = useState<string | null>(
-    initialTrigger?.type === "thread" ? initialTrigger.threadId : null,
+  const [awaitedThread, setAwaitedThread] = useState<ScopedThreadRef | null>(
+    initialTrigger?.type === "thread" && thread
+      ? scopeBlockerRef(EnvironmentId.make(thread.environmentId), initialTrigger)
+      : null,
   );
   const [awaitedUntil, setAwaitedUntil] = useState<ThreadBlockUntil>(
     initialTrigger?.type === "thread" ? initialTrigger.until : "finished",
@@ -221,7 +229,7 @@ export function QueuedMessageTriggerForm(props: {
   const percentInvalid =
     choice === "headroom" &&
     (!Number.isFinite(parsedPercent) || parsedPercent <= 0 || parsedPercent >= 100);
-  const threadInvalid = choice === "thread" && awaitedThreadId === null;
+  const threadInvalid = choice === "thread" && awaitedThread === null;
   const confirmDisabled =
     atInvalid ||
     percentInvalid ||
@@ -239,10 +247,13 @@ export function QueuedMessageTriggerForm(props: {
       return;
     }
     if (choice === "thread") {
-      if (awaitedThreadId !== null) {
+      if (awaitedThread !== null && thread) {
         onConfirm({
           type: "thread",
-          threadId: ThreadId.make(awaitedThreadId),
+          threadId: awaitedThread.threadId,
+          ...(awaitedThread.environmentId === thread.environmentId
+            ? {}
+            : { environmentId: awaitedThread.environmentId }),
           until: awaitedUntil,
         });
       }
@@ -311,11 +322,7 @@ export function QueuedMessageTriggerForm(props: {
       ) : null}
       {choice === "thread" && thread ? (
         <div className="flex flex-col gap-1.5">
-          <AwaitedThreadPicker
-            target={thread}
-            value={awaitedThreadId}
-            onChange={setAwaitedThreadId}
-          />
+          <AwaitedThreadPicker target={thread} value={awaitedThread} onChange={setAwaitedThread} />
           <AwaitedUntilToggle value={awaitedUntil} onChange={setAwaitedUntil} />
         </div>
       ) : null}

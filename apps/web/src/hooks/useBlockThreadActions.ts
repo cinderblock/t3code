@@ -1,4 +1,4 @@
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { scopeBlockerRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import {
   EnvironmentId,
@@ -50,11 +50,18 @@ export function useBlockThreadActions() {
     });
   };
 
+  /** `blocker` may be in an environment `target`'s server links to. */
   const blockThread = async (
     target: ScopedThreadRef,
-    blockerThreadId: ThreadId,
+    blocker: ScopedThreadRef,
     until: ThreadBlockUntil,
   ) => {
+    const blockerInput = (ref: ScopedThreadRef) => ({
+      blockerThreadId: ref.threadId,
+      ...(ref.environmentId === target.environmentId
+        ? {}
+        : { blockerEnvironmentId: ref.environmentId }),
+    });
     if (!readEnvironmentSupportsBlocking(target.environmentId)) {
       return AsyncResult.failure(
         Cause.fail(
@@ -71,7 +78,7 @@ export function useBlockThreadActions() {
     const action = ThreadUndo.begin("block", key);
     const result = await blockThreadMutation({
       environmentId: target.environmentId,
-      input: { threadId: target.threadId, blockerThreadId, until },
+      input: { threadId: target.threadId, ...blockerInput(blocker), until },
     });
     if (result._tag !== "Success") {
       action.finish();
@@ -86,7 +93,7 @@ export function useBlockThreadActions() {
               environmentId: target.environmentId,
               input: {
                 threadId: target.threadId,
-                blockerThreadId: previous.threadId,
+                ...blockerInput(scopeBlockerRef(target.environmentId, previous)),
                 until: previous.until,
               },
             })

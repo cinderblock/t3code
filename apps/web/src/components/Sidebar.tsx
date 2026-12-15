@@ -78,6 +78,7 @@ import {
 import type { ThreadFocus } from "@t3tools/client-runtime/state/thread-focus";
 import {
   parseScopedThreadKey,
+  scopeBlockerRef,
   scopeProjectRef,
   scopeThreadRef,
   scopedThreadKey,
@@ -3701,11 +3702,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           case "block": {
             const choice = await requestThreadBlock(threadRef);
             if (choice === null) return;
-            const result = await blockThread(
-              threadRef,
-              ThreadId.make(choice.blockerThreadId),
-              choice.until,
-            );
+            const result = await blockThread(threadRef, choice.blocker, choice.until);
             if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
               const error = squashAtomCommandFailure(result);
               toastManager.add(
@@ -3725,7 +3722,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           case "block-current:settled": {
             if (!routeThreadRef) return;
             const until = clicked.value === "block-current:settled" ? "settled" : "finished";
-            const result = await blockThread(routeThreadRef, threadRef.threadId, until);
+            const result = await blockThread(routeThreadRef, threadRef, until);
             if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
               const error = squashAtomCommandFailure(result);
               toastManager.add(
@@ -4467,9 +4464,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             section === "blocked" && thread.blockedOn != null
                               ? blockedOnLabel(
                                   readThreadShell(
-                                    scopeThreadRef(thread.environmentId, thread.blockedOn.threadId),
+                                    scopeBlockerRef(thread.environmentId, thread.blockedOn),
                                   )?.title,
                                   messages,
+                                  thread.blockedOn.unreachableSince !== undefined,
                                 )
                               : null
                           }

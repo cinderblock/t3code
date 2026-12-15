@@ -754,6 +754,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.auto-settle.set":
     case "thread.priority.set":
     case "thread.block":
+    case "thread.block.reachability":
     case "thread.unblock":
     case "thread.pin":
     case "thread.unpin":
@@ -4862,6 +4863,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           | "thread.auto-settle.set"
           | "thread.priority.set"
           | "thread.block"
+          | "thread.block.reachability"
           | "thread.unblock"
           | "thread.pin"
           | "thread.unpin"
@@ -5490,7 +5492,30 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
     let snoozedUntil: DateTime.Utc | null = null;
     let blockedOn: OrchestrationV2ThreadBlock | null = null;
-    if (command.type === "thread.block") {
+    if (command.type === "thread.block.reachability" && thread.blockedOn?.environmentId == null) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: `Thread ${command.threadId} is not waiting on a thread in a linked environment.`,
+      });
+    }
+    if (command.type === "thread.block" && command.blockerEnvironmentId !== undefined) {
+      // Checked against the linked environment before dispatch: a network read here would stall
+      // every other command.
+      if (thread.archivedAt !== null || thread.settledOverride === "settled") {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: `Thread ${command.threadId} is settled or archived.`,
+        });
+      }
+      blockedOn = {
+        threadId: command.blockerThreadId,
+        environmentId: command.blockerEnvironmentId,
+        until: command.until,
+        blockedAt: IsoDateTime.make(DateTime.formatIso(now)),
+      };
+    } else if (command.type === "thread.block") {
       const rejectBlock = (cause: string) =>
         new OrchestratorDispatchError({
           commandId: command.commandId,
@@ -5527,7 +5552,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         );
       }
       const visited = new Set<ThreadId>([command.blockerThreadId]);
-      let next = blocker.blockedOn?.threadId;
+      // A hop into a linked environment ends the walk; the check before dispatch covers that.
+      const localBlocker = (block: OrchestrationV2ThreadBlock | null | undefined) =>
+        block?.environmentId == null ? block?.threadId : undefined;
+      let next = localBlocker(blocker.blockedOn);
       while (next !== undefined && !visited.has(next)) {
         if (next === command.threadId) {
           return yield* rejectBlock(
@@ -5535,7 +5563,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           );
         }
         visited.add(next);
-        next = (yield* readBlocker(next))?.blockedOn?.threadId;
+        next = localBlocker((yield* readBlocker(next))?.blockedOn);
       }
       blockedOn = block;
     }
@@ -5711,6 +5739,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }
         case "thread.block":
           return { ...thread, blockedOn, snoozedUntil: null, snoozedAt: null, updatedAt: now };
+        case "thread.block.reachability": {
+          const { unreachableSince: _, ...block } = thread.blockedOn!;
+          return {
+            ...thread,
+            blockedOn:
+              command.unreachableSince === null
+                ? block
+                : { ...block, unreachableSince: command.unreachableSince },
+          };
+        }
         case "thread.unblock": {
           if (thread.blockedOn == null) return { ...thread, blockedOn: null };
           return {
@@ -6346,6 +6384,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         case "thread.priority.set":
           return "thread.priority-set" as const;
         case "thread.block":
+        case "thread.block.reachability":
           return "thread.blocked" as const;
         case "thread.unblock":
           return "thread.unblocked" as const;
@@ -18214,6 +18253,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.auto-settle.set":
       case "thread.priority.set":
       case "thread.block":
+      case "thread.block.reachability":
       case "thread.unblock":
       case "thread.pin":
       case "thread.unpin":

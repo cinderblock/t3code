@@ -22,6 +22,14 @@ export function scopeThreadRef(
   return { environmentId, threadId };
 }
 
+/** The thread a block waits on. A block names an environment only when it isn't the waiting thread's. */
+export function scopeBlockerRef(
+  waitingEnvironmentId: EnvironmentIdType,
+  block: { readonly threadId: ThreadId; readonly environmentId?: EnvironmentIdType | undefined },
+): ScopedThreadRef {
+  return { environmentId: block.environmentId ?? waitingEnvironmentId, threadId: block.threadId };
+}
+
 function scopedRefKey(ref: ScopedProjectRef | ScopedThreadRef): string {
   const localId = "projectId" in ref ? ref.projectId : ref.threadId;
   return `${ref.environmentId}:${localId}`;

@@ -11,6 +11,7 @@ import {
   OrchestrationV2CheckpointUnavailableError,
   WS_METHODS,
   type ChatAttachment,
+  type EnvironmentId,
   MessageId,
   type ModelSelection,
   type NodeId,
@@ -769,6 +770,8 @@ export const unsettleThread = Effect.fn("EnvironmentCommands.unsettleThread")(fu
 
 export interface BlockThreadInput extends ThreadCommandInput {
   readonly blockerThreadId: ThreadId;
+  /** A linked environment's id when the blocker lives there, as the blocked thread's server names it. */
+  readonly blockerEnvironmentId?: EnvironmentId | undefined;
   readonly until: ThreadBlockUntil;
 }
 export const blockThread = Effect.fn("EnvironmentCommands.blockThread")(function* (
@@ -779,6 +782,9 @@ export const blockThread = Effect.fn("EnvironmentCommands.blockThread")(function
     commandId: yield* allocateCommandId(input),
     threadId: input.threadId,
     blockerThreadId: input.blockerThreadId,
+    ...(input.blockerEnvironmentId === undefined
+      ? {}
+      : { blockerEnvironmentId: input.blockerEnvironmentId }),
     until: input.until,
   });
 });

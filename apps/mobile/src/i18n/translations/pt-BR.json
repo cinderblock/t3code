@@ -14249,5 +14249,7 @@
   "88ce790ab2ad728f": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0.",
   "b751a2090c6d9411": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0.",
   "41c31c6ea26aba37": "Organizar",
-  "cdba86ce40c29852": "Transferir"
+  "cdba86ce40c29852": "Transferir",
+  "4149c740b390d8d5": "Não foi possível acessar a thread aguardada",
+  "7851ad16a45f5645": ["Não foi possível acessar ", ["title"]]
 }

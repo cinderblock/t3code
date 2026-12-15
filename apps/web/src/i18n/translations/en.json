@@ -23757,5 +23757,8 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide"
+  "f105ebba00bd4f07": "Could not start a review guide",
+  "4149c740b390d8d5": "Can't reach the thread it waits on",
+  "7851ad16a45f5645": ["Can't reach ", ["title"]],
+  "b29451f7393e3d48": "its machine isn't answering"
 }

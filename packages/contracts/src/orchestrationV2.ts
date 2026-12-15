@@ -566,8 +566,12 @@ export type ThreadBlockUntil = typeof ThreadBlockUntil.Type;
 
 export const OrchestrationV2ThreadBlock = Schema.Struct({
   threadId: ThreadId,
+  /** The linked environment the blocker lives in, as this environment names it. Absent: here. */
+  environmentId: Schema.optional(EnvironmentId),
   until: ThreadBlockUntil,
   blockedAt: IsoDateTime,
+  /** Since when a blocker in a linked environment hasn't answered. Absent while it answers. */
+  unreachableSince: Schema.optional(IsoDateTime),
 });
 export type OrchestrationV2ThreadBlock = typeof OrchestrationV2ThreadBlock.Type;
 
@@ -3937,6 +3941,8 @@ export const OrchestrationV2Command = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
     blockerThreadId: ThreadId,
+    /** A linked environment's id when the blocker lives there. Absent: here. */
+    blockerEnvironmentId: Schema.optional(EnvironmentId),
     until: ThreadBlockUntil,
   }),
   Schema.Struct({
@@ -4345,6 +4351,13 @@ export type OrchestrationV2Command = typeof OrchestrationV2Command.Type;
 
 // Excluded from dispatchCommand so only the server can send these.
 const OrchestrationV2InternalCommand = Schema.Union([
+  // The server records when a blocker in a linked environment stops or starts answering.
+  Schema.Struct({
+    type: Schema.Literal("thread.block.reachability"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    unreachableSince: Schema.NullOr(IsoDateTime),
+  }),
   // The server issues this after checking the value against the run's declared schema.
   Schema.Struct({
     type: Schema.Literal("run.output.submit"),

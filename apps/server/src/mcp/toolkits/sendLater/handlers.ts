@@ -7,7 +7,9 @@ import {
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 
+import { remoteTarget } from "../../../peer/PeerForwarding.ts";
 import * as QueuedMessageService from "../../../queue/QueuedMessageService.ts";
+import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { readThread } from "../../threadAccess.ts";
 import { SendLaterToolkit } from "./tools.ts";
@@ -73,7 +75,14 @@ export const layer = McpToolAccess.toLayer(SendLaterToolkit, {
           input.at !== undefined
             ? { at: input.at }
             : input.afterThread !== undefined
-              ? { afterThread: input.afterThread, until: yield* required(input.until, "until") }
+              ? {
+                  afterThread: input.afterThread,
+                  afterEnvironmentId: remoteTarget(
+                    yield* McpInvocationContext.McpInvocationContext,
+                    input.afterEnvironmentId,
+                  ),
+                  until: yield* required(input.until, "until"),
+                }
               : {
                   windowReset: yield* required(
                     input.windowReset,

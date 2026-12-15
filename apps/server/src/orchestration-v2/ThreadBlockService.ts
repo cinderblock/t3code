@@ -1,5 +1,6 @@
 import {
   CommandId,
+  IsoDateTime,
   threadBlockReleased,
   type OrchestrationV2DomainEvent,
   type ThreadId,
@@ -7,12 +8,14 @@ import {
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Schedule from "effect/Schedule";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
+import * as LinkedThreadState from "../peer/LinkedThreadState.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -53,23 +56,59 @@ export const releaseBlockedThreads = Effect.fn("ThreadBlockServiceV2.release")(
   function* (blockerThreadId: ThreadId | undefined) {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const linked = yield* LinkedThreadState.LinkedThreadState;
     const random = yield* SecureRandom.SecureRandom;
     const blocked = yield* projections.getBlockedThreads(blockerThreadId);
+    const commandId = (kind: string, threadId: ThreadId) =>
+      random
+        .uuidV4()
+        .pipe(Effect.map((uuid) => CommandId.make(`server:${kind}:${threadId}:${uuid}`)));
+    const unblock = Effect.fn("ThreadBlockServiceV2.unblock")(function* (threadId: ThreadId) {
+      yield* orchestrator.dispatch({
+        type: "thread.unblock",
+        commandId: yield* commandId("unblock", threadId),
+        threadId,
+        reason: "blocker",
+      });
+    });
     yield* Effect.forEach(
       blocked,
       (thread) =>
         Effect.gen(function* () {
-          const blocker = yield* projections.getThreadShell(thread.blockedOn.threadId);
-          if (!threadBlockReleased(thread.blockedOn, blocker)) return;
-          const uuid = yield* random.uuidV4();
+          const block = thread.blockedOn;
+          if (block.environmentId === undefined) {
+            const blocker = yield* projections.getThreadShell(block.threadId);
+            if (threadBlockReleased(block, blocker)) yield* unblock(thread.id);
+            return;
+          }
+          const waiter = yield* projections.getThreadShell(thread.id);
+          if (waiter === null) return;
+          const state = yield* linked.read({
+            waiter,
+            environmentId: block.environmentId,
+            threadId: block.threadId,
+          });
+          if (
+            state.kind === "gone" ||
+            (state.kind === "found" && threadBlockReleased(block, state.thread))
+          ) {
+            yield* unblock(thread.id);
+            return;
+          }
+          // Recorded only when it changes, so polling a quiet blocker writes nothing.
+          const unreachable = state.kind === "unreachable";
+          if (unreachable === (block.unreachableSince !== undefined)) return;
           yield* orchestrator.dispatch({
-            type: "thread.unblock",
-            commandId: CommandId.make(`server:unblock:${thread.id}:${uuid}`),
+            type: "thread.block.reachability",
+            commandId: yield* commandId("block-reachability", thread.id),
             threadId: thread.id,
-            reason: "blocker",
+            unreachableSince: unreachable
+              ? IsoDateTime.make(DateTime.formatIso(yield* DateTime.now))
+              : null,
           });
         }),
-      { discard: true },
+      // A linked environment that doesn't answer holds only its own reads up.
+      { concurrency: 8, discard: true },
     );
   },
   (effect) =>
@@ -85,7 +124,10 @@ export const releaseBlockedThreads = Effect.fn("ThreadBlockServiceV2.release")(
 export const make = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const context = yield* Effect.context<
-    Orchestrator.OrchestratorV2 | ProjectionStore.ProjectionStoreV2 | SecureRandom.SecureRandom
+    | Orchestrator.OrchestratorV2
+    | ProjectionStore.ProjectionStoreV2
+    | LinkedThreadState.LinkedThreadState
+    | SecureRandom.SecureRandom
   >();
   const sweeps = yield* makeDrainableWorker((blockerThreadId: ThreadId | undefined) =>
     releaseBlockedThreads(blockerThreadId).pipe(Effect.provide(context)),
@@ -93,7 +135,8 @@ export const make = Effect.gen(function* () {
 
   const start: ThreadBlockServiceV2["Service"]["start"] = Effect.fn("ThreadBlockServiceV2.start")(
     function* () {
-      // Catches what happened while the server was down, and a blocker that vanished without an event.
+      // Catches what happened while the server was down, a blocker that vanished without an event,
+      // and every blocker in a linked environment, which sends no events here.
       yield* forkParked(
         sweeps.enqueue(undefined).pipe(Effect.repeat(Schedule.spaced("1 minute")), Effect.asVoid),
       );

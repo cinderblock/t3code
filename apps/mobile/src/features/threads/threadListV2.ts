@@ -586,9 +586,13 @@ export function buildThreadListV2ListItems(input: {
   const threadItems = input.items.map((item): ThreadListV2ListItem => {
     const snoozeWakeLabelText =
       item.snoozed && threadParkedAsBlocked(item.thread)
-        ? item.blockerTitle
-          ? resolve(msg`Waiting on ${{ title: item.blockerTitle }}`)
-          : resolve(msg("Waiting on another thread"))
+        ? item.thread.blockedOn?.unreachableSince !== undefined
+          ? item.blockerTitle
+            ? resolve(msg`Can't reach ${{ title: item.blockerTitle }}`)
+            : resolve(msg("Can't reach the thread it waits on"))
+          : item.blockerTitle
+            ? resolve(msg`Waiting on ${{ title: item.blockerTitle }}`)
+            : resolve(msg("Waiting on another thread"))
         : item.snoozed && item.thread.snoozedUntil != null && input.snoozeLabelNow !== undefined
           ? snoozeWakeLabel(item.thread.snoozedUntil, { now: input.snoozeLabelNow }, resolve)
           : undefined;
@@ -906,7 +910,8 @@ export function buildThreadListV2Items(input: {
         ? undefined
         : partition.visibleThreads.find(
             (candidate) =>
-              candidate.environmentId === thread.environmentId &&
+              candidate.environmentId ===
+                (thread.blockedOn?.environmentId ?? thread.environmentId) &&
               candidate.id === thread.blockedOn?.threadId,
           )?.title;
     items.push({

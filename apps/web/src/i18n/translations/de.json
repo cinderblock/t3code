@@ -24156,5 +24156,8 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "4149c740b390d8d5": "Der erwartete Thread ist nicht erreichbar",
+  "7851ad16a45f5645": [["title"], " nicht erreichbar"],
+  "b29451f7393e3d48": "sein Rechner antwortet nicht"
 }

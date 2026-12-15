@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import {
+  EnvironmentId,
   IsoDateTime,
   MessageId,
   ProjectId,
@@ -70,6 +71,8 @@ export const QueuedMessageTrigger = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("thread"),
     threadId: ThreadId,
+    /** The linked environment the awaited thread lives in. Absent: here. */
+    environmentId: Schema.optional(EnvironmentId),
     until: ThreadBlockUntil,
     /** Stamped by the server. A failure before this doesn't count. */
     since: Schema.optional(IsoDateTime),

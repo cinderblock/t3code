@@ -216,7 +216,13 @@ export const isCardSection = (section: SidebarSection) =>
 export function blockedOnLabel(
   blockerTitle: string | undefined,
   resolve: MessageResolver = m,
+  unreachable = false,
 ): string {
+  if (unreachable) {
+    return blockerTitle === undefined
+      ? resolve(msg("Can't reach the thread it waits on"))
+      : resolve(msg`Can't reach ${{ title: blockerTitle }}`);
+  }
   return blockerTitle === undefined
     ? resolve(msg("Waiting on another thread"))
     : resolve(msg`Waiting on ${{ title: blockerTitle }}`);

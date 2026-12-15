@@ -35,6 +35,7 @@ import * as UsagePacePacer from "../scheduling/UsagePacePacer.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as QueuedMessageService from "./QueuedMessageService.ts";
+import * as LinkedThreadState from "../peer/LinkedThreadState.ts";
 
 const START_MS = Date.parse("2026-07-01T09:00:00.000Z");
 
@@ -102,6 +103,7 @@ const makeHarness = (options: {
     streamChanges: Stream.never,
   });
   return QueuedMessageService.layer.pipe(
+    Layer.provide(LinkedThreadState.layerWithoutLinks),
     Layer.provideMerge(
       Layer.effectDiscard(
         createQueuedMessages.pipe(

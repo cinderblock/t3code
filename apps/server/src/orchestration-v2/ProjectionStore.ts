@@ -884,7 +884,7 @@ export interface ProjectionStoreV2Shape {
   readonly getSettlementCandidates: (
     threadId?: ThreadId,
   ) => Effect.Effect<ReadonlyArray<ProjectionSettlementCandidate>, ProjectionStoreV2Error>;
-  /** Live threads with a stored block, optionally only those waiting on `blockerThreadId`. */
+  /** Live threads with a stored block, optionally only those waiting on `blockerThreadId` here. */
   readonly getBlockedThreads: (
     blockerThreadId?: ThreadId,
   ) => Effect.Effect<ReadonlyArray<ProjectionBlockedThread>, ProjectionStoreV2Error>;
@@ -11394,7 +11394,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           FROM orchestration_v2_projection_threads
           WHERE deleted_at IS NULL
             AND json_extract(payload_json, '$.archivedAt') IS NULL
-            AND json_extract(payload_json, '$.blockedOn.threadId') ${blockerThreadId === undefined ? sql`IS NOT NULL` : sql`= ${blockerThreadId}`}
+            AND json_extract(payload_json, '$.blockedOn.threadId') ${blockerThreadId === undefined ? sql`IS NOT NULL` : sql`= ${blockerThreadId} AND json_extract(payload_json, '$.blockedOn.environmentId') IS NULL`}
         `;
         const threads = yield* Effect.forEach(rows, (row) => decodeThreadPayload(row.payload_json));
         return threads.flatMap((thread) =>

@@ -121,6 +121,7 @@ import * as CommandReceiptStore from "./CommandReceiptStore.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as DelegatedTaskQuestionReactor from "./DelegatedTaskQuestionReactor.ts";
+import * as LinkedThreadState from "../peer/LinkedThreadState.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
 const layerProjectSetupScriptRunnerNoScript = Layer.succeed(
@@ -532,6 +533,7 @@ const layerScheduledTasksForCleanup = RuntimeLayer.layerScheduledTask.pipe(
 
 // Layers memoize by reference, so resource cleanup and the test share this one queue.
 const layerQueuedMessagesForCleanup = RuntimeLayer.layerQueuedMessage.pipe(
+  Layer.provide(LinkedThreadState.layerWithoutLinks),
   Layer.provide(Layer.mergeAll(ResetTriggerPacer.layer, UsagePacePacer.layer, DocumentText.layer)),
   Layer.provide(Layer.merge(ProviderRegistry.layerEmpty, layerTerminalManagerTest)),
 );

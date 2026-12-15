@@ -1,4 +1,5 @@
 import {
+  EnvironmentId,
   OrchestratorMcpEnvironmentTarget,
   ScheduledTaskId,
   ScheduledTask,
@@ -31,6 +32,7 @@ import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
+import * as LinkedThreadState from "../../../peer/LinkedThreadState.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../../../scheduledTasks/ScheduledTaskService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -38,7 +40,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const ThreadOrganizeTool = Tool.make("t3_thread_organize", {
   description:
-    "Pin, snooze, block, settle, archive, prioritize, or mark a thread unread. Omit `threadId` for this thread. `snooze` needs `snoozedUntil`. `block` parks a thread that can't go on until another thread is done, and needs `blockerThreadId` and `until`; the thread returns to the user's inbox when that happens, or when the other thread fails or is archived. To continue by yourself then, also use `t3_send_later` with `afterThread`. `set_priority` takes `priority`: 1 high, -1 low, 0 or null normal; higher sorts first in the user's inbox. `label` and `unlabel` add or remove one `label` on the thread, such as `personal`; a thread's own labels replace its project's labels when the user focuses the sidebar on one. Settling this thread applies at turn end. A failed turn or queued message leaves it active.",
+    "Pin, snooze, block, settle, archive, prioritize, or mark a thread unread. Omit `threadId` for this thread. `snooze` needs `snoozedUntil`. `block` parks a thread that can't go on until another thread is done, and needs `blockerThreadId` and `until`, plus `blockerEnvironmentId` when that thread is on a linked machine; the thread returns to the user's inbox when that happens, or when the other thread fails or is archived. To continue by yourself then, also use `t3_send_later` with `afterThread`. `set_priority` takes `priority`: 1 high, -1 low, 0 or null normal; higher sorts first in the user's inbox. `label` and `unlabel` add or remove one `label` on the thread, such as `personal`; a thread's own labels replace its project's labels when the user focuses the sidebar on one. Settling this thread applies at turn end. A failed turn or queued message leaves it active.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),
@@ -60,6 +62,11 @@ const ThreadOrganizeTool = Tool.make("t3_thread_organize", {
     ]),
     snoozedUntil: Schema.optional(IsoDateTime),
     blockerThreadId: Schema.optional(ThreadId),
+    blockerEnvironmentId: Schema.optional(
+      EnvironmentId.annotate({
+        description: "The linked environment blockerThreadId is in. Omit for the same one.",
+      }),
+    ),
     until: Schema.optional(
       ThreadBlockUntil.annotate({
         description: "finished: it stops working. settled: the user is done with it.",
@@ -77,6 +84,7 @@ const ThreadOrganizeTool = Tool.make("t3_thread_organize", {
   dependencies: [
     McpInvocationContext.McpInvocationContext,
     ThreadManagementService.ThreadManagementService,
+    LinkedThreadState.LinkedThreadState,
     SecureRandom.SecureRandom,
   ],
 })

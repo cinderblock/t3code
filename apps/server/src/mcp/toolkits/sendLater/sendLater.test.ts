@@ -34,6 +34,7 @@ import * as ServerSettings from "../../../serverSettings.ts";
 import * as McpHttpServer from "../../McpHttpServer.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccessTestkit from "../../McpToolAccess.testkit.ts";
+import * as LinkedThreadState from "../../../peer/LinkedThreadState.ts";
 
 const threadId = ThreadId.make("send-later-thread");
 const shell = McpToolAccessTestkit.liveThreadShell(threadId);
@@ -78,6 +79,7 @@ const layerFor = (
     getProviders,
   });
   const queued = QueuedMessageService.layer.pipe(
+    Layer.provide(LinkedThreadState.layerWithoutLinks),
     Layer.provideMerge(
       Layer.effectDiscard(
         createQueuedMessages.pipe(

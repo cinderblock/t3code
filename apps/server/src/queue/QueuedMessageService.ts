@@ -21,6 +21,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import {
   ChatAttachment,
   CommandId,
+  type EnvironmentId,
   IDLE_COMPACTION_TEXT,
   MessageId,
   OrchestrationMessageContext,
@@ -63,6 +64,7 @@ import {
   shouldCompactBeforeSend,
 } from "../orchestration-v2/IdleCompaction.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
+import * as LinkedThreadState from "../peer/LinkedThreadState.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
@@ -139,8 +141,18 @@ export function findTriggerWindow(
   );
 }
 
-/** The threads `thread` triggers wait on, null once one is gone. A missing key means not read. */
+/**
+ * The threads `thread` triggers wait on, by `awaitedThreadKey`, null once one is gone. A missing
+ * key means not read, or a linked environment that hasn't answered.
+ */
 export type AwaitedThreads = ReadonlyMap<string, Parameters<typeof threadBlockReleased>[1]>;
+
+export const awaitedThreadKey = (
+  trigger: Extract<QueuedMessageTrigger, { readonly type: "thread" }>,
+) =>
+  trigger.environmentId === undefined
+    ? trigger.threadId
+    : `${trigger.environmentId}\n${trigger.threadId}`;
 
 /**
  * Pure trigger predicate, evaluated by the reactor each tick.
@@ -189,7 +201,7 @@ export function isTriggerDue(
       );
     }
     case "thread": {
-      const thread = awaitedThreads.get(trigger.threadId);
+      const thread = awaitedThreads.get(awaitedThreadKey(trigger));
       return (
         thread !== undefined &&
         threadBlockReleased(
@@ -247,7 +259,12 @@ export function stampTriggerBaseline(
 export type QueuedMessageWhen =
   | { readonly at: string }
   | { readonly windowReset: "session" | "weekly" }
-  | { readonly afterThread: ThreadId; readonly until: ThreadBlockUntil };
+  | {
+      readonly afterThread: ThreadId;
+      /** A linked environment's id when the thread lives there. */
+      readonly afterEnvironmentId?: EnvironmentId | undefined;
+      readonly until: ThreadBlockUntil;
+    };
 
 /**
  * Refuses what would send at once or never, since an agent cannot see the sidebar to notice.
@@ -259,7 +276,16 @@ export function resolveScheduledTrigger(
   limitsByInstance: UsageLimitsByInstance,
 ): { readonly trigger: QueuedMessageTrigger } | { readonly error: string } {
   if ("afterThread" in when) {
-    return { trigger: { type: "thread", threadId: when.afterThread, until: when.until } };
+    return {
+      trigger: {
+        type: "thread",
+        threadId: when.afterThread,
+        ...(when.afterEnvironmentId === undefined
+          ? {}
+          : { environmentId: when.afterEnvironmentId }),
+        until: when.until,
+      },
+    };
   }
   if ("at" in when) {
     return Date.parse(when.at) > nowMs
@@ -350,7 +376,7 @@ export class QueuedMessageService extends Context.Service<
       readonly id: QueuedMessageId;
       readonly thread: Pick<
         OrchestrationV2ThreadShell,
-        "id" | "providerInstanceId" | "runtimeMode" | "interactionMode"
+        "id" | "providerInstanceId" | "runtimeMode" | "interactionMode" | "linkOrigin"
       >;
       readonly text: string;
       readonly when: QueuedMessageWhen;
@@ -407,6 +433,7 @@ const toQueuedError = (message: string) => (cause: unknown) =>
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const threads = yield* ThreadManagement.ThreadManagementService;
+  const linked = yield* LinkedThreadState.LinkedThreadState;
   const launches = yield* ThreadLaunch.ThreadLaunchService;
   const providerRegistry = yield* ProviderRegistry;
   const config = yield* ServerConfig.ServerConfig;
@@ -636,7 +663,17 @@ const make = Effect.gen(function* () {
     if ("error" in resolved) {
       return yield* new QueuedMessageError({ message: resolved.error });
     }
-    if (resolved.trigger.type === "thread") {
+    if (resolved.trigger.type === "thread" && resolved.trigger.environmentId !== undefined) {
+      yield* linked
+        .checkNewWait({
+          waiter: thread,
+          environmentId: resolved.trigger.environmentId,
+          threadId: resolved.trigger.threadId,
+          until: resolved.trigger.until,
+          now: yield* DateTime.now,
+        })
+        .pipe(Effect.mapError((error) => new QueuedMessageError({ message: error.message })));
+    } else if (resolved.trigger.type === "thread") {
       if (resolved.trigger.threadId === thread.id) {
         return yield* new QueuedMessageError({ message: "A thread can't wait on itself." });
       }
@@ -1136,6 +1173,7 @@ const make = Effect.gen(function* () {
     const limitsByInstance = usageLimitsByInstance(yield* providerRegistry.getProviders);
     const nowMs = yield* Clock.currentTimeMillis;
     const threadShells = new Map<string, OrchestrationV2ThreadShell | null>();
+    const awaitedThreads = new Map<string, Parameters<typeof threadBlockReleased>[1]>();
     // Cached per tick inside reactorTick so awaited and target threads are read once.
     const loadThreadShell = Effect.fnUntraced(function* (threadId: ThreadId) {
       if (threadShells.has(threadId)) {
@@ -1164,12 +1202,25 @@ const make = Effect.gen(function* () {
       if (trigger !== decoded.message.trigger) {
         yield* saveObservedTrigger(row, trigger);
       }
-      if (trigger.type === "thread") {
-        yield* loadThreadShell(trigger.threadId);
+      if (trigger.type === "thread" && trigger.environmentId === undefined) {
+        awaitedThreads.set(trigger.threadId, yield* loadThreadShell(trigger.threadId));
+      } else if (trigger.type === "thread" && trigger.environmentId !== undefined) {
+        const waiter = yield* loadThreadShell(decoded.message.threadId);
+        // Never waits on the network: a peer that is slow to answer is read on a later tick.
+        const state =
+          waiter === null
+            ? undefined
+            : yield* linked.peek({
+                waiter,
+                environmentId: trigger.environmentId,
+                threadId: trigger.threadId,
+              });
+        if (state?.kind === "found") awaitedThreads.set(awaitedThreadKey(trigger), state.thread);
+        if (state?.kind === "gone") awaitedThreads.set(awaitedThreadKey(trigger), null);
       }
       const due =
         (trigger.type === "window-reset" && triggeredResetIds.has(row.id)) ||
-        isTriggerDue(trigger, nowMs, limitsByInstance, threadShells);
+        isTriggerDue(trigger, nowMs, limitsByInstance, awaitedThreads);
       if (!due) {
         continue;
       }

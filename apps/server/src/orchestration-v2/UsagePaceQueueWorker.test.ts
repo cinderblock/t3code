@@ -43,6 +43,7 @@ import * as ThreadMessageIntake from "./ThreadMessageIntake.ts";
 import * as UsagePaceQueueWorker from "./UsagePaceQueueWorker.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
+import * as LinkedThreadState from "../peer/LinkedThreadState.ts";
 
 const INSTANCE_ID = ProviderInstanceId.make("codex");
 const MODEL_SELECTION = { instanceId: INSTANCE_ID, model: "gpt-5.1-codex" };
@@ -102,6 +103,7 @@ describe("ThreadMessageIntake usage pace holding", () => {
   }).pipe(
     Layer.provideMerge(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
     Layer.provideMerge(ServerSettings.layerTest()),
+    Layer.provideMerge(LinkedThreadState.layerWithoutLinks),
   );
 
   it.effect(

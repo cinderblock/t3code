@@ -9,6 +9,7 @@ import {
   type ProviderInstanceId,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -16,6 +17,7 @@ import * as Schema from "effect/Schema";
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import { rpcAuthorizationError } from "../auth/RpcAuthorization.ts";
 import * as ServerConfig from "../config.ts";
+import * as LinkedThreadState from "../peer/LinkedThreadState.ts";
 import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as Orchestrator from "./Orchestrator.ts";
@@ -227,6 +229,32 @@ const withUsagePaceGate = Effect.fn("ThreadMessageIntake.withUsagePaceGate")(fun
 });
 
 /**
+ * A block on a thread in a linked environment is checked there before it reaches the orchestrator,
+ * which must not wait on the network. One naming this environment is an ordinary block.
+ */
+const withLinkedBlockChecked = Effect.fn("ThreadMessageIntake.withLinkedBlockChecked")(function* (
+  command: Extract<OrchestrationV2Command, { readonly type: "thread.block" }>,
+) {
+  const { blockerEnvironmentId, ...local } = command;
+  if (blockerEnvironmentId === undefined) return command;
+  const linked = yield* LinkedThreadState.LinkedThreadState;
+  if (blockerEnvironmentId === linked.hereId) return local;
+  const waiter = yield* (yield* ThreadManagement.ThreadManagementService).getThreadShell(
+    command.threadId,
+  );
+  // The orchestrator refuses a block on a thread that doesn't exist.
+  if (waiter === null) return command;
+  yield* linked.checkNewWait({
+    waiter,
+    environmentId: blockerEnvironmentId,
+    threadId: command.blockerThreadId,
+    until: command.until,
+    now: yield* DateTime.now,
+  });
+  return command;
+});
+
+/**
  * `sender.managesProviders` is whether the caller holds `providers:manage`. RPC authorization
  * has already checked every command whose payload shows a provider sign-out; a queued edit
  * that keeps its attachments is the one case decided here.
@@ -240,7 +268,9 @@ export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(
       ? yield* withUsagePaceGate(yield* withGuestAttachments(incoming))
       : incoming.type === "queued-run.edit" && !sender.managesProviders
         ? yield* withQueuedAttachmentsOnSignOutText(incoming)
-        : incoming;
+        : incoming.type === "thread.block"
+          ? yield* withLinkedBlockChecked(incoming)
+          : incoming;
   const threads = yield* ThreadManagement.ThreadManagementService;
   if (command.type === "runtime-request.respond" && command.attachmentsByQuestionId) {
     const config = yield* ServerConfig.ServerConfig;

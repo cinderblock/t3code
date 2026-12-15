@@ -117,7 +117,7 @@ export function ThreadContextChip(props: {
         case "block-settled": {
           if (hostThreadRef === null) return;
           const until = clicked.value === "block-settled" ? "settled" : "finished";
-          const result = await blockThread(hostThreadRef, threadId, until);
+          const result = await blockThread(hostThreadRef, targetRef, until);
           if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
             const error = squashAtomCommandFailure(result);
             toastManager.add(

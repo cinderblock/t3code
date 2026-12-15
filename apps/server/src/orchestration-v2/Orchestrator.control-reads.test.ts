@@ -3,6 +3,7 @@ import * as NodeSqlite from "node:sqlite";
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
+  EnvironmentId,
   MessageId,
   EventId,
   NodeId,
@@ -47,6 +48,7 @@ import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
+import * as LinkedThreadState from "../peer/LinkedThreadState.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
 declare module "node:sqlite" {
@@ -2367,7 +2369,7 @@ it.effect("stores a block, then the release service clears it when the blocker s
     );
 
     yield* ThreadBlockService.releaseBlockedThreads(undefined).pipe(
-      Effect.provide(NodeCrypto.layer),
+      Effect.provide(Layer.merge(NodeCrypto.layer, LinkedThreadState.layerWithoutLinks)),
     );
     assert.equal((yield* projections.getThread(waiting)).blockedOn?.threadId, blocker);
 
@@ -2376,10 +2378,81 @@ it.effect("stores a block, then the release service clears it when the blocker s
       commandId: CommandId.make("settle-blocker"),
       threadId: blocker,
     });
-    yield* ThreadBlockService.releaseBlockedThreads(blocker).pipe(Effect.provide(NodeCrypto.layer));
+    yield* ThreadBlockService.releaseBlockedThreads(blocker).pipe(
+      Effect.provide(Layer.merge(NodeCrypto.layer, LinkedThreadState.layerWithoutLinks)),
+    );
     assert.equal((yield* projections.getThread(waiting)).blockedOn ?? null, null);
     assert.deepEqual(yield* projections.getBlockedThreads(), []);
   }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect(
+  "a block on a linked thread shows when its machine is unreachable and releases on settle",
+  () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const waiting = ThreadId.make("thread:waiting-remote");
+      const blocker = ThreadId.make("thread:on-another-machine");
+      const there = EnvironmentId.make("environment-there");
+      yield* createBlockThread(waiting);
+
+      let reading: LinkedThreadState.LinkedThreadReading = {
+        kind: "found",
+        thread: {
+          archivedAt: null,
+          settledOverride: null,
+          status: "running",
+          latestRunCompletedAt: null,
+          blockedOn: null,
+        },
+      };
+      const linked = Layer.succeed(
+        LinkedThreadState.LinkedThreadState,
+        LinkedThreadState.LinkedThreadState.of({
+          hereId: EnvironmentId.make("environment-here"),
+          read: () => Effect.sync(() => reading),
+          peek: () => Effect.sync(() => reading),
+          checkNewWait: () => Effect.void,
+        }),
+      );
+      const release = ThreadBlockService.releaseBlockedThreads(undefined).pipe(
+        Effect.provide(Layer.merge(NodeCrypto.layer, linked)),
+      );
+
+      yield* orchestrator.dispatch({
+        ...blockCommand(waiting, blocker, "remote"),
+        blockerEnvironmentId: there,
+      });
+      assert.deepInclude((yield* projections.getThread(waiting)).blockedOn, {
+        threadId: blocker,
+        environmentId: there,
+      });
+      // A local thread settling never releases a block on a remote id that happens to match.
+      assert.deepEqual(yield* projections.getBlockedThreads(blocker), []);
+
+      yield* release;
+      assert.equal((yield* projections.getThread(waiting)).blockedOn?.unreachableSince, undefined);
+
+      reading = { kind: "unreachable", reason: "offline" };
+      yield* release;
+      const unreachable = (yield* projections.getThread(waiting)).blockedOn;
+      assert.equal(unreachable?.threadId, blocker);
+      assert.isDefined(unreachable?.unreachableSince);
+
+      reading = {
+        kind: "found",
+        thread: {
+          archivedAt: null,
+          settledOverride: "settled",
+          status: "idle",
+          latestRunCompletedAt: null,
+          blockedOn: null,
+        },
+      };
+      yield* release;
+      assert.equal((yield* projections.getThread(waiting)).blockedOn ?? null, null);
+    }).pipe(Effect.provide(layerTest)),
 );
 
 it.effect("refuses a block on itself, in a cycle, or that would release at once", () =>

@@ -44,6 +44,7 @@ import * as ResetTriggerPacer from "../scheduling/ResetTriggerPacer.ts";
 import * as UsagePacePacer from "../scheduling/UsagePacePacer.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as QueuedMessageService from "./QueuedMessageService.ts";
+import * as LinkedThreadState from "../peer/LinkedThreadState.ts";
 
 const threadId = ThreadId.make("queue-attachments-thread");
 const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -91,6 +92,7 @@ const layerFor = (
     ensure: () => Effect.succeed(null),
   } as unknown as DocumentText.DocumentText["Service"]);
   return QueuedMessageService.layer.pipe(
+    Layer.provide(LinkedThreadState.layerWithoutLinks),
     Layer.provideMerge(
       Layer.effectDiscard(
         createQueuedMessages.pipe(

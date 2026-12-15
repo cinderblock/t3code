@@ -82,6 +82,7 @@ import * as ThreadManagement from "./ThreadManagementService.ts";
 import * as ThreadTitleRegeneration from "./ThreadTitleRegenerationService.ts";
 import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
+import * as LinkedThreadState from "../peer/LinkedThreadState.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
 const projectId = ProjectId.make("project:launch-test");
@@ -212,6 +213,7 @@ function makeHarness(options: HarnessOptions = {}) {
   );
   const layerExternalServices = Layer.mergeAll(
     WorktreeSetupTracker.layer,
+    LinkedThreadState.layerWithoutLinks,
     Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({ get: () => Effect.succeed(null) }),
     Layer.mock(TerminalManager.TerminalManager)({ close: closeTerminal }),
     Layer.mock(CheckpointStore.CheckpointStore)({
@@ -1069,6 +1071,7 @@ it.effect("runs a first message queued before its thread existed through the lau
     });
     const threadId = ThreadId.make("thread:launch:queued-before-it-existed");
     const layer = QueuedMessageService.layer.pipe(
+      Layer.provide(LinkedThreadState.layerWithoutLinks),
       Layer.provide(UsagePacePacer.layer),
       Layer.provide(ResetTriggerPacer.layer),
       Layer.provide(Layer.mock(DocumentText.DocumentText)({})),

@@ -1,4 +1,5 @@
 import {
+  EnvironmentId,
   IsoDateTime,
   OrchestratorMcpFailure,
   QueuedMessageId,
@@ -28,7 +29,7 @@ const SendLaterEntry = Schema.Struct({
 
 const SendLaterTool = Tool.make("t3_send_later", {
   description:
-    "Send one message into a thread later, once, when the user asks to send something at a time or when their usage resets, or when another thread is done. Omit `threadId` for this thread. schedule: `text`, plus `at`, `windowReset`, or `afterThread` with `until`. list: messages not sent yet, and failed ones. cancel: by `id`. For repeating work use schedule_task. For follow-ups behind the current run use t3_queue.",
+    "Send one message into a thread later, once, when the user asks to send something at a time or when their usage resets, or when another thread is done. Omit `threadId` for this thread. schedule: `text`, plus `at`, `windowReset`, or `afterThread` with `until` (and `afterEnvironmentId` for a thread on a linked machine). list: messages not sent yet, and failed ones. cancel: by `id`. For repeating work use schedule_task. For follow-ups behind the current run use t3_queue.",
   parameters: Schema.Struct({
     action: Schema.Literals(["schedule", "list", "cancel"]),
     threadId: Schema.optional(ThreadId),
@@ -43,6 +44,11 @@ const SendLaterTool = Tool.make("t3_send_later", {
     ),
     afterThread: Schema.optional(
       ThreadId.annotate({ description: "Send when this other thread is done." }),
+    ),
+    afterEnvironmentId: Schema.optional(
+      EnvironmentId.annotate({
+        description: "With afterThread, when it is in a linked environment. Omit for this one.",
+      }),
     ),
     until: Schema.optional(
       ThreadBlockUntil.annotate({
