@@ -230,6 +230,10 @@ or raising the budget.
 The 2026-11-20 merge (`9c4fff180e`) set the budget to the measured 59517 so the test passes; the
 evals were not rerun.
 
+It drifted again to 66364 on `master` at `6eb256f3d3`. The cross-host block merge (2026-12-14) added
+about 210 bytes (`blockerEnvironmentId`, `afterEnvironmentId`) and set the budget to the measured
+66573; the evals were not rerun.
+
 ## macOS: quitting with every window closed skips the active-threads warning
 
 Not planned on this fork (we don't ship macOS); noted for anyone who picks it up.
