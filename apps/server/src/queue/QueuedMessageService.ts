@@ -147,9 +147,7 @@ export function findTriggerWindow(
  */
 export type AwaitedThreads = ReadonlyMap<string, Parameters<typeof threadBlockReleased>[1]>;
 
-export const awaitedThreadKey = (
-  trigger: Extract<QueuedMessageTrigger, { readonly type: "thread" }>,
-) =>
+const awaitedThreadKey = (trigger: Extract<QueuedMessageTrigger, { readonly type: "thread" }>) =>
   trigger.environmentId === undefined
     ? trigger.threadId
     : `${trigger.environmentId}\n${trigger.threadId}`;

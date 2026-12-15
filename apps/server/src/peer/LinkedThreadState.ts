@@ -77,7 +77,7 @@ export class LinkedThreadState extends Context.Service<
 const SHARED_READ_MS = 10_000;
 const FORGET_MS = 60_000;
 
-export function awaitedThreadFromRead(read: OrchestratorMcpThreadReadResult): AwaitedThread {
+function awaitedThreadFromRead(read: OrchestratorMcpThreadReadResult): AwaitedThread {
   const { thread } = read;
   const latestRun = read.recentRuns.reduce<(typeof read.recentRuns)[number] | undefined>(
     (latest, run) => (latest === undefined || run.ordinal > latest.ordinal ? run : latest),
