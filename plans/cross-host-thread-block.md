@@ -52,9 +52,10 @@ one on the same server. Asked 2026-12-14 after finding blocks are local-only. Bu
 6. [x] Queued message trigger + `t3_send_later`
 7. [x] Web picker and labels; mobile labels; i18n (11 locales)
 8. [x] User docs (`docs/user/thread-sidebar.md`). [ ] Tool text evals: need paid API keys, waiting on approval.
-9. [ ] Tests (new: remote block release + reachability in `Orchestrator.control-reads.test.ts`), `vp run check` on changed paths ← current
-10. [ ] Merge to master, push, rebuild
-11. [ ] Integrated pass with two linked dev servers (not done yet)
+9. [x] Tests (new: remote block release + reachability in `Orchestrator.control-reads.test.ts`), `vp run check` on changed paths
+10. [x] Merged to master (`c8eeb033be`, `3ba9f6a37c`, `7bf1210399`), pushed, idle restart started 2026-12-14
+11. [ ] Integrated pass with two linked dev servers ← open, needs a go-ahead
+12. [ ] MCP tool-use evals for the new params ← open, paid API, needs approval
 
 ## Findings / gotchas
 
@@ -70,6 +71,10 @@ one on the same server. Asked 2026-12-14 after finding blocks are local-only. Bu
   background).
 - `gt generate` reorders the whole catalog (~400k lines of churn); add only the new keys by hand.
 - `workflows/WorkflowStore.ts(1128)` TS2769 is pre-existing, not from this branch.
+- Already failing on `master` before this merge: `ThreadLaunchService.test.ts` (4, Windows paths and layout
+  command), `HandoffGit.test.ts` (3, spawns a missing `C:\Program Files\Git\ucrt64\bin\git.exe`), the `ws.test.ts`
+  snapshot-access timeout, `AgentContextBudget` (budget now reset to the measured 66573). `check:changed` also
+  fails `unused patches` (apps/docs peer dep) and `format` (other threads' untracked plans).
 
 ## Things not to do
 
