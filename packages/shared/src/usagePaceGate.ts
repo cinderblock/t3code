@@ -209,7 +209,7 @@ const WINDOW_TIE_RANK: Readonly<Record<ServerProviderUsageWindow["kind"], number
  * A cap is a share of the distance from even pace: +15 may spend 15% of what even pace has left,
  * -10 stays 10% under even pace. A lead that shrinks as the window runs out, unlike fixed points.
  */
-export function allowedPercentForCap(expectedPercent: number, capPercent: number): number {
+function allowedPercentForCap(expectedPercent: number, capPercent: number): number {
   const allowed =
     capPercent >= 0
       ? expectedPercent + (capPercent / 100) * (100 - expectedPercent)
