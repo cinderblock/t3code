@@ -133,7 +133,12 @@ describe("usagePaceGate", () => {
       nowMs: NOW,
       settings: DEFAULT_SETTINGS,
     });
-    expect(normal).toEqual({ status: "allow", reason: "under-pace", checkedAtMs: NOW - 60_000 });
+    expect(normal).toEqual({
+      status: "allow",
+      reason: "under-pace",
+      checkedAtMs: NOW - 60_000,
+      headroomPercent: 5,
+    });
   });
 
   it("holds normal priority when either window exceeds expected + 10%", () => {

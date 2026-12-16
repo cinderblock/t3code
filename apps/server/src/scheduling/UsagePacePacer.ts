@@ -29,6 +29,11 @@ const USAGE_PACE_REFRESH_MIN_INTERVAL_MS = 60_000;
 /** Periodic refresh cadence while holding messages over pace with no client polling. */
 const USAGE_PACE_OVER_PACE_POLL_MS = 5 * 60_000;
 const PRIORITY_YIELD_MS = 5_000;
+/**
+ * Within this many points of the cap, readings can't yet show what running work will spend, so
+ * the next start waits for it to finish instead of for the cooldown timer.
+ */
+const NEAR_CAP_HEADROOM_PERCENT = 2;
 // Drops a source's waiting priority if it stops reporting, preventing deadlock.
 const WAITING_TTL_MS = 60_000;
 
@@ -95,7 +100,8 @@ interface PacerState {
 /**
  * Gates queued messages and usage-limit auto-resumes against each thread priority's usage-pace
  * cap, spacing starts per provider account with a 5-minute cooldown (or early release once all
- * active runs on that account finish) and requiring a fresh usage reading before the next start.
+ * active runs on that account finish; near the cap, only that) and requiring a fresh usage
+ * reading before the next start.
  */
 export class UsagePacePacer extends Context.Service<
   UsagePacePacer,
@@ -288,12 +294,15 @@ const makeWithActivity = Effect.fnUntraced(function* (
         activity.activeCount === 0 &&
         activity.latestCompletedAtMs !== null &&
         activity.latestCompletedAtMs >= existing.lastStartAtMs;
-      const cooldownSatisfied = nowMs >= cooldownEndsAtMs || allRunsSettled;
+      const nearCap = decision.headroomPercent < NEAR_CAP_HEADROOM_PERCENT;
+      const cooldownSatisfied = allRunsSettled || (!nearCap && nowMs >= cooldownEndsAtMs);
       if (!cooldownSatisfied) {
         return {
           acquired: false,
           reason: "cooldown",
-          nextCheckAtMs: cooldownEndsAtMs,
+          nextCheckAtMs: nearCap
+            ? Math.max(cooldownEndsAtMs, nowMs + USAGE_PACE_REFRESH_MIN_INTERVAL_MS)
+            : cooldownEndsAtMs,
           accountKey,
         } satisfies UsagePaceSlot;
       }

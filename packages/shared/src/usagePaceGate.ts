@@ -48,6 +48,8 @@ export type UsagePaceGateDecision =
       readonly status: "allow";
       readonly reason: "under-pace";
       readonly checkedAtMs: number;
+      /** Points left before the tightest gated window reaches its cap. */
+      readonly headroomPercent: number;
     }
   | {
       readonly status: "hold";
@@ -242,6 +244,7 @@ export function evaluateUsagePaceGate(input: {
   }
 
   let worst: { readonly window: UsagePaceBlockingWindow; readonly excess: number } | null = null;
+  let headroomPercent = 100;
   for (const window of windows) {
     const resetMs = window.resetsAt === undefined ? Number.NaN : Date.parse(window.resetsAt);
     // A snapshot taken before the window's reset time cannot prove post-reset headroom.
@@ -255,7 +258,10 @@ export function evaluateUsagePaceGate(input: {
     const expectedPercent = elapsed === null ? 100 : elapsed * 100;
     const allowedPercent = Math.max(0, Math.min(100, expectedPercent + capPercent));
     const exceeded = window.usedPercent >= 100 || window.usedPercent > expectedPercent + capPercent;
-    if (!exceeded) continue;
+    if (!exceeded) {
+      headroomPercent = Math.min(headroomPercent, allowedPercent - window.usedPercent);
+      continue;
+    }
     const excess = window.usedPercent - (expectedPercent + capPercent);
     const candidate: UsagePaceBlockingWindow = {
       id: window.id,
@@ -281,5 +287,5 @@ export function evaluateUsagePaceGate(input: {
       blockingWindow: worst.window,
     };
   }
-  return { status: "allow", reason: "under-pace", checkedAtMs };
+  return { status: "allow", reason: "under-pace", checkedAtMs, headroomPercent };
 }

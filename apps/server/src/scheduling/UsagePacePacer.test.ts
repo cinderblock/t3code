@@ -209,6 +209,44 @@ it.effect("releases early when all runs finish and a fresh post-completion usage
   }),
 );
 
+it.effect("near the cap, waits for running work to finish rather than for the cooldown", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(START_MS);
+    const providers = yield* Ref.make<ReadonlyArray<ServerProvider>>([
+      makeProvider(makeLimits(START_MS - 30_000, 59, 20)),
+    ]);
+    const activity = yield* Ref.make<UsagePacePacer.AccountRunActivity>({
+      activeCount: 1,
+      latestCompletedAtMs: null,
+    });
+    const refreshes = yield* Ref.make(0);
+
+    yield* Effect.gen(function* () {
+      const pacer = yield* UsagePacePacer.UsagePacePacer;
+      const acquire = pacer.tryAcquire({
+        source: "queued-messages",
+        instanceId: INSTANCE_ID,
+        priority: 0,
+      });
+      assert.isTrue((yield* acquire).acquired);
+
+      // Cooldown over and a fresh reading under the cap, but within 2 points of it.
+      yield* TestClock.adjust("5 minutes");
+      yield* Ref.set(providers, [makeProvider(makeLimits(START_MS + 5 * 60_000, 61, 20))]);
+      const nearCap = yield* acquire;
+      assert.isFalse(nearCap.acquired);
+      if (!nearCap.acquired) {
+        assert.strictEqual(nearCap.reason, "cooldown");
+      }
+
+      yield* TestClock.adjust("1 minute");
+      yield* Ref.set(activity, { activeCount: 0, latestCompletedAtMs: START_MS + 5.5 * 60_000 });
+      yield* Ref.set(providers, [makeProvider(makeLimits(START_MS + 6 * 60_000, 61, 20))]);
+      assert.isTrue((yield* acquire).acquired);
+    }).pipe(Effect.provide(makeHarness({ providers, activity, refreshes })));
+  }),
+);
+
 it.effect("never releases on probe failure and restores state when a slot is released", () =>
   Effect.gen(function* () {
     yield* TestClock.setTime(START_MS);

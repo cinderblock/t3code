@@ -127,6 +127,32 @@ export function carryUsageRestarts(
   return changed ? { ...next, windows } : next;
 }
 
+/** Below this, a same-reset drop is two sources rounding differently, not usage coming back. */
+const ROUNDING_DIP_MAX = 2;
+
+/**
+ * Keeps the higher reading when a window dips slightly under the same reset. Claude's stream
+ * events read a point under its usage probe, and alternating them let the pace gate start work
+ * on the lower one. Returns `next` when nothing changed.
+ */
+export function holdUsageRoundingDips(
+  previous: ServerProviderUsageLimits | undefined,
+  next: ServerProviderUsageLimits,
+): ServerProviderUsageLimits {
+  if (previous === undefined || previous === next) return next;
+  const before = new Map(previous.windows.map((window) => [window.id, window] as const));
+  let changed = false;
+  const windows = next.windows.map((window) => {
+    const prior = before.get(window.id);
+    if (prior === undefined || !sameReset(prior, window)) return window;
+    const dip = prior.usedPercent - window.usedPercent;
+    if (dip <= 0 || dip >= ROUNDING_DIP_MAX) return window;
+    changed = true;
+    return { ...window, usedPercent: prior.usedPercent };
+  });
+  return changed ? { ...next, windows } : next;
+}
+
 function usageWindowEquals(a: ServerProviderUsageWindow, b: ServerProviderUsageWindow): boolean {
   return (
     a.id === b.id &&

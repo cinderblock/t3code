@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   applyUsageLimitsUpdate,
   carryUsageRestarts,
+  holdUsageRoundingDips,
   resolveUsageLimitsAfterProbe,
 } from "./usageLimits.ts";
 
@@ -160,5 +161,28 @@ describe("carryUsageRestarts", () => {
   it("ignores a partial drop, such as another account's read", () => {
     const next = limits("2026-11-14T04:05:00.000Z", 40);
     expect(carryUsageRestarts(limits("2026-11-14T04:00:00.000Z", 80), next)).toBe(next);
+  });
+});
+
+describe("holdUsageRoundingDips", () => {
+  const limits = (usedPercent: number, resetsAt = "2026-12-18T10:00:00.000Z") => ({
+    checkedAt: "2026-12-16T16:34:53.307Z",
+    windows: [{ ...weekly, usedPercent, resetsAt }],
+  });
+
+  it("keeps the higher of two sources a point apart under the same reset", () => {
+    const held = holdUsageRoundingDips(limits(86, "2026-12-18T09:59:59.914Z"), limits(85));
+    expect(held.windows[0]?.usedPercent).toBe(86);
+  });
+
+  it("passes rises, resets, account switches, and rollovers through", () => {
+    for (const [before, next] of [
+      [limits(85), limits(86)],
+      [limits(100), limits(0)],
+      [limits(73), limits(33)],
+      [limits(86), limits(85, "2026-12-25T10:00:00.000Z")],
+    ] as const) {
+      expect(holdUsageRoundingDips(before, next)).toBe(next);
+    }
   });
 });

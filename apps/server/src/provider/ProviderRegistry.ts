@@ -33,7 +33,10 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
-import { carryUsageRestarts } from "@t3tools/provider-core/server/usageLimits";
+import {
+  carryUsageRestarts,
+  holdUsageRoundingDips,
+} from "@t3tools/provider-core/server/usageLimits";
 import * as ModelManifest from "./ModelManifest.ts";
 import { applyProviderCompatibility } from "./providerCompatibility.ts";
 import * as ServerConfig from "../config.ts";
@@ -453,9 +456,12 @@ export const mergeProviderSnapshot = (
     models,
     ...(nextProvider.usageLimits !== undefined
       ? {
-          usageLimits: carryUsageRestarts(
+          usageLimits: holdUsageRoundingDips(
             previousProvider.usageLimits,
-            carryUsageRestarts(usageBaseline, nextProvider.usageLimits),
+            carryUsageRestarts(
+              previousProvider.usageLimits,
+              carryUsageRestarts(usageBaseline, nextProvider.usageLimits),
+            ),
           ),
         }
       : {}),
