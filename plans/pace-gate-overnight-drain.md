@@ -35,7 +35,14 @@ Data: read-only queries on `~/.t3/userdata/statev2.sqlite` (`fork_queued_message
 
 ## Decisions already made (don't re-ask)
 
-- User chose: fix both defects; keep the normal cap at +10 (2026-12-16).
+- User chose: fix both defects (2026-12-16).
+- User, 2026-12-16 noon: no fixed 10-point lead. The lead is proportional, "15% closer to 0":
+  normal may spend 15% of what even pace has left. Read as
+  `allowed = target + cap% × (100 − target)`; negative caps scale the target down. Caps and the
+  drain lead are runtime settings.
+- User: drain before a reset. Within the last 2 h of a weekly/monthly period, queued work may
+  spend everything left: the target is even pace shifted 2 h early (2/168 = 1.19 points for a
+  week), reaching 100% at 2 h before the reset.
 
 ## Fixes
 
@@ -47,8 +54,24 @@ Data: read-only queries on `~/.t3/userdata/statev2.sqlite` (`fork_queued_message
   Replayed against 12-16: the 6:34 AM start would have waited for Bad Apple (running until
   7:19 AM PST), and each later start for the account's running work.
 
+## Proportional caps and end-of-period drain
+
+- `allowedPercentForCap` in `packages/shared/src/usagePaceGate.ts`; target uses
+  `elapsedShare(now + drain)` for weekly/monthly windows only. A 2 h shift on a 5-hour window
+  would be 40% of it, so session windows keep plain pace.
+- Settings: `usagePaceCaps.normal` default 10 → 15 (now a share, not points);
+  `usagePaceDrainMinutes` (default 120, 0 = off), web Settings → Threads → Usage limits as a
+  segmented control (Off, 1 h, 2 h, 4 h, 8 h). Mobile exposes only the gate on/off switch, as before.
+- At 2026-12-16 9:22 AM PST (weekly 86%, 75.8% elapsed): old cap allowed 85.8%, new allows
+  80.5%. If usage stays at 86%, normal-priority queued work holds until about 8:20 PM PST
+  tonight (12-17 04:18Z).
+
 ## Progress
 
 - [x] Investigation
 - [x] Fixes + tests (`usageLimits`, `usagePaceGate`, `UsagePacePacer`; pace queue suites pass)
-- [x] Commit, push (`da952284ff`), restart-when-idle launched 2026-12-16 10:21 AM PST (it builds)
+- [x] Commit, push (`da952284ff`); restart-when-idle at 10:21 AM PST exited: a stuck watcher
+      from 2026-12-13 (PID 35092, launcher 39352) holds its lock. Noook runs `6eb256f3d3`.
+- [x] Proportional caps + drain lead + settings + tests + translations
+- [ ] Commit, push, look at the Settings row in a real client
+- [ ] Unstick the watcher (asked) and relaunch noook
