@@ -1,5 +1,6 @@
 import {
   DEFAULT_USAGE_PACE_CAPS,
+  DEFAULT_USAGE_PACE_DRAIN_MINUTES,
   type ProviderDriverKind,
   type ProviderInstanceId,
   type ServerProvider,
@@ -28,6 +29,7 @@ export const USAGE_PACE_MAX_AGE_MS = 30 * 60_000;
 export interface UsagePaceSettings {
   readonly usagePaceGateEnabled?: boolean | undefined;
   readonly usagePaceCaps?: UsagePaceCaps | undefined;
+  readonly usagePaceDrainMinutes?: number | undefined;
 }
 
 export interface UsagePaceBlockingWindow {
@@ -203,6 +205,18 @@ const WINDOW_TIE_RANK: Readonly<Record<ServerProviderUsageWindow["kind"], number
   other: 0,
 };
 
+/**
+ * A cap is a share of the distance from even pace: +15 may spend 15% of what even pace has left,
+ * -10 stays 10% under even pace. A lead that shrinks as the window runs out, unlike fixed points.
+ */
+export function allowedPercentForCap(expectedPercent: number, capPercent: number): number {
+  const allowed =
+    capPercent >= 0
+      ? expectedPercent + (capPercent / 100) * (100 - expectedPercent)
+      : expectedPercent * (1 + capPercent / 100);
+  return Math.max(0, Math.min(100, allowed));
+}
+
 export function evaluateUsagePaceGate(input: {
   readonly providers: ReadonlyArray<ServerProvider>;
   readonly instanceId: string | null | undefined;
@@ -243,6 +257,8 @@ export function evaluateUsagePaceGate(input: {
     return { status: "hold", reason: "usage-stale", capPercent };
   }
 
+  const drainMs =
+    (input.settings?.usagePaceDrainMinutes ?? DEFAULT_USAGE_PACE_DRAIN_MINUTES) * 60_000;
   let worst: { readonly window: UsagePaceBlockingWindow; readonly excess: number } | null = null;
   let headroomPercent = 100;
   for (const window of windows) {
@@ -254,15 +270,19 @@ export function evaluateUsagePaceGate(input: {
     if (window.usedPercent === 0 && window.resetsAt === undefined) {
       continue;
     }
-    const elapsed = elapsedShare(window, input.nowMs, input.pace);
+    const elapsed = elapsedShare(
+      window,
+      window.kind === "session" ? input.nowMs : input.nowMs + drainMs,
+      input.pace,
+    );
     const expectedPercent = elapsed === null ? 100 : elapsed * 100;
-    const allowedPercent = Math.max(0, Math.min(100, expectedPercent + capPercent));
-    const exceeded = window.usedPercent >= 100 || window.usedPercent > expectedPercent + capPercent;
+    const allowedPercent = allowedPercentForCap(expectedPercent, capPercent);
+    const exceeded = window.usedPercent >= 100 || window.usedPercent > allowedPercent;
     if (!exceeded) {
       headroomPercent = Math.min(headroomPercent, allowedPercent - window.usedPercent);
       continue;
     }
-    const excess = window.usedPercent - (expectedPercent + capPercent);
+    const excess = window.usedPercent - allowedPercent;
     const candidate: UsagePaceBlockingWindow = {
       id: window.id,
       kind: window.kind,

@@ -1,8 +1,4 @@
-import {
-  DEFAULT_USAGE_PACE_CAPS,
-  type ProviderInstanceId,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { type ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
 import {
   evaluateUsagePaceGate,
   paceCapForPriority,
@@ -222,17 +218,9 @@ const makeWithActivity = Effect.fnUntraced(function* (
   );
 
   const tryAcquire: UsagePacePacer["Service"]["tryAcquire"] = Effect.fnUntraced(function* (input) {
+    // Unreadable settings gate on the defaults.
     const paceSettings = yield* settingsService.getSettings.pipe(
-      Effect.map((serverSettings) => ({
-        usagePaceGateEnabled: serverSettings.usagePaceGateEnabled ?? true,
-        usagePaceCaps: serverSettings.usagePaceCaps ?? DEFAULT_USAGE_PACE_CAPS,
-      })),
-      Effect.catchCause(() =>
-        Effect.succeed({
-          usagePaceGateEnabled: true,
-          usagePaceCaps: DEFAULT_USAGE_PACE_CAPS,
-        }),
-      ),
+      Effect.catchCause(() => Effect.undefined),
     );
     if (paceCapForPriority(input.priority, paceSettings) === null) {
       return { acquired: true, token: null, accountKey: null } satisfies UsagePaceSlot;

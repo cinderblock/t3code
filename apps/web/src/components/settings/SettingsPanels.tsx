@@ -103,6 +103,7 @@ import { DraftInput } from "../ui/draft-input";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -167,6 +168,8 @@ const SIDEBAR_INBOX_SORT_DIRECTION_LABELS: Record<SidebarInboxSortDirection, str
   newest_first: msg("Newest first"),
 };
 const isSidebarInboxSortDirection = Schema.is(SidebarInboxSortDirection);
+const USAGE_PACE_DRAIN_OPTIONS: ReadonlyArray<number> = [0, 60, 120, 240, 480];
+
 const INBOX_ORDER_GROUPS = [
   { group: "high", searchId: "inbox-order-high", label: msg("high priority") },
   { group: "normal", searchId: "inbox-order-normal", label: msg("normal priority") },
@@ -613,6 +616,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(!Equal.equals(settings.usagePaceCaps, DEFAULT_UNIFIED_SETTINGS.usagePaceCaps)
       ? [gt`Usage pace allowances`]
       : []),
+    ...(settings.usagePaceDrainMinutes !== DEFAULT_UNIFIED_SETTINGS.usagePaceDrainMinutes
+      ? [gt`Spend leftover usage before reset`]
+      : []),
     ...(!sameSnoozePresets(settings.snoozePresets, DEFAULT_UNIFIED_SETTINGS.snoozePresets)
       ? [gt`Snooze options`]
       : []),
@@ -815,6 +821,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       snoozeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads,
       usagePaceGateEnabled: DEFAULT_UNIFIED_SETTINGS.usagePaceGateEnabled,
       usagePaceCaps: DEFAULT_UNIFIED_SETTINGS.usagePaceCaps,
+      usagePaceDrainMinutes: DEFAULT_UNIFIED_SETTINGS.usagePaceDrainMinutes,
       snoozePresets: DEFAULT_UNIFIED_SETTINGS.snoozePresets,
       responseStreamingMode: DEFAULT_UNIFIED_SETTINGS.responseStreamingMode,
       enableProviderUpdateChecks: DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks,
@@ -2450,7 +2457,7 @@ export function ThreadsSettingsPanel() {
                   key={group}
                   serverScoped
                   {...setting(searchId)}
-                  description={gt`Maximum usage ahead of even pace allowed before ${{ label: label.toLowerCase() }} threads queue.`}
+                  description={gt`How far ahead of even pace ${{ label: label.toLowerCase() }} threads may run before they queue, as a share of the usage even pace still has left.`}
                   settingKeys={["usagePaceCaps"]}
                   resetAction={
                     cap !== defaultCap ? (
@@ -2498,6 +2505,46 @@ export function ThreadsSettingsPanel() {
               );
             })
           : null}
+        {settings.usagePaceGateEnabled ? (
+          <SettingsRow
+            serverScoped
+            {...setting("usage-pace-drain")}
+            description={gt`Before a weekly or monthly limit resets, let queued threads spend what is left. Pace counts toward the reset this much early.`}
+            settingKeys={["usagePaceDrainMinutes"]}
+            resetAction={
+              settings.usagePaceDrainMinutes !== DEFAULT_UNIFIED_SETTINGS.usagePaceDrainMinutes ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset leftover usage spending to default`}
+                  onClick={() =>
+                    updateSettings({
+                      usagePaceDrainMinutes: DEFAULT_UNIFIED_SETTINGS.usagePaceDrainMinutes,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <ToggleGroup
+                aria-label={gt`Spend leftover usage before reset`}
+                value={[String(settings.usagePaceDrainMinutes)]}
+                onValueChange={(next) => {
+                  const minutes = Number(next[0]);
+                  if (USAGE_PACE_DRAIN_OPTIONS.includes(minutes)) {
+                    updateSettings({ usagePaceDrainMinutes: minutes });
+                  }
+                }}
+              >
+                {USAGE_PACE_DRAIN_OPTIONS.map((minutes) => (
+                  <Toggle key={minutes} value={String(minutes)}>
+                    {minutes === 0
+                      ? gt({ context: "leftover usage spending: disabled" })`Off`
+                      : gt`${{ hours: minutes / 60 }} h`}
+                  </Toggle>
+                ))}
+              </ToggleGroup>
+            }
+          />
+        ) : null}
       </SettingsSection>
 
       {hasServerTargets ? (

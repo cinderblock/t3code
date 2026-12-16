@@ -3,7 +3,6 @@ import { evaluateUsagePaceGate } from "@t3tools/shared/usagePaceGate";
 import { appendUserInputAttachmentPaths } from "../provider/userInputAttachments.ts";
 import {
   AuthProvidersManageScope,
-  DEFAULT_USAGE_PACE_CAPS,
   type ChatAttachment,
   type OrchestrationV2Command,
   type ProviderInstanceId,
@@ -147,17 +146,9 @@ const shouldHoldClientSendForUsagePace = Effect.fn(
   const providers = yield* maybeRegistry.value.getProviders.pipe(
     Effect.catchCause(() => Effect.succeed([])),
   );
+  // Unreadable settings gate on the defaults.
   const paceSettings = yield* maybeSettings.value.getSettings.pipe(
-    Effect.map((settings) => ({
-      usagePaceGateEnabled: settings.usagePaceGateEnabled ?? true,
-      usagePaceCaps: settings.usagePaceCaps ?? DEFAULT_USAGE_PACE_CAPS,
-    })),
-    Effect.catchCause(() =>
-      Effect.succeed({
-        usagePaceGateEnabled: true,
-        usagePaceCaps: DEFAULT_USAGE_PACE_CAPS,
-      }),
-    ),
+    Effect.catchCause(() => Effect.undefined),
   );
   const nowMs = yield* Clock.currentTimeMillis;
   const decision = evaluateUsagePaceGate({

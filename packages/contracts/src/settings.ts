@@ -121,11 +121,17 @@ export type UsagePaceCapPercent = typeof UsagePaceCapPercent.Type;
 
 export const UsagePaceCaps = Schema.Struct({
   high: Schema.NullOr(UsagePaceCapPercent).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
-  normal: Schema.NullOr(UsagePaceCapPercent).pipe(Schema.withDecodingDefault(Effect.succeed(10))),
+  normal: Schema.NullOr(UsagePaceCapPercent).pipe(Schema.withDecodingDefault(Effect.succeed(15))),
   low: Schema.NullOr(UsagePaceCapPercent).pipe(Schema.withDecodingDefault(Effect.succeed(0))),
 });
 export type UsagePaceCaps = typeof UsagePaceCaps.Type;
 export const DEFAULT_USAGE_PACE_CAPS: UsagePaceCaps = Schema.decodeSync(UsagePaceCaps)({});
+
+/** Minutes before a weekly or monthly reset by which queued work may spend everything left. */
+export const UsagePaceDrainMinutes = Schema.Int.check(
+  Schema.isBetween({ minimum: 0, maximum: 24 * 60 }),
+);
+export const DEFAULT_USAGE_PACE_DRAIN_MINUTES = 120;
 
 export const UsagePaceCapsPatch = Schema.Struct({
   high: Schema.optionalKey(Schema.NullOr(UsagePaceCapPercent)),
@@ -1640,6 +1646,9 @@ export const ServerSettings = Schema.Struct({
   usagePaceCaps: UsagePaceCaps.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_USAGE_PACE_CAPS)),
   ),
+  usagePaceDrainMinutes: UsagePaceDrainMinutes.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_USAGE_PACE_DRAIN_MINUTES)),
+  ),
   snoozePresets: SnoozePresetSettings.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SNOOZE_PRESETS)),
   ),
@@ -2390,6 +2399,7 @@ export const ServerSettingsPatch = Schema.Struct({
   snoozeLimitedThreads: Schema.optionalKey(Schema.Boolean),
   usagePaceGateEnabled: Schema.optionalKey(Schema.Boolean),
   usagePaceCaps: Schema.optionalKey(UsagePaceCapsPatch),
+  usagePaceDrainMinutes: Schema.optionalKey(UsagePaceDrainMinutes),
   snoozePresets: Schema.optionalKey(SnoozePresetSettings),
   hiddenThreadTags: Schema.optionalKey(Schema.Array(Schema.String)),
   hideTaggedThreads: Schema.optionalKey(Schema.Boolean),

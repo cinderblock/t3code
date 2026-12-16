@@ -7770,6 +7770,8 @@
   "0f653542ff9c0cae": [["serverLabel"], " の", ["action"]],
   "f8725d62bc72896d": "[情報] → [更新トラック] でトラックを切り替えます",
   "048a22fa4de22f96": "このサーバーを更新するには、そのマシンのデスクトップアプリを更新してください。",
+  "4149c740b390d8d5": "待機先のスレッドに接続できません",
+  "7851ad16a45f5645": [["title"], " に接続できません"],
   "1b8dc9e91be7bbb4": "別のスレッドを待機中",
   "f9fd3b166c5523ec": [["title"], " を待機中"],
   "8df5e79b235d946a": ["再生成しています… (", ["count"], ")"],
@@ -10654,6 +10656,7 @@
   "7d3236b870e25e39": "プロジェクト",
   "e6402dea03830559": "スレッド",
   "5d196fd83e3a4f70": "プロジェクトと同じ",
+  "f1a98f131e72cfba": "オフライン",
   "9de9a4576ec948ec": "対応済みまで",
   "42d0ecd7c55866b4": "完了まで",
   "2c999c1ef633010b": "対応済みまで待機に切り替え",
@@ -19327,6 +19330,7 @@
   "f969738f6417c716": "上限がリセットされるまでスヌーズ",
   "4fa838f00afd5f86": "Hold messages over usage pace",
   "6869b07da5d9e3a4": "Usage pace allowances",
+  "7591f1e2e4aeca51": "リセット前に残りの使用量を使い切る",
   "d5110e041bd41b25": "スヌーズのオプション",
   "ce4c1599719b5fd0": "折り返し",
   "50ae4184e50fc9f0": "入力欄のコンテキスト",
@@ -19488,13 +19492,16 @@
   "4001477261295127": "At pace (0%)",
   "3e591d0c8358101d": ["+", ["percent"], "% ahead"],
   "18e15870656662b8": [["percent"], "% under"],
-  "6fb90ca486c77050": [
-    "Maximum usage ahead of even pace allowed before ",
+  "02a9447b6cfc368b": [
     ["label"],
-    " threads queue."
+    "のスレッドが待機する前に均等ペースをどれだけ上回れるか。均等ペースで残っている量に対する割合です。"
   ],
   "2aaed55f16fe2392": ["Reset ", ["label"], " pace allowance to default"],
   "4005782d882c193a": ["Usage pace allowance for ", ["label"]],
+  "b761ad2e4937e176": "週単位または月単位の上限がリセットされる前に、待機中のスレッドが残りを使えるようにします。ペースはこの時間だけ早くリセットに達します。",
+  "baa940ef4bb48b08": "残りの使用量の消化をデフォルトに戻す",
+  "71e072d233a66a6a": "オフ",
+  "b6ea58668f6f63ae": [["hours"], "時間"],
   "c3f360650bc87130": "自動で対応済みにする",
   "228fbe1ed8abbc08": "プルリクエストがマージされたらスレッドを対応済みにします。クローズされたプルリクエストは引き続き自動的に対応済みになります。",
   "044afcb0ca6a65e0": "「マージ時に自動で対応済みにする」をデフォルトにリセット",
@@ -19825,6 +19832,7 @@
   "1d2084ee77ca4012": "usage pace quota priority normal cap allowance",
   "49fbea5a183c3395": "Low-priority pace allowance",
   "72c86b90058ffbac": "usage pace quota priority low cap allowance",
+  "41a7b9fee3855ff5": "使用量 ペース クォータ 使い切る 残り 週 月 リセット 終了",
   "cac7d70a0cd22347": "非表示 折りたたみ 実行中 監視中 スレッド 受信トレイ サイドバー 棚 作業中 working",
   "0d0e463ae7aa21b8": "queued scheduled send later message waiting shelf sidebar idle reset キュー 予定 後で送信 メッセージ 待機 サイドバー アイドル リセット",
   "5882af669da31b00": "focus mode label work personal priority urgent distraction sidebar フォーカス モード ラベル 仕事 個人 優先度 緊急 サイドバー",
@@ -23024,8 +23032,5 @@
   "8a7fde7c3ead39fc": "レビューガイドの準備ができました",
   "6d7f7e9d1c304fbf": "レビューガイドの作成に失敗しました",
   "3c0251c48f1b09b1": "ガイドを開く",
-  "f105ebba00bd4f07": "レビューガイドを開始できませんでした",
-  "4149c740b390d8d5": "待機先のスレッドに接続できません",
-  "7851ad16a45f5645": [["title"], " に接続できません"],
-  "f1a98f131e72cfba": "オフライン"
+  "f105ebba00bd4f07": "レビューガイドを開始できませんでした"
 }

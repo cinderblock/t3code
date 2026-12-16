@@ -61,20 +61,22 @@ function makeProvider(overrides: {
   } as unknown as ServerProvider;
 }
 
+// No drain lead, so even pace is exactly elapsed time in these cases.
 const DEFAULT_SETTINGS = {
   usagePaceGateEnabled: true,
   usagePaceCaps: DEFAULT_USAGE_PACE_CAPS,
+  usagePaceDrainMinutes: 0,
 };
 
 describe("usagePaceGate", () => {
-  it("maps priorities to groups and default caps (high=unlimited, normal=+10%, low=0%)", () => {
+  it("maps priorities to groups and default caps (high=unlimited, normal=+15%, low=0%)", () => {
     expect(priorityGroupForPace(1)).toBe("high");
     expect(priorityGroupForPace(null)).toBe("normal");
     expect(priorityGroupForPace(0)).toBe("normal");
     expect(priorityGroupForPace(-1)).toBe("low");
 
     expect(paceCapForPriority(1, DEFAULT_SETTINGS)).toBeNull();
-    expect(paceCapForPriority(null, DEFAULT_SETTINGS)).toBe(10);
+    expect(paceCapForPriority(null, DEFAULT_SETTINGS)).toBe(15);
     expect(paceCapForPriority(-1, DEFAULT_SETTINGS)).toBe(0);
     expect(paceCapForPriority(-1, { ...DEFAULT_SETTINGS, usagePaceGateEnabled: false })).toBeNull();
   });
@@ -125,7 +127,7 @@ describe("usagePaceGate", () => {
       expect(low.blockingWindow.allowedPercent).toBeCloseTo(50);
     }
 
-    // Normal (+10% cap): allowed because 55% <= 60% and 40% <= 60%.
+    // Normal (+15% of what pace has left): allowed because 55% and 40% <= 57.5%.
     const normal = evaluateUsagePaceGate({
       providers: [provider],
       instanceId: "claude-main",
@@ -137,11 +139,11 @@ describe("usagePaceGate", () => {
       status: "allow",
       reason: "under-pace",
       checkedAtMs: NOW - 60_000,
-      headroomPercent: 5,
+      headroomPercent: 2.5,
     });
   });
 
-  it("holds normal priority when either window exceeds expected + 10%", () => {
+  it("holds normal priority when either window exceeds its allowance", () => {
     const provider = makeProvider({
       usageLimits: {
         checkedAt: iso(NOW - 60_000),
@@ -161,8 +163,45 @@ describe("usagePaceGate", () => {
     expect(decision.status).toBe("hold");
     if (decision.status === "hold" && decision.reason === "over-pace") {
       expect(decision.blockingWindow.id).toBe("seven_day");
-      expect(decision.blockingWindow.allowedPercent).toBeCloseTo(60);
+      expect(decision.blockingWindow.allowedPercent).toBeCloseTo(57.5);
     }
+  });
+
+  it("narrows the lead toward the reset and spends what is left in the drain lead", () => {
+    const weekly = (usedPercent: number, resetsInMs: number) =>
+      makeProvider({
+        usageLimits: {
+          checkedAt: iso(NOW - 60_000),
+          windows: [
+            makeWindow({
+              id: "seven_day",
+              kind: "weekly",
+              usedPercent,
+              resetsAt: iso(NOW + resetsInMs),
+            }),
+          ],
+        },
+      });
+    const decide = (provider: ServerProvider, priority: number | null) =>
+      evaluateUsagePaceGate({
+        providers: [provider],
+        instanceId: "claude-main",
+        priority,
+        nowMs: NOW,
+        settings: { ...DEFAULT_SETTINGS, usagePaceDrainMinutes: 120 },
+      });
+
+    // A day out, even pace plus 2 h is 86.9%; normal may spend 15% of the 13.1% left.
+    const dayOut = decide(weekly(89, DAY), null);
+    expect(dayOut.status).toBe("hold");
+    if (dayOut.status === "hold" && dayOut.reason === "over-pace") {
+      expect(dayOut.blockingWindow.expectedPercent).toBeCloseTo((146 / 168) * 100);
+      expect(dayOut.blockingWindow.allowedPercent).toBeCloseTo(88.87, 1);
+    }
+
+    // Two hours out, everything left may be spent, even at low priority.
+    expect(decide(weekly(95, 2 * HOUR), -1)).toMatchObject({ status: "allow" });
+    expect(decide(weekly(100, 2 * HOUR), -1)).toMatchObject({ status: "hold" });
   });
 
   it("paces Antigravity Gemini and Claude/GPT models against their own pools", () => {

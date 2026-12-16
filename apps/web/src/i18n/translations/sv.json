@@ -8094,6 +8094,8 @@
   "0f653542ff9c0cae": [["action"], " för ", ["serverLabel"]],
   "f8725d62bc72896d": "Byt spår under Om → Uppdateringsspår",
   "048a22fa4de22f96": "Uppdatera skrivbordsappen på den datorn för att uppdatera den här servern.",
+  "4149c740b390d8d5": "Kan inte nå tråden den väntar på",
+  "7851ad16a45f5645": ["Kan inte nå ", ["title"]],
   "1b8dc9e91be7bbb4": "Väntar på en annan tråd",
   "f9fd3b166c5523ec": ["Väntar på ", ["title"]],
   "8df5e79b235d946a": ["Genererar om… (", ["count"], ")"],
@@ -11175,6 +11177,7 @@
   "7d3236b870e25e39": "Projekt",
   "e6402dea03830559": "Tråd",
   "5d196fd83e3a4f70": "Samma som projektet",
+  "f1a98f131e72cfba": "offline",
   "9de9a4576ec948ec": "tills avslutad",
   "42d0ecd7c55866b4": "tills klar",
   "2c999c1ef633010b": "Byt till att vänta tills den avslutats",
@@ -20133,6 +20136,7 @@
   "f969738f6417c716": "Snooza tills gränserna återställs",
   "4fa838f00afd5f86": "Hold messages over usage pace",
   "6869b07da5d9e3a4": "Usage pace allowances",
+  "7591f1e2e4aeca51": "Förbruka återstående användning före återställning",
   "d5110e041bd41b25": "Snooze-alternativ",
   "ce4c1599719b5fd0": "Radbrytning",
   "50ae4184e50fc9f0": "Kontext i inmatningsfältet",
@@ -20294,13 +20298,17 @@
   "4001477261295127": "At pace (0%)",
   "3e591d0c8358101d": ["+", ["percent"], "% ahead"],
   "18e15870656662b8": [["percent"], "% under"],
-  "6fb90ca486c77050": [
-    "Maximum usage ahead of even pace allowed before ",
+  "02a9447b6cfc368b": [
+    "Hur långt före jämn takt trådar med ",
     ["label"],
-    " threads queue."
+    " får ligga innan de köas, som andel av det jämn takt har kvar."
   ],
   "2aaed55f16fe2392": ["Reset ", ["label"], " pace allowance to default"],
   "4005782d882c193a": ["Usage pace allowance for ", ["label"]],
+  "b761ad2e4937e176": "Innan en vecko- eller månadsgräns återställs får köade trådar förbruka det som är kvar. Takten räknar mot återställningen så här mycket tidigare.",
+  "baa940ef4bb48b08": "Återställ förbrukning av återstående användning till standard",
+  "71e072d233a66a6a": "Av",
+  "b6ea58668f6f63ae": [["hours"], " h"],
   "c3f360650bc87130": "Markera som klar automatiskt",
   "228fbe1ed8abbc08": "Markera en tråd som klar när dess pull request mergas. Stängda pull requests markeras fortfarande som klara automatiskt.",
   "044afcb0ca6a65e0": "Återställ markera som klar automatiskt vid merge till standard",
@@ -20631,6 +20639,7 @@
   "1d2084ee77ca4012": "usage pace quota priority normal cap allowance",
   "49fbea5a183c3395": "Low-priority pace allowance",
   "72c86b90058ffbac": "usage pace quota priority low cap allowance",
+  "41a7b9fee3855ff5": "användning takt kvot förbruka kvar återstående vecka månad återställning slut",
   "cac7d70a0cd22347": "dölj fäll ihop pågående bevakning trådar inkorg sidofält hylla",
   "0d0e463ae7aa21b8": "köad schemalagd skicka senare meddelande väntar hylla sidofält inaktiv återställ",
   "5882af669da31b00": "fokusläge etikett jobb privat prioritet brådskande distraktion sidofält",
@@ -23915,8 +23924,5 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
-  "4149c740b390d8d5": "Kan inte nå tråden den väntar på",
-  "7851ad16a45f5645": ["Kan inte nå ", ["title"]],
-  "f1a98f131e72cfba": "offline"
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
 }

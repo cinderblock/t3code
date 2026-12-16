@@ -572,6 +572,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("usage pace quota priority low cap allowance")],
   },
   {
+    id: "usage-pace-drain",
+    title: msg("Spend leftover usage before reset"),
+    to: "/settings/threads",
+    searchTerms: [msg("usage pace quota drain leftover remaining weekly monthly reset end")],
+  },
+  {
     id: "working-shelf",
     title: msg("Working section"),
     to: "/settings/general",

@@ -7655,6 +7655,8 @@
   "0f653542ff9c0cae": [["serverLabel"], ": ", ["action"]],
   "f8725d62bc72896d": "정보 → 업데이트 트랙에서 트랙을 전환하세요",
   "048a22fa4de22f96": "이 서버를 업데이트하려면 해당 머신의 데스크톱 앱을 업데이트하세요.",
+  "4149c740b390d8d5": "기다리는 스레드에 연결할 수 없음",
+  "7851ad16a45f5645": [["title"], "에 연결할 수 없음"],
   "1b8dc9e91be7bbb4": "다른 스레드 대기 중",
   "f9fd3b166c5523ec": [["title"], " 대기 중"],
   "8df5e79b235d946a": ["다시 생성하는 중… (", ["count"], ")"],
@@ -10537,6 +10539,7 @@
   "7d3236b870e25e39": "프로젝트",
   "e6402dea03830559": "스레드",
   "5d196fd83e3a4f70": "프로젝트와 동일",
+  "f1a98f131e72cfba": "오프라인",
   "9de9a4576ec948ec": "정리될 때까지",
   "42d0ecd7c55866b4": "완료될 때까지",
   "2c999c1ef633010b": "정리될 때까지 대기로 전환",
@@ -19201,6 +19204,7 @@
   "f969738f6417c716": "한도가 초기화될 때까지 다시 알림",
   "4fa838f00afd5f86": "Hold messages over usage pace",
   "6869b07da5d9e3a4": "Usage pace allowances",
+  "7591f1e2e4aeca51": "초기화 전에 남은 사용량 소진",
   "d5110e041bd41b25": "다시 알림 옵션",
   "ce4c1599719b5fd0": "자동 줄 바꿈",
   "50ae4184e50fc9f0": "입력창 컨텍스트",
@@ -19362,13 +19366,16 @@
   "4001477261295127": "At pace (0%)",
   "3e591d0c8358101d": ["+", ["percent"], "% ahead"],
   "18e15870656662b8": [["percent"], "% under"],
-  "6fb90ca486c77050": [
-    "Maximum usage ahead of even pace allowed before ",
+  "02a9447b6cfc368b": [
     ["label"],
-    " threads queue."
+    " 스레드가 대기열에 들어가기 전에 균등 속도보다 얼마나 앞설 수 있는지입니다. 균등 속도에서 아직 남은 양에 대한 비율입니다."
   ],
   "2aaed55f16fe2392": ["Reset ", ["label"], " pace allowance to default"],
   "4005782d882c193a": ["Usage pace allowance for ", ["label"]],
+  "b761ad2e4937e176": "주간 또는 월간 한도가 초기화되기 전에 대기 중인 스레드가 남은 사용량을 쓰게 합니다. 속도는 이 시간만큼 일찍 초기화에 도달합니다.",
+  "baa940ef4bb48b08": "남은 사용량 소진을 기본값으로 재설정",
+  "71e072d233a66a6a": "끔",
+  "b6ea58668f6f63ae": [["hours"], "시간"],
   "c3f360650bc87130": "자동 정리",
   "228fbe1ed8abbc08": "풀 리퀘스트가 병합되면 스레드를 정리합니다. 닫힌 풀 리퀘스트는 계속 자동으로 정리됩니다.",
   "044afcb0ca6a65e0": "병합 시 자동 정리 기본값으로 재설정",
@@ -19699,6 +19706,7 @@
   "1d2084ee77ca4012": "usage pace quota priority normal cap allowance",
   "49fbea5a183c3395": "Low-priority pace allowance",
   "72c86b90058ffbac": "usage pace quota priority low cap allowance",
+  "41a7b9fee3855ff5": "사용량 속도 할당량 소진 남은 주간 월간 초기화 끝",
   "cac7d70a0cd22347": "숨기기 접기 실행 중 모니터링 스레드 인박스 사이드바 선반 작업 중",
   "0d0e463ae7aa21b8": "queued scheduled send later message waiting shelf sidebar idle reset 대기열 예약 나중에 보내기 메시지 대기 사이드바 유휴 초기화",
   "5882af669da31b00": "focus mode label work personal priority urgent distraction sidebar 포커스 모드 레이블 업무 개인 우선순위 긴급 방해 사이드바",
@@ -22859,8 +22867,5 @@
   "8a7fde7c3ead39fc": "검토 가이드 준비됨",
   "6d7f7e9d1c304fbf": "검토 가이드 실패",
   "3c0251c48f1b09b1": "가이드 열기",
-  "f105ebba00bd4f07": "검토 가이드를 시작할 수 없습니다",
-  "4149c740b390d8d5": "기다리는 스레드에 연결할 수 없음",
-  "7851ad16a45f5645": [["title"], "에 연결할 수 없음"],
-  "f1a98f131e72cfba": "오프라인"
+  "f105ebba00bd4f07": "검토 가이드를 시작할 수 없습니다"
 }
