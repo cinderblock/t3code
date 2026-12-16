@@ -45,7 +45,6 @@ $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $Database = Join-Path $env:USERPROFILE '.t3\userdata\statev2.sqlite'
 $LogPath = Join-Path $RunsRoot 'restart-when-idle.log'
-$LatestRun = Join-Path $RunsRoot 'latest.txt'
 New-Item -ItemType Directory -Force -Path (Split-Path $LogPath) | Out-Null
 
 function Write-Log {
@@ -101,8 +100,19 @@ while ($true) {
   Start-Sleep -Seconds $PollSeconds
 }
 
-function Get-LatestRun {
-  if (Test-Path $LatestRun) { (Get-Content $LatestRun -Raw).Trim() }
+# The run directory of the launcher this watcher started. latest.txt is no guide:
+# a launch started by hand meanwhile overwrites it, and its run never reports
+# ready, so a watcher following it waited forever and held the watcher lock.
+# The launcher's transcript header names its process id.
+function Get-LauncherRun {
+  param($Launcher)
+  $since = $Launcher.StartTime.AddSeconds(-2)
+  $header = "^Process ID: $($Launcher.Id)\s*$"
+  foreach ($dir in Get-ChildItem $RunsRoot -Directory -ErrorAction SilentlyContinue |
+      Where-Object { $_.CreationTime -ge $since } | Sort-Object Name) {
+    $head = Get-Content (Join-Path $dir.FullName 'launcher.log') -TotalCount 20 -ErrorAction SilentlyContinue
+    if ($head -match $header) { return $dir.FullName }
+  }
 }
 
 # Same identity as Get-T3Processes in start-t3.ps1.
@@ -121,7 +131,7 @@ function Start-Launcher {
       $launcher = Start-Process -PassThru -FilePath $shell -WindowStyle Hidden -ArgumentList @(
         '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'start-t3.ps1'), '-WaitForIdle'
       )
-      Write-Log "launcher started, pid $($launcher.Id); see $LatestRun for its run"
+      Write-Log "launcher started, pid $($launcher.Id); its run is the newest in $RunsRoot naming that pid"
       return $launcher
     } catch {
       Write-Log "WARN launcher did not start (attempt $attempt): $($_.Exception.Message)"
@@ -130,16 +140,16 @@ function Start-Launcher {
   }
 }
 
-# ready, slow (it printed its 5-minute warning) or failed. The launcher records
-# its run directory in latest.txt and every line it prints in that run's log.
+# ready, slow (it printed its 5-minute warning) or failed. The launcher writes
+# every line it prints to its run's launcher.log.
 function Wait-LaunchOutcome {
-  param($Launcher, [string]$PreviousRun)
+  param($Launcher)
   while ($true) {
     # Read before the log, so a last line written just before exiting is seen.
     $exited = $Launcher.HasExited
-    $run = Get-LatestRun
-    if ($run -and $run -ne $PreviousRun) {
-      $log = Get-Content (Join-Path $run 'launcher.log') -Raw -ErrorAction SilentlyContinue
+    if (-not $script:launchRun) { $script:launchRun = Get-LauncherRun $Launcher }
+    if ($script:launchRun) {
+      $log = Get-Content (Join-Path $script:launchRun 'launcher.log') -Raw -ErrorAction SilentlyContinue
       if ($log -match '(?m)^\s*ready\s+:') { return 'ready' }
       if ($log -match '(?m)^\s*SLOW\s+:') { return 'slow' }
     }
@@ -148,16 +158,15 @@ function Wait-LaunchOutcome {
   }
 }
 
-# A separate process, so the watcher can exit while the alert stays open. A run
-# no newer than the one before this launch belongs to an earlier launch.
+# A separate process, so the watcher can exit while the alert stays open.
 function Show-Failure {
-  param([string]$Message, [string]$PreviousRun, [switch]$AppDown)
-  $run = Get-LatestRun
+  param([string]$Message, [switch]$AppDown)
+  $run = $script:launchRun
   $arguments = @(
     '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden',
     '-File', "`"$(Join-Path $PSScriptRoot 't3-alert.ps1')`"", '-Message', "`"$Message`""
   )
-  if ($run -and $run -ne $PreviousRun) { $arguments += @('-RunDir', "`"$run`"") }
+  if ($run) { $arguments += @('-RunDir', "`"$run`"") }
   if ($AppDown) { $arguments += '-AppDown' }
   $alert = Start-Process -PassThru -FilePath $shell -ArgumentList $arguments
   Write-Log "ALERT $Message; alert pid $($alert.Id), details in $(Join-Path $RunsRoot 'relaunch-failed.txt')"
@@ -168,7 +177,7 @@ $shell = (Get-Process -Id $PID).Path
 $elevated = (New-Object Security.Principal.WindowsPrincipal ([Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole(
   [Security.Principal.WindowsBuiltInRole]::Administrator)
 foreach ($try in 1..2) {
-  $previousRun = Get-LatestRun
+  $script:launchRun = $null
   $launcher = Start-Launcher
   if (-not $launcher) {
     Write-Log 'gave up: the launcher would not start; nothing restarted'
@@ -180,24 +189,24 @@ foreach ($try in 1..2) {
     exit 0
   }
 
-  $outcome = Wait-LaunchOutcome $launcher $previousRun
+  $outcome = Wait-LaunchOutcome $launcher
   if ($outcome -eq 'ready') {
-    Write-Log "relaunched: backend answered, run $(Get-LatestRun)"
+    Write-Log "relaunched: backend answered, run $script:launchRun"
     exit 0
   }
   if ($outcome -eq 'slow') {
-    Show-Failure 'The backend has not answered after 5 minutes. The app may still come up.' $previousRun
+    Show-Failure 'The backend has not answered after 5 minutes. The app may still come up.'
     exit 1
   }
   # 0xC000013A: Ctrl+C reached the launcher's console, or the console was closed.
   $cause = if ($launcher.ExitCode -eq -1073741510) { ' Its console was closed or got Ctrl+C.' } else { '' }
-  Write-Log "launcher failed (exit $($launcher.ExitCode)), run $(Get-LatestRun)$cause"
+  Write-Log "launcher failed (exit $($launcher.ExitCode)), run $script:launchRun$cause"
   if (Test-T3Running) {
     Write-Log 'the running app is still up; not launching again'
-    Show-Failure "The relaunch failed, so the update was not applied.$cause" $previousRun
+    Show-Failure "The relaunch failed, so the update was not applied.$cause"
     exit 1
   }
   if ($try -eq 1) { Write-Log 'no app is running; launching once more' }
 }
-Show-Failure 'The launcher failed twice, and no T3 Code is running.' $previousRun -AppDown
+Show-Failure 'The launcher failed twice, and no T3 Code is running.' -AppDown
 exit 1
