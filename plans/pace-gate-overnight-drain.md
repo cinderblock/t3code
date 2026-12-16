@@ -73,5 +73,7 @@ Data: read-only queries on `~/.t3/userdata/statev2.sqlite` (`fork_queued_message
 - [x] Commit, push (`da952284ff`); restart-when-idle at 10:21 AM PST exited: a stuck watcher
       from 2026-12-13 (PID 35092, launcher 39352) holds its lock. Noook runs `6eb256f3d3`.
 - [x] Proportional caps + drain lead + settings + tests + translations
-- [ ] Commit, push, look at the Settings row in a real client
-- [ ] Unstick the watcher (asked) and relaunch noook
+- [x] Commit, push (`1ac7e2a33e`, `b7dd13c73b`), Settings row checked in a dev server
+- [x] Watcher fix `bcc0961257`: a hand launch (t3.vbs, 2026-12-13 5:33 PM PST) overwrote
+      latest.txt mid-relaunch; the watcher now finds its own launcher's run by PID. Stopped
+      35092/39352; new watcher PID 4952 started 2026-12-16 1:35 PM PST, relaunches when idle.
