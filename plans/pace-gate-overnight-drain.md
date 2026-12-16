@@ -51,4 +51,4 @@ Data: read-only queries on `~/.t3/userdata/statev2.sqlite` (`fork_queued_message
 
 - [x] Investigation
 - [x] Fixes + tests (`usageLimits`, `usagePaceGate`, `UsagePacePacer`; pace queue suites pass)
-- [ ] Commit, push, rebuild, restart when idle
+- [x] Commit, push (`da952284ff`), restart-when-idle launched 2026-12-16 10:21 AM PST (it builds)
