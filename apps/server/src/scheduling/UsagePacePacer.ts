@@ -1,9 +1,5 @@
 import { type ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
-import {
-  evaluateUsagePaceGate,
-  paceCapForPriority,
-  resolvePaceAccount,
-} from "@t3tools/shared/usagePaceGate";
+import { evaluateUsagePaceGate, resolvePaceAccount } from "@t3tools/shared/usagePaceGate";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -30,12 +26,16 @@ const PRIORITY_YIELD_MS = 5_000;
  * the next start waits for it to finish instead of for the cooldown timer.
  */
 const NEAR_CAP_HEADROOM_PERCENT = 2;
+/** Window for halting queued starts after an unrecovered account-level provider/transport failure. */
+const FAILURE_CIRCUIT_BREAKER_WINDOW_MS = 30 * 60_000;
 // Drops a source's waiting priority if it stops reporting, preventing deadlock.
 const WAITING_TTL_MS = 60_000;
 
 export interface AccountRunActivity {
   readonly activeCount: number;
   readonly latestCompletedAtMs: number | null;
+  /** Most recent account-level provider/transport failure when no run has succeeded since. */
+  readonly latestProviderFailureAtMs?: number | null | undefined;
 }
 
 export type ReadAccountRunActivity = (
@@ -47,6 +47,9 @@ export type UsagePaceDeferralReason =
   | "over-pace"
   | "usage-unavailable"
   | "usage-stale"
+  | "provider-unauthenticated"
+  | "provider-unavailable"
+  | "provider-error-backoff"
   | "cooldown"
   | "awaiting-fresh-usage"
   | "priority-yield";
@@ -118,13 +121,19 @@ export class UsagePacePacer extends Context.Service<
 const makeSqlActivityReader = (sql: SqlClient.SqlClient): ReadAccountRunActivity =>
   Effect.fnUntraced(function* (instanceIds, sinceMs) {
     if (instanceIds.length === 0) {
-      return { activeCount: 0, latestCompletedAtMs: null };
+      return { activeCount: 0, latestCompletedAtMs: null, latestProviderFailureAtMs: null };
     }
+    const nowMs = yield* Clock.currentTimeMillis;
     const sinceIso = DateTime.formatIso(DateTime.makeUnsafe(sinceMs));
+    const failureSinceIso = DateTime.formatIso(
+      DateTime.makeUnsafe(nowMs - FAILURE_CIRCUIT_BREAKER_WINDOW_MS),
+    );
     const read = Effect.gen(function* () {
       const rows = yield* sql<{
         readonly active_count: number;
         readonly latest_completed_at: string | null;
+        readonly latest_succeeded_at: string | null;
+        readonly latest_failed_at: string | null;
       }>`
         SELECT
           COALESCE(SUM(CASE
@@ -136,21 +145,71 @@ const makeSqlActivityReader = (sql: SqlClient.SqlClient): ReadAccountRunActivity
               AND completed_at >= ${sinceIso}
             THEN completed_at
             ELSE NULL
-          END) AS "latest_completed_at"
+          END) AS "latest_completed_at",
+          MAX(CASE
+            WHEN status = 'completed'
+              AND completed_at IS NOT NULL
+              AND completed_at >= ${failureSinceIso}
+            THEN completed_at
+            ELSE NULL
+          END) AS "latest_succeeded_at",
+          MAX(CASE
+            WHEN status = 'failed'
+              AND completed_at IS NOT NULL
+              AND completed_at >= ${failureSinceIso}
+            THEN completed_at
+            ELSE NULL
+          END) AS "latest_failed_at"
         FROM orchestration_v2_projection_runs
         WHERE ${sql.in("provider_instance_id", [...instanceIds])}
       `;
       const activeCount = Number(rows[0]?.active_count ?? 0);
       const latestRaw = rows[0]?.latest_completed_at ?? null;
       const latestParsed = latestRaw === null ? Number.NaN : Date.parse(latestRaw);
+      const latestSucceededRaw = rows[0]?.latest_succeeded_at ?? null;
+      const latestSucceededMs =
+        latestSucceededRaw === null ? Number.NaN : Date.parse(latestSucceededRaw);
+      const latestFailedRaw = rows[0]?.latest_failed_at ?? null;
+      const latestFailedMs = latestFailedRaw === null ? Number.NaN : Date.parse(latestFailedRaw);
+      let latestProviderFailureAtMs: number | null = null;
+      if (
+        latestFailedRaw !== null &&
+        Number.isFinite(latestFailedMs) &&
+        (!Number.isFinite(latestSucceededMs) || latestFailedMs > latestSucceededMs)
+      ) {
+        const failureRows = yield* sql<{ readonly hit: number }>`
+          SELECT 1 AS "hit"
+          FROM orchestration_v2_projection_runs r
+          JOIN orchestration_v2_projection_turn_items ti
+            ON ti.thread_id = r.thread_id
+            AND ti.run_id = r.run_id
+            AND ti.type = 'error'
+          WHERE ${sql.in("r.provider_instance_id", [...instanceIds])}
+            AND r.status = 'failed'
+            AND r.completed_at = ${latestFailedRaw}
+            AND json_valid(ti.payload_json)
+            AND json_extract(ti.payload_json, '$.failure.class') IN ('provider_error', 'transport_error')
+          LIMIT 1
+        `;
+        if (failureRows.length > 0) {
+          latestProviderFailureAtMs = latestFailedMs;
+        }
+      }
       return {
         activeCount,
         latestCompletedAtMs: Number.isFinite(latestParsed) ? latestParsed : null,
+        latestProviderFailureAtMs,
       };
     });
     // Conservatively assume a run is active on SQL error so a failed read never skips cooldown.
     return yield* read.pipe(
-      Effect.catchCause(() => Effect.succeed({ activeCount: 1, latestCompletedAtMs: null })),
+      Effect.catchCause(() =>
+        Effect.succeed({
+          activeCount: 1,
+          latestCompletedAtMs: null,
+          latestProviderFailureAtMs: null,
+        }),
+      ),
     );
   });
 
@@ -178,6 +237,8 @@ const makeWithActivity = Effect.fnUntraced(function* (
   });
   const refreshing = new Set<string>();
   const refreshRequestedAt = new Map<string, number>();
+  const refreshingProvider = new Set<string>();
+  const providerRefreshRequestedAt = new Map<string, number>();
 
   const maybeRefreshInstance = Effect.fnUntraced(function* (
     instanceId: ProviderInstanceId,
@@ -193,6 +254,25 @@ const makeWithActivity = Effect.fnUntraced(function* (
     yield* Effect.suspend(() => providerRegistry.refreshUsageLimits(instanceId)).pipe(
       Effect.ignoreCause,
       Effect.ensuring(Effect.sync(() => refreshing.delete(instanceId))),
+      Effect.forkIn(scope),
+      Effect.asVoid,
+    );
+  });
+
+  // `refreshUsageLimits` skips unauthenticated providers; full status refresh detects CLI sign-in.
+  const maybeRefreshProviderStatus = Effect.fnUntraced(function* (
+    instanceId: ProviderInstanceId,
+    nowMs: number,
+    minIntervalMs: number,
+  ) {
+    if (refreshingProvider.has(instanceId)) return;
+    const lastMs = providerRefreshRequestedAt.get(instanceId) ?? 0;
+    if (nowMs - lastMs < minIntervalMs) return;
+    refreshingProvider.add(instanceId);
+    providerRefreshRequestedAt.set(instanceId, nowMs);
+    yield* Effect.suspend(() => providerRegistry.refreshInstance(instanceId)).pipe(
+      Effect.ignoreCause,
+      Effect.ensuring(Effect.sync(() => refreshingProvider.delete(instanceId))),
       Effect.forkIn(scope),
       Effect.asVoid,
     );
@@ -222,9 +302,6 @@ const makeWithActivity = Effect.fnUntraced(function* (
     const paceSettings = yield* settingsService.getSettings.pipe(
       Effect.catchCause(() => Effect.undefined),
     );
-    if (paceCapForPriority(input.priority, paceSettings) === null) {
-      return { acquired: true, token: null, accountKey: null } satisfies UsagePaceSlot;
-    }
     const providers: ReadonlyArray<ServerProvider> = yield* providerRegistry.getProviders;
     const nowMs = yield* Clock.currentTimeMillis;
     const account = resolvePaceAccount(providers, input.instanceId);
@@ -236,14 +313,25 @@ const makeWithActivity = Effect.fnUntraced(function* (
       nowMs,
       settings: paceSettings,
     });
-    if (decision.status === "allow" && decision.reason !== "under-pace") {
-      return {
-        acquired: true,
-        token: null,
-        accountKey: account?.accountKey ?? null,
-      } satisfies UsagePaceSlot;
-    }
     if (decision.status === "hold") {
+      if (
+        decision.reason === "provider-unauthenticated" ||
+        decision.reason === "provider-unavailable"
+      ) {
+        if (input.instanceId !== undefined) {
+          yield* maybeRefreshProviderStatus(
+            input.instanceId,
+            nowMs,
+            USAGE_PACE_REFRESH_MIN_INTERVAL_MS,
+          );
+        }
+        return {
+          acquired: false,
+          reason: decision.reason,
+          nextCheckAtMs: nowMs + USAGE_PACE_REFRESH_MIN_INTERVAL_MS,
+          accountKey: account?.accountKey ?? null,
+        } satisfies UsagePaceSlot;
+      }
       const checkedMs =
         account?.limits?.checkedAt !== undefined ? Date.parse(account.limits.checkedAt) : NaN;
       const lastCheckedMs = Number.isFinite(checkedMs) ? checkedMs : null;
@@ -266,18 +354,62 @@ const makeWithActivity = Effect.fnUntraced(function* (
       } satisfies UsagePaceSlot;
     }
 
-    // decision.status === "allow" && decision.reason === "under-pace"
     if (account === null) {
       return { acquired: true, token: null, accountKey: null } satisfies UsagePaceSlot;
     }
     const { accountKey, instanceIds } = account;
-    const checkedAtMs = decision.checkedAtMs;
     const currentSnapshot = yield* Ref.get(state);
     const existing = currentSnapshot.accounts.get(accountKey);
-    let activity: AccountRunActivity | null = null;
+    const activity = yield* readActivity(instanceIds, existing?.lastStartAtMs ?? nowMs);
+    const latestFailureAtMs = activity.latestProviderFailureAtMs ?? null;
+    if (latestFailureAtMs !== null) {
+      const hasLiveLimits =
+        account.limits !== undefined &&
+        account.limits.unavailable === undefined &&
+        account.limits.windows.length > 0;
+      const verifiedAtMs = hasLiveLimits
+        ? Date.parse(account.limits.checkedAt)
+        : Date.parse(account.provider.checkedAt);
+      if (!Number.isFinite(verifiedAtMs) || verifiedAtMs <= latestFailureAtMs) {
+        if (input.instanceId !== undefined) {
+          yield* maybeRefreshProviderStatus(
+            input.instanceId,
+            nowMs,
+            USAGE_PACE_REFRESH_MIN_INTERVAL_MS,
+          );
+          if (
+            account.limits !== undefined &&
+            account.limits.unavailable?.reason !== "unsupported"
+          ) {
+            yield* maybeRefreshInstance(
+              input.instanceId,
+              nowMs,
+              USAGE_PACE_REFRESH_MIN_INTERVAL_MS,
+              null,
+            );
+          }
+        }
+        return {
+          acquired: false,
+          reason: "provider-error-backoff",
+          nextCheckAtMs: nowMs + USAGE_PACE_REFRESH_MIN_INTERVAL_MS,
+          accountKey,
+        } satisfies UsagePaceSlot;
+      }
+    }
+
+    if (decision.reason !== "under-pace") {
+      return {
+        acquired: true,
+        token: null,
+        accountKey,
+      } satisfies UsagePaceSlot;
+    }
+
+    // decision.status === "allow" && decision.reason === "under-pace"
+    const checkedAtMs = decision.checkedAtMs;
     if (existing !== undefined) {
       const cooldownEndsAtMs = existing.lastStartAtMs + USAGE_PACE_COOLDOWN_MS;
-      activity = yield* readActivity(instanceIds, existing.lastStartAtMs);
       const allRunsSettled =
         activity.activeCount === 0 &&
         activity.latestCompletedAtMs !== null &&

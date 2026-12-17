@@ -162,7 +162,10 @@ const shouldHoldClientSendForUsagePace = Effect.fn(
   if (decision.status !== "hold") return false;
   if (decision.reason === "over-pace") return true;
   // Never block interactive sends on unreadable or stale usage; refresh in the background instead.
-  if (input.instanceId !== undefined) {
+  if (
+    input.instanceId !== undefined &&
+    (decision.reason === "usage-unavailable" || decision.reason === "usage-stale")
+  ) {
     yield* Effect.suspend(() => maybeRegistry.value.refreshUsageLimits(input.instanceId)).pipe(
       Effect.ignoreCause,
       Effect.forkDetach,

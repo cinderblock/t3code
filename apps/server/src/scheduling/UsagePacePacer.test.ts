@@ -65,6 +65,7 @@ const makeHarness = (options: {
   readonly providers: Ref.Ref<ReadonlyArray<ServerProvider>>;
   readonly activity: Ref.Ref<UsagePacePacer.AccountRunActivity>;
   readonly refreshes: Ref.Ref<number>;
+  readonly providerRefreshes?: Ref.Ref<number>;
   readonly settings?: Partial<{
     readonly usagePaceGateEnabled: boolean;
     readonly usagePaceCaps: typeof DEFAULT_USAGE_PACE_CAPS;
@@ -77,6 +78,10 @@ const makeHarness = (options: {
           getProviders: Ref.get(options.providers),
           streamChanges: Stream.never,
           refreshUsageLimits: () => Ref.update(options.refreshes, (n) => n + 1),
+          refreshInstance: () =>
+            options.providerRefreshes
+              ? Ref.update(options.providerRefreshes, (n) => n + 1).pipe(Effect.as([]))
+              : Effect.succeed([]),
         }),
         ServerSettings.layerTest({
           usagePaceGateEnabled: options.settings?.usagePaceGateEnabled ?? true,
@@ -340,5 +345,70 @@ it.effect(
           assert.strictEqual(immediate.reason, "cooldown");
         }
       }).pipe(Effect.provide(makeHarness({ providers, activity, refreshes })));
+    }),
+);
+
+it.effect(
+  "holds unauthenticated providers and halts after a recent account provider failure until refreshed",
+  () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(START_MS);
+      const signedOut: ServerProvider = {
+        ...makeProvider(makeLimits(START_MS - 30_000, 10, 10)),
+        status: "error",
+        auth: { status: "unauthenticated" },
+      } as unknown as ServerProvider;
+      const providers = yield* Ref.make<ReadonlyArray<ServerProvider>>([signedOut]);
+      const activity = yield* Ref.make<UsagePacePacer.AccountRunActivity>({
+        activeCount: 0,
+        latestCompletedAtMs: null,
+        latestProviderFailureAtMs: null,
+      });
+      const refreshes = yield* Ref.make(0);
+      const providerRefreshes = yield* Ref.make(0);
+
+      yield* Effect.gen(function* () {
+        const pacer = yield* UsagePacePacer.UsagePacePacer;
+        // High priority is also held while unauthenticated, triggering a full provider status refresh.
+        const whileSignedOut = yield* pacer.tryAcquire({
+          source: "queued-messages",
+          instanceId: INSTANCE_ID,
+          priority: 1,
+        });
+        assert.isFalse(whileSignedOut.acquired);
+        if (!whileSignedOut.acquired) {
+          assert.strictEqual(whileSignedOut.reason, "provider-unauthenticated");
+        }
+        yield* Effect.yieldNow;
+        assert.strictEqual(yield* Ref.get(providerRefreshes), 1);
+
+        // Provider looks ready again, but a canary run failed with a provider/auth error at START_MS.
+        yield* Ref.set(providers, [makeProvider(makeLimits(START_MS - 30_000, 10, 10))]);
+        yield* Ref.set(activity, {
+          activeCount: 0,
+          latestCompletedAtMs: START_MS,
+          latestProviderFailureAtMs: START_MS,
+        });
+        const afterFailure = yield* pacer.tryAcquire({
+          source: "queued-messages",
+          instanceId: INSTANCE_ID,
+          priority: 1,
+        });
+        assert.isFalse(afterFailure.acquired);
+        if (!afterFailure.acquired) {
+          assert.strictEqual(afterFailure.reason, "provider-error-backoff");
+        }
+        yield* Effect.yieldNow;
+        assert.strictEqual(yield* Ref.get(refreshes), 1);
+
+        // Once a fresh usage reading succeeds AFTER the failure, starts resume automatically.
+        yield* Ref.set(providers, [makeProvider(makeLimits(START_MS + 10_000, 10, 10))]);
+        const recovered = yield* pacer.tryAcquire({
+          source: "queued-messages",
+          instanceId: INSTANCE_ID,
+          priority: 1,
+        });
+        assert.isTrue(recovered.acquired);
+      }).pipe(Effect.provide(makeHarness({ providers, activity, refreshes, providerRefreshes })));
     }),
 );

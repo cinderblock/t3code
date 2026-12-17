@@ -66,15 +66,17 @@ describe("claudeUsageResponseToLimits", () => {
   });
 
   it.each([
-    { rateLimitsAvailable: false, reason: "unsupported" },
-    { rateLimitsAvailable: true, reason: "probeFailed" },
+    { rateLimitsAvailable: false, expectsRateLimits: false, reason: "unsupported" },
+    { rateLimitsAvailable: false, expectsRateLimits: true, reason: "probeFailed" },
+    { rateLimitsAvailable: true, expectsRateLimits: false, reason: "probeFailed" },
   ])(
-    "reports null usage as $reason when availability is $rateLimitsAvailable",
-    ({ rateLimitsAvailable, reason }) => {
+    "reports null usage as $reason when availability is $rateLimitsAvailable (expectsRateLimits=$expectsRateLimits)",
+    ({ rateLimitsAvailable, expectsRateLimits, reason }) => {
       expect(
         claudeUsageResponseToLimits({
           checkedAt,
           response: { rate_limits_available: rateLimitsAvailable, rate_limits: null },
+          expectsRateLimits,
         }),
       ).toEqual({
         limits: { checkedAt, windows: [], unavailable: { reason } },

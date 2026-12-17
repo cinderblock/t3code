@@ -41,6 +41,7 @@ import {
   type QueuedMessageId,
   type QueuedMessageListInput,
   type QueuedMessageListResult,
+  type QueuedMessageRequeueInput,
   type QueuedMessageSendNowInput,
   type QueuedMessageStreamEvent,
   type QueuedMessageUpdateInput,
@@ -405,9 +406,13 @@ export class QueuedMessageService extends Context.Service<
     readonly discard: (
       input: QueuedMessageDiscardInput,
     ) => Effect.Effect<QueuedMessage, QueuedMessageError>;
-    /** Dispatches a pending queued message immediately, bypassing its trigger and usage pace. */
+    /** Dispatches a pending or failed queued message immediately, bypassing its trigger and usage pace. */
     readonly sendNow: (
       input: QueuedMessageSendNowInput,
+    ) => Effect.Effect<QueuedMessage, QueuedMessageError>;
+    /** Returns a failed queued message to pending so it waits on its trigger and usage pace again. */
+    readonly requeue: (
+      input: QueuedMessageRequeueInput,
     ) => Effect.Effect<QueuedMessage, QueuedMessageError>;
     /**
      * Takes back everything not yet sent on a thread that is gone, files included. A failed row
@@ -822,15 +827,15 @@ const make = Effect.gen(function* () {
     "QueuedMessageService.sendNow",
   )(function* ({ id }) {
     const existing = yield* loadById(id);
-    if (existing.status !== "pending") {
+    if (existing.status !== "pending" && existing.status !== "failed") {
       return yield* new QueuedMessageError({
-        message: `Queued message ${id} is ${existing.status}; only pending messages can be sent now`,
+        message: `Queued message ${id} is ${existing.status}; only pending or failed messages can be sent now`,
       });
     }
-    const claimed = yield* claim(id);
+    const claimed = yield* claim(id, { allowFailed: true });
     if (claimed === null) {
       return yield* new QueuedMessageError({
-        message: `Queued message ${id} is no longer pending`,
+        message: `Queued message ${id} is no longer ${existing.status}`,
       });
     }
     triggeredResetIds.delete(id);
@@ -848,6 +853,35 @@ const make = Effect.gen(function* () {
       yield* pacePacer.recordStart(instanceId);
     }
     return yield* loadById(id);
+  });
+
+  const requeue: QueuedMessageService["Service"]["requeue"] = Effect.fn(
+    "QueuedMessageService.requeue",
+  )(function* ({ id }) {
+    const existing = yield* loadById(id);
+    if (existing.status !== "failed") {
+      return yield* new QueuedMessageError({
+        message: `Queued message ${id} is ${existing.status}; only failed messages can be requeued`,
+      });
+    }
+    const now = yield* nowIso;
+    const nextTrigger = yield* withBaseline(existing.trigger);
+    const updated = yield* sql`
+      UPDATE fork_queued_messages
+      SET status = 'pending', failure_detail = NULL, trigger_json = ${encodeTrigger(nextTrigger)},
+        updated_at = ${now}
+      WHERE id = ${id} AND status = 'failed'
+      RETURNING id
+    `.pipe(Effect.mapError(toQueuedError("Failed to requeue message")));
+    if (updated.length === 0) {
+      return yield* new QueuedMessageError({
+        message: `Queued message ${id} is no longer failed`,
+      });
+    }
+    triggeredResetIds.delete(id);
+    const message = yield* loadById(id);
+    yield* publishUpsert(message);
+    return message;
   });
 
   const cancelForThread: QueuedMessageService["Service"]["cancelForThread"] = Effect.fn(
@@ -918,16 +952,29 @@ const make = Effect.gen(function* () {
     );
 
   /**
-   * Take ownership of a pending row. Only a row still `pending` flips, so a
-   * message can be dispatched at most once no matter how the settle goes.
+   * Take ownership of a pending (or explicitly retried failed) row. Only a matching row flips,
+   * so a message can be dispatched at most once per claim no matter how the settle goes.
    */
-  const claim = Effect.fn("QueuedMessageService.claim")(function* (id: string) {
+  const claim = Effect.fn("QueuedMessageService.claim")(function* (
+    id: string,
+    options?: { readonly allowFailed?: boolean },
+  ) {
     const now = yield* nowIso;
-    yield* sql`
-      UPDATE fork_queued_messages
-      SET status = 'sending', updated_at = ${now}
-      WHERE id = ${id} AND status = 'pending'
-    `.pipe(Effect.mapError(toQueuedError("Failed to claim queued message")));
+    const claimed =
+      options?.allowFailed === true
+        ? yield* sql`
+            UPDATE fork_queued_messages
+            SET status = 'sending', failure_detail = NULL, updated_at = ${now}
+            WHERE id = ${id} AND status IN ('pending', 'failed')
+            RETURNING id
+          `.pipe(Effect.mapError(toQueuedError("Failed to claim queued message")))
+        : yield* sql`
+            UPDATE fork_queued_messages
+            SET status = 'sending', updated_at = ${now}
+            WHERE id = ${id} AND status = 'pending'
+            RETURNING id
+          `.pipe(Effect.mapError(toQueuedError("Failed to claim queued message")));
+    if (claimed.length === 0) return null;
     const message = yield* loadById(id);
     return message.status === "sending" ? message : null;
   });
@@ -1005,7 +1052,8 @@ const make = Effect.gen(function* () {
   const sendMessage = Effect.fn("QueuedMessageService.sendMessage")(function* (
     message: QueuedMessage,
   ) {
-    const commandId = CommandId.make(`server:queued-message:${message.id}`);
+    // `claim` stamps `updatedAt`, so an explicit retry after failure gets a fresh command id.
+    const commandId = CommandId.make(`server:queued-message:${message.id}:${message.updatedAt}`);
     const attachments = message.attachments ?? [];
     const text =
       message.text.length === 0 && attachments.length > 0
@@ -1084,12 +1132,19 @@ const make = Effect.gen(function* () {
       return true;
     }
     const error = Option.getOrUndefined(Cause.findErrorOption(dispatched.cause));
-    yield* markFailed(
-      message.id,
+    const failureMessage =
       error?._tag === "OrchestratorThreadNotActiveError" && error.state === "archived"
         ? ARCHIVED_WHEN_DUE
-        : String(dispatched.cause),
-    );
+        : error !== undefined &&
+            typeof error === "object" &&
+            "message" in error &&
+            typeof error.message === "string" &&
+            error.message.trim().length > 0
+          ? error.message.trim()
+          : (Cause.pretty(dispatched.cause)
+              .split(/\r?\n/)
+              .find((line) => line.trim().length > 0) ?? String(dispatched.cause));
+    yield* markFailed(message.id, failureMessage);
     return false;
   });
 
@@ -1330,6 +1385,7 @@ const make = Effect.gen(function* () {
     cancelForThread,
     discard,
     sendNow,
+    requeue,
     cancelForDeletedThread,
     list,
     streamMessages,

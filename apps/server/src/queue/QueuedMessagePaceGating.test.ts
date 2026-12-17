@@ -365,3 +365,104 @@ it.effect("holds low-priority usage-limit auto-resumes when weekly usage is over
     }).pipe(Effect.provide(layer));
   }),
 );
+
+it.effect("requeues or sends a failed queued message with a clean failure detail", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(START_MS);
+    const providers = yield* Ref.make<ReadonlyArray<ServerProvider>>([
+      makeProvider(makeLimits(START_MS, 20, 20)),
+    ]);
+    const shouldFail = yield* Ref.make(true);
+    const dispatchedIds = yield* Ref.make<ReadonlyArray<string>>([]);
+    const threads = Layer.mock(ThreadManagement.ThreadManagementService)({
+      dispatch: (command: OrchestrationV2ServerCommand) =>
+        Effect.gen(function* () {
+          if (yield* Ref.get(shouldFail)) {
+            return yield* Effect.fail(new Error("Provider is temporarily unavailable") as never);
+          }
+          yield* Ref.update(dispatchedIds, (ids) => [...ids, command.commandId]);
+          return { sequence: 1, storedEvents: [] } as never;
+        }),
+      getThreadShell: (threadId) =>
+        Effect.succeed({
+          id: threadId,
+          archivedAt: null,
+          settledOverride: null,
+          status: "completed",
+          latestRunCompletedAt: null,
+          blockedOn: null,
+          priority: 1,
+          providerInstanceId: INSTANCE_ID,
+          modelSelection: { instanceId: INSTANCE_ID, model: "claude-sonnet-4-6" },
+        } as never),
+      getThreadRecords: () => Effect.succeed({ runs: [], thread: {} } as never),
+    });
+    const layer = QueuedMessageService.layer.pipe(
+      Layer.provide(LinkedThreadState.layerWithoutLinks),
+      Layer.provide(
+        UsagePacePacer.layerWithActivity(() =>
+          Effect.succeed({ activeCount: 0, latestCompletedAtMs: null }),
+        ),
+      ),
+      Layer.provide(
+        Layer.mock(ProviderRegistry.ProviderRegistry)({
+          getProviders: Ref.get(providers),
+          streamChanges: Stream.never,
+          refreshUsageLimits: () => Effect.void,
+          refreshInstance: () => Effect.succeed([]),
+        }),
+      ),
+      Layer.provide(ResetTriggerPacer.layer),
+      Layer.provide(threads),
+      Layer.provide(Layer.mock(ThreadLaunch.ThreadLaunchService)({})),
+      Layer.provide(Layer.mock(DocumentText.DocumentText)({})),
+      Layer.provide(
+        ServerSettings.layerTest({
+          usagePaceGateEnabled: true,
+          usagePaceCaps: DEFAULT_USAGE_PACE_CAPS,
+        }),
+      ),
+      Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-requeue-" })),
+      Layer.provide(
+        Layer.effectDiscard(
+          Effect.gen(function* () {
+            yield* createQueuedMessages;
+            yield* addQueuedMessageContent;
+            yield* addQueuedMessageRestore;
+          }),
+        ).pipe(Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" }))),
+      ),
+      Layer.provide(NodeServices.layer),
+    );
+
+    yield* Effect.gen(function* () {
+      const queue = yield* QueuedMessageService.QueuedMessageService;
+      const id = QueuedMessageId.make("q-transient-fail");
+      yield* queue.enqueue({
+        id,
+        threadId: ThreadId.make("thread-fail"),
+        messageId: MessageId.make("msg-fail"),
+        text: "Retry me",
+        trigger: { type: "pace" },
+        sendContext,
+        origin: "user",
+      });
+
+      yield* TestClock.adjust("15 seconds");
+      const failed = (yield* queue.list({})).messages.find((message) => message.id === id);
+      assert.strictEqual(failed?.status, "failed");
+      assert.strictEqual(failed?.failureDetail, "Provider is temporarily unavailable");
+
+      // Requeue moves it back to pending and clears failureDetail.
+      yield* Ref.set(shouldFail, false);
+      const requeued = yield* queue.requeue({ id });
+      assert.strictEqual(requeued.status, "pending");
+      assert.isNull(requeued.failureDetail);
+
+      yield* TestClock.adjust("15 seconds");
+      const sent = (yield* queue.list({})).messages.find((message) => message.id === id);
+      assert.strictEqual(sent?.status, "sent");
+      assert.strictEqual((yield* Ref.get(dispatchedIds)).length, 1);
+    }).pipe(Effect.provide(layer));
+  }),
+);

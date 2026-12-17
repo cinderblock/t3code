@@ -190,6 +190,11 @@ export const QueuedMessageSendNowInput = Schema.Struct({
 });
 export type QueuedMessageSendNowInput = typeof QueuedMessageSendNowInput.Type;
 
+export const QueuedMessageRequeueInput = Schema.Struct({
+  id: QueuedMessageId,
+});
+export type QueuedMessageRequeueInput = typeof QueuedMessageRequeueInput.Type;
+
 export const QueuedMessageListInput = Schema.Struct({
   /** Restrict to one thread; omit for all pending messages. */
   threadId: Schema.optional(ThreadId),

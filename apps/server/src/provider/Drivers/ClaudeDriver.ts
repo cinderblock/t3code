@@ -34,11 +34,13 @@ import * as ClaudeResetCredits from "../claudeResetCredits.ts";
 import * as ResetCreditCoordinator from "../resetCreditCoordinator.ts";
 import {
   checkClaudeProviderStatus,
+  claudeAuthStatus,
   makePendingClaudeProvider,
   probeClaudeCapabilities,
   probeClaudeWorkspaceSnapshot,
   type ClaudeCapabilitiesProbe,
 } from "../ClaudeProvider.ts";
+import { customClaudeApiEndpointHost } from "./ClaudeSkills.ts";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
 import * as ModelCatalog from "@t3tools/provider-core/server/ModelCatalog";
 import {
@@ -340,6 +342,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     );
 
     let readCurrentSnapshot: Effect.Effect<ServerProvider | undefined> = Effect.undefined;
+    let triggerProviderRefresh: Effect.Effect<void> = Effect.void;
     const checkUsageLimits = Effect.gen(function* () {
       if (!effectiveConfig.enabled) return undefined;
       const current = yield* readCurrentSnapshot;
@@ -355,6 +358,14 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
         return makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed" });
       }
       const capabilities = probed.success;
+      const customApiEndpoint =
+        customClaudeApiEndpointHost(
+          capabilities.settingsBaseUrl ?? processEnv.ANTHROPIC_BASE_URL,
+        ) !== undefined;
+      if (!customApiEndpoint && claudeAuthStatus(capabilities) === "unauthenticated") {
+        yield* triggerProviderRefresh;
+        return makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed" });
+      }
       const usesSavedOAuth =
         Boolean(capabilities.subscriptionType) &&
         !capabilities.apiKeySource &&
@@ -384,9 +395,16 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
           ...(auth ? { auth } : {}),
         };
       }
+      const expectsRateLimits =
+        Boolean(capabilities.subscriptionType) ||
+        (!switchedAccount &&
+          current?.usageLimits !== undefined &&
+          current.usageLimits.unavailable === undefined &&
+          current.usageLimits.windows.length > 0);
       const usageLimits = yield* recordClaudeUsageResponse(scopedLimitNames, {
         response: capabilities.usage,
         checkedAt: capabilities.usageCheckedAt ?? checkedAt,
+        expectsRateLimits,
       });
       // Reset credits need Claude's sign-in token, which T3 reads only with usage access.
       const resetCredits =
@@ -444,7 +462,14 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
           }),
       ),
     );
+    const driverScope = yield* Effect.scope;
     readCurrentSnapshot = snapshot.getSnapshot;
+    triggerProviderRefresh = Cache.invalidateAll(capabilitiesProbeCache).pipe(
+      Effect.andThen(snapshot.refresh),
+      Effect.ignoreCause,
+      Effect.forkIn(driverScope),
+      Effect.asVoid,
+    );
 
     const auth = yield* makeClaudeAuth({
       instanceId,

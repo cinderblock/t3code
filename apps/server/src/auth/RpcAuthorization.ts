@@ -283,6 +283,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.queueCancelMessage]: AuthOrchestrationOperateScope,
   [WS_METHODS.queueDiscardMessage]: AuthOrchestrationOperateScope,
   [WS_METHODS.queueSendNowMessage]: AuthOrchestrationOperateScope,
+  [WS_METHODS.queueRequeueMessage]: AuthOrchestrationOperateScope,
 } as const satisfies Readonly<Record<WsRpcMethod, AuthEnvironmentScope>>;
 
 export function requiredScopeForRpcMethod(method: string): AuthEnvironmentScope {

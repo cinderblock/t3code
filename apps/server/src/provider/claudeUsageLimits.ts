@@ -187,13 +187,18 @@ export function claudeRateLimitEventToUpdate(
 export function claudeUsageResponseToLimits(input: {
   readonly response: Pick<SDKControlGetUsageResponse, "rate_limits_available" | "rate_limits">;
   readonly checkedAt: string;
+  /** True for subscriptions (or accounts with prior windows) where unavailable limits mean a failed/expired probe, not an unsupported plan. */
+  readonly expectsRateLimits?: boolean | undefined;
 }): { readonly limits: ServerProviderUsageLimits; readonly names: ClaudeScopedLimitNames } {
   const { response, checkedAt } = input;
   if (!response.rate_limits_available || !response.rate_limits) {
     return {
       limits: makeUnavailableUsageLimits({
         checkedAt,
-        reason: response.rate_limits_available ? "probeFailed" : "unsupported",
+        reason:
+          response.rate_limits_available || input.expectsRateLimits === true
+            ? "probeFailed"
+            : "unsupported",
       }),
       names: { overageIncluded: undefined },
     };

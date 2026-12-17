@@ -4795,6 +4795,7 @@ const layerForkWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
         [WS_METHODS.queueCancelMessage]: (input) => queuedMessages.cancel(input),
         [WS_METHODS.queueDiscardMessage]: (input) => queuedMessages.discard(input),
         [WS_METHODS.queueSendNowMessage]: (input) => queuedMessages.sendNow(input),
+        [WS_METHODS.queueRequeueMessage]: (input) => queuedMessages.requeue(input),
         [WS_METHODS.queueListMessages]: (input) => queuedMessages.list(input),
         [WS_METHODS.subscribeQueuedMessages]: (input) => queuedMessages.streamMessages(input),
         [WS_METHODS.vcsGraphSnapshot]: (input) => gitWorkflow.graphSnapshot(input),

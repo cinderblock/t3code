@@ -176,6 +176,10 @@ export function createUsageEnvironmentAtoms<R, E>(
       label: "environment-data:queue:send-now",
       tag: WS_METHODS.queueSendNowMessage,
     }),
+    requeueQueuedMessage: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:queue:requeue",
+      tag: WS_METHODS.queueRequeueMessage,
+    }),
     queuedMessagesProjection: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:queue:projection",
       tag: WS_METHODS.subscribeQueuedMessages,

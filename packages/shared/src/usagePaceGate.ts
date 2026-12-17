@@ -63,6 +63,10 @@ export type UsagePaceGateDecision =
       readonly status: "hold";
       readonly reason: "usage-unavailable" | "usage-stale";
       readonly capPercent: number;
+    }
+  | {
+      readonly status: "hold";
+      readonly reason: "provider-unauthenticated" | "provider-unavailable";
     };
 
 export interface ResolvedPaceAccount {
@@ -227,11 +231,23 @@ export function evaluateUsagePaceGate(input: {
   readonly pace?: PaceOptions | undefined;
   readonly maxUsageAgeMs?: number | undefined;
 }): UsagePaceGateDecision {
+  const account = resolvePaceAccount(input.providers, input.instanceId);
+  if (account !== null) {
+    if (account.provider.auth?.status === "unauthenticated") {
+      return { status: "hold", reason: "provider-unauthenticated" };
+    }
+    if (
+      !account.provider.enabled ||
+      !account.provider.installed ||
+      account.provider.status === "error"
+    ) {
+      return { status: "hold", reason: "provider-unavailable" };
+    }
+  }
   const capPercent = paceCapForPriority(input.priority, input.settings);
   if (capPercent === null) {
     return { status: "allow", reason: "unlimited" };
   }
-  const account = resolvePaceAccount(input.providers, input.instanceId);
   if (account === null) {
     return { status: "allow", reason: "no-quota" };
   }

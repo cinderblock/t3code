@@ -212,7 +212,7 @@ function apiProviderAuthMetadata(
 }
 
 /** Probe completion only proves Claude started. Only tokenSource: "none" disproves auth. */
-function claudeAuthStatus(
+export function claudeAuthStatus(
   capabilities: Pick<
     ClaudeCapabilitiesProbe,
     "email" | "subscriptionType" | "tokenSource" | "apiKeySource" | "apiProvider"
@@ -965,16 +965,19 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
       apiKeySource: capabilities.apiKeySource,
     });
   const usageCheckedAt = capabilities.usageCheckedAt ?? checkedAt;
+  const expectsRateLimits = Boolean(capabilities.subscriptionType);
   const usageLimits = !capabilities.usage
     ? makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed" })
     : scopedLimitNames
       ? yield* recordClaudeUsageResponse(scopedLimitNames, {
           response: capabilities.usage,
           checkedAt: usageCheckedAt,
+          expectsRateLimits,
         })
       : claudeUsageResponseToLimits({
           response: capabilities.usage,
           checkedAt: usageCheckedAt,
+          expectsRateLimits,
         }).limits;
   const resetCredits =
     resolveResetCredits &&

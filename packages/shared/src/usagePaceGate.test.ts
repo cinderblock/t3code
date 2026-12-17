@@ -529,4 +529,40 @@ describe("usagePaceGate", () => {
       expect(decision.blockingWindow.expectedPercent).toBeCloseTo((1 / 4.5) * 100);
     }
   });
+
+  it("holds unauthenticated and unavailable providers even for high priority or pace gate disabled", () => {
+    const signedOut = {
+      ...makeProvider({
+        usageLimits: {
+          checkedAt: iso(NOW - 60_000),
+          windows: [makeWindow({ id: "seven_day", kind: "weekly", usedPercent: 10 })],
+        },
+      }),
+      status: "error",
+      auth: { status: "unauthenticated" },
+    } as unknown as ServerProvider;
+    expect(
+      evaluateUsagePaceGate({
+        providers: [signedOut],
+        instanceId: "claude-main",
+        priority: 1,
+        nowMs: NOW,
+        settings: { ...DEFAULT_SETTINGS, usagePaceGateEnabled: false },
+      }),
+    ).toEqual({ status: "hold", reason: "provider-unauthenticated" });
+
+    const errored = {
+      ...makeProvider({}),
+      status: "error",
+    } as unknown as ServerProvider;
+    expect(
+      evaluateUsagePaceGate({
+        providers: [errored],
+        instanceId: "claude-main",
+        priority: 1,
+        nowMs: NOW,
+        settings: DEFAULT_SETTINGS,
+      }),
+    ).toEqual({ status: "hold", reason: "provider-unavailable" });
+  });
 });
