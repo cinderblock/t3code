@@ -77,3 +77,5 @@ Data: read-only queries on `~/.t3/userdata/statev2.sqlite` (`fork_queued_message
 - [x] Watcher fix `bcc0961257`: a hand launch (t3.vbs, 2026-12-13 5:33 PM PST) overwrote
       latest.txt mid-relaunch; the watcher now finds its own launcher's run by PID. Stopped
       35092/39352; new watcher PID 4952 started 2026-12-16 1:35 PM PST, relaunches when idle.
+- [x] Relaunched: Noook 1:40 PM PST and Quasar 2:03 PM PST, both on `56be5d40f5` (latest).
+      BlackHole runs the installed upstream app "T3 Code (Beta)" 0.1.15, not this fork.
