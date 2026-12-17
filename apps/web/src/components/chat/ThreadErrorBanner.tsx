@@ -11,7 +11,7 @@ import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
-import { CircleAlertIcon, XIcon } from "lucide-react";
+import { CircleAlertIcon, ClockIcon, RotateCwIcon, XIcon } from "lucide-react";
 import { OpenAI } from "../Icons";
 import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { ExpandableText } from "../settings/ExpandableText";
@@ -82,6 +82,9 @@ export function isThreadErrorBannerDismissedForSession(bannerKey: string | null)
 export const ThreadErrorBanner = memo(function ThreadErrorBanner({
   error,
   onDismiss,
+  onRetry,
+  onQueueRetry,
+  retrying,
   errorClass,
   errorCode,
 }: {
@@ -89,12 +92,17 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
   errorClass?: OrchestrationV2ProviderFailureClass | null;
   errorCode?: string | null;
   onDismiss?: () => void;
+  onRetry?: () => void;
+  onQueueRetry?: () => void;
+  retrying?: boolean;
 }) {
   const gt = useGT();
   if (!error) return null;
   const workspaceLimit = errorCode === CHATGPT_WORKSPACE_USAGE_LIMIT_CODE;
   const chatGptLimit = workspaceLimit || errorCode === CHATGPT_USAGE_LIMIT_CODE;
   const variant = errorClass === "usage_limit" || chatGptLimit ? "warning" : "error";
+  const hasActions =
+    chatGptLimit || onRetry !== undefined || onQueueRetry !== undefined || onDismiss !== undefined;
   return (
     <div className="pointer-events-auto mx-auto w-fit max-w-[min(48rem,calc(100%-2rem))] pt-3">
       <Alert variant={variant} surface="glass" controlAlignment="first-line" data-variant={variant}>
@@ -119,7 +127,7 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
             <ExpandableText text={error} collapsedText={getThreadErrorBannerMessage(error)} />
           )}
         </AlertDescription>
-        {(chatGptLimit || onDismiss) && (
+        {hasActions && (
           <AlertAction>
             {workspaceLimit ? (
               <Button variant="default" size="sm" onClick={copyAdminRequest}>
@@ -127,7 +135,22 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
               </Button>
             ) : chatGptLimit ? (
               <ChatGptUsageButton variant="default" size="sm" />
-            ) : null}
+            ) : (
+              <>
+                {onQueueRetry ? (
+                  <Button variant="outline" size="xs" disabled={retrying} onClick={onQueueRetry}>
+                    <ClockIcon />
+                    <T>Re-queue</T>
+                  </Button>
+                ) : null}
+                {onRetry ? (
+                  <Button variant="outline" size="xs" disabled={retrying} onClick={onRetry}>
+                    <RotateCwIcon />
+                    <T>Retry</T>
+                  </Button>
+                ) : null}
+              </>
+            )}
             {onDismiss ? (
               <Button
                 variant="ghost"

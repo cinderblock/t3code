@@ -6662,6 +6662,7 @@
     ["allowed"],
     "% allowed)"
   ],
+  "aa4c26e2d55b2179": "Det gick inte att försöka skicka meddelandet igen.",
   "b5c3bd0f05b3cde3": "Chatten kan inte ta emot inmatning just nu.",
   "a4207f6bc2774754": [
     [
@@ -8236,6 +8237,8 @@
   "1c8202dc72ed807c": "Fästa",
   "3b9253caa570fffe": "Aktiva",
   "abfca5724188e907": "Arbetar",
+  "12b0a91aa0151557": "Logga in",
+  "2cb8d16e775a1674": "Pausad",
   "84a7cd6c766a6432": "Schemalagda",
   "44a3b60c6719db07": "Blockerade",
   "738ac7479292dfc6": "Snoozade",
@@ -10787,6 +10790,14 @@
       }
     ]
   ],
+  "e229babf2b57a9de": ["Pausad: ", ["provider"], " är utloggad. Logga in för att återuppta."],
+  "b73969240a9ba6ff": "Pausad: leverantören är utloggad. Logga in för att återuppta.",
+  "f9b89ffec42dbd5e": ["pausad (", ["provider"], " är utloggad)"],
+  "d4cbd51442236e04": "pausad (leverantören är utloggad)",
+  "9789ae056420d327": ["Pausad: ", ["provider"], " är otillgänglig. Återupptas när den är redo."],
+  "9bd6935529e57d33": "Pausad: leverantören är otillgänglig. Återupptas när den är redo.",
+  "fe12310668f125dd": ["pausad (", ["provider"], " är otillgänglig)"],
+  "a5a37c71e13221fb": "pausad (leverantören är otillgänglig)",
   "a33489d61559ed05": [
     "Waiting for ",
     ["window"],
@@ -10808,9 +10819,10 @@
   "52dc6074be0cb6e0": "Stäng misslyckat köat meddelande",
   "555ea6d69a34e024": "Spara utlösare",
   "4fc630d6b2bf647f": "Återställ",
+  "2e2377a44a8987e8": "Lägg i kö igen",
+  "d506b798402041ab": "Skicka nu",
   "4a0cac9dfd8ce44e": "Redigera meddelande",
   "5b30ae788fdc4fd0": "Skickar…",
-  "d506b798402041ab": "Skicka nu",
   "1c5fdcd054459c77": "Redigera utlösare",
   "67c30672d49f30ba": "Skickas vid en schemalagd tid",
   "7b395303c88adb0a": ["Skickas ", ["time"]],
@@ -22468,6 +22480,8 @@
   "4e36ecfa529e06a6": "Godkännande",
   "853f8ef3cf7eddc8": "Indata",
   "6a2627f2d443b9d1": "Förfrågan",
+  "f38067c64319e820": "Logga in",
+  "6ff1027f402081b1": "Pausad",
   "d0ea2c27a360f119": "Schemalagda",
   "4e2cda7e59c8b279": "Begränsad",
   "f2c2d92538d121a6": "Misslyckades",

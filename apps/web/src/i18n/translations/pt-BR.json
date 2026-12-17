@@ -6725,6 +6725,7 @@
     ["allowed"],
     "% allowed)"
   ],
+  "aa4c26e2d55b2179": "Não foi possível reenviar a mensagem.",
   "b5c3bd0f05b3cde3": "O chat não está pronto para receber entrada agora.",
   "a4207f6bc2774754": [
     [
@@ -8286,6 +8287,8 @@
   "1c8202dc72ed807c": "Fixadas",
   "3b9253caa570fffe": "Ativas",
   "abfca5724188e907": "Trabalhando",
+  "12b0a91aa0151557": "Entrar",
+  "2cb8d16e775a1674": "Pausado",
   "84a7cd6c766a6432": "Agendadas",
   "44a3b60c6719db07": "Bloqueadas",
   "738ac7479292dfc6": "Adiadas",
@@ -10866,6 +10869,18 @@
       }
     ]
   ],
+  "e229babf2b57a9de": ["Pausado: ", ["provider"], " está desconectado. Entre para retomar."],
+  "b73969240a9ba6ff": "Pausado: o provedor está desconectado. Entre para retomar.",
+  "f9b89ffec42dbd5e": ["pausado (", ["provider"], " desconectado)"],
+  "d4cbd51442236e04": "pausado (provedor desconectado)",
+  "9789ae056420d327": [
+    "Pausado: ",
+    ["provider"],
+    " está indisponível. Será retomado quando estiver pronto."
+  ],
+  "9bd6935529e57d33": "Pausado: o provedor está indisponível. Será retomado quando estiver pronto.",
+  "fe12310668f125dd": ["pausado (", ["provider"], " indisponível)"],
+  "a5a37c71e13221fb": "pausado (provedor indisponível)",
   "a33489d61559ed05": [
     "Waiting for ",
     ["window"],
@@ -10887,9 +10902,10 @@
   "52dc6074be0cb6e0": "Descartar mensagem na fila com falha",
   "555ea6d69a34e024": "Salvar gatilho",
   "4fc630d6b2bf647f": "Restaurar",
+  "2e2377a44a8987e8": "Recolocar na fila",
+  "d506b798402041ab": "Enviar agora",
   "4a0cac9dfd8ce44e": "Editar mensagem",
   "5b30ae788fdc4fd0": "Enviando…",
-  "d506b798402041ab": "Enviar agora",
   "1c5fdcd054459c77": "Editar gatilho",
   "67c30672d49f30ba": "Envia em um horário agendado",
   "7b395303c88adb0a": ["Envia às ", ["time"]],
@@ -22610,6 +22626,8 @@
   "4e36ecfa529e06a6": "Aprovação",
   "853f8ef3cf7eddc8": "Resposta",
   "6a2627f2d443b9d1": "Pedido",
+  "f38067c64319e820": "Entrar",
+  "6ff1027f402081b1": "Pausado",
   "d0ea2c27a360f119": "Agendadas",
   "4e2cda7e59c8b279": "Limitada",
   "f2c2d92538d121a6": "Falhou",

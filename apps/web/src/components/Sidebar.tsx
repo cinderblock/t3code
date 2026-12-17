@@ -335,6 +335,7 @@ import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
 import {
   SidebarSearchResultRow,
   SortableThreadRow,
+  type ScheduledProviderPauseReason,
   type SidebarProviderEntry,
   type SidebarSweepAction,
 } from "./sidebar/SidebarThreadRow";
@@ -377,7 +378,8 @@ function sameSidebarProviderEntries(
       other.accentColor !== entry.accentColor ||
       other.acpRegistryAgentId !== entry.acpRegistryAgentId ||
       other.acpRegistryIconUrl !== entry.acpRegistryIconUrl ||
-      other.models !== entry.models
+      other.models !== entry.models ||
+      other.scheduledPause !== entry.scheduledPause
     ) {
       return false;
     }
@@ -400,11 +402,31 @@ export const sidebarProviderEntriesAtom = Atom.make((get) => {
   const next = new Map<string, ReadonlyMap<string, SidebarProviderEntry>>();
   let changed = previous === null || previous.size !== derived.size;
   for (const [environmentId, entries] of derived) {
+    const projected = new Map<string, SidebarProviderEntry>();
+    for (const [instanceId, entry] of entries) {
+      const scheduledPause: ScheduledProviderPauseReason =
+        entry.snapshot.auth.status === "unauthenticated"
+          ? "unauthenticated"
+          : !entry.enabled || !entry.installed || entry.status === "error"
+            ? "unavailable"
+            : null;
+      projected.set(instanceId, {
+        instanceId: entry.instanceId,
+        driverKind: entry.driverKind,
+        enabled: entry.enabled,
+        displayName: entry.displayName,
+        accentColor: entry.accentColor,
+        acpRegistryAgentId: entry.acpRegistryAgentId,
+        acpRegistryIconUrl: entry.acpRegistryIconUrl,
+        models: entry.models,
+        scheduledPause,
+      });
+    }
     const prior = previous?.get(environmentId);
-    if (prior !== undefined && sameSidebarProviderEntries(prior, entries)) {
+    if (prior !== undefined && sameSidebarProviderEntries(prior, projected)) {
       next.set(environmentId, prior);
     } else {
-      next.set(environmentId, entries);
+      next.set(environmentId, projected);
       changed = true;
     }
   }
@@ -4747,7 +4769,28 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             />,
                           );
                           break;
-                        case "scheduled-header":
+                        case "scheduled-header": {
+                          let scheduledWarning: string | null = null;
+                          for (const thread of scheduledThreads) {
+                            const instanceId =
+                              thread.runtime?.providerInstanceId ??
+                              thread.modelSelection.instanceId;
+                            const pause =
+                              providerEntriesByEnvironment
+                                .get(thread.environmentId)
+                                ?.get(instanceId)?.scheduledPause ?? null;
+                            if (pause === "unauthenticated") {
+                              scheduledWarning = gt({
+                                context: "sidebar section status: scheduled threads need sign-in",
+                              })`Sign in`;
+                              break;
+                            }
+                            if (pause === "unavailable") {
+                              scheduledWarning = gt({
+                                context: "sidebar section status: scheduled threads paused",
+                              })`Paused`;
+                            }
+                          }
                           items.push(
                             <SidebarSectionHeader
                               key="scheduled-shelf-header"
@@ -4755,6 +4798,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               className={cn(workingThreads.length === 0 && "mt-auto")}
                               label={gt({ context: "sidebar section" })`Scheduled`}
                               count={scheduledThreads.length}
+                              warning={scheduledWarning}
                               toggle={{
                                 expanded: scheduledShelfExpanded,
                                 onToggle: toggleScheduledShelf,
@@ -4762,6 +4806,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             />,
                           );
                           break;
+                        }
                         case "blocked-header":
                           items.push(
                             <SidebarSectionHeader

@@ -1,9 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, QueuedMessage, ServerProvider, ThreadId } from "@t3tools/contracts";
+import {
+  AuthProvidersManageScope,
+  type EnvironmentId,
+  type ProviderInstanceId,
+  type QueuedMessage,
+  type ServerProvider,
+  type ThreadId,
+} from "@t3tools/contracts";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { evaluateUsagePaceGate, type UsagePaceGateDecision } from "@t3tools/shared/usagePaceGate";
-import { ArrowUpIcon, BanIcon, CircleAlertIcon, ClockIcon } from "lucide-react";
+import { ArrowUpIcon, BanIcon, CircleAlertIcon, ClockIcon, RotateCwIcon } from "lucide-react";
 import { msg, part, plural, T, useGT, useMessages } from "gt-react";
 import { memo, useState } from "react";
 import { cn } from "~/lib/utils";
@@ -11,12 +18,16 @@ import type { MessageResolver } from "../../i18n/messages";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useStableCallback } from "../../hooks/useStableCallback";
+import { formatProviderDriverKindLabel } from "../../providerModels";
 import { useThreadShell } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
+import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { queuedMessagesAtom, usageAccountsAtom, usageEnvironment } from "../../state/quota";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { RefreshIcon } from "../ui/refresh-icon";
+import { hasProviderSetup } from "./ProviderStatusBanner";
 import {
   describeQueuedMessageTrigger,
   QueuedMessageTriggerForm,
@@ -43,8 +54,35 @@ const EMPTY_PROVIDERS: ReadonlyArray<ServerProvider> = [];
 function describePendingMessage(
   message: QueuedMessage,
   paceDecision: UsagePaceGateDecision,
+  providerName: string | null,
   resolve: MessageResolver,
 ): string {
+  if (paceDecision.status === "hold" && paceDecision.reason === "provider-unauthenticated") {
+    if (message.trigger.type === "pace") {
+      return providerName
+        ? resolve(msg`Paused: ${{ provider: providerName }} is signed out. Sign in to resume.`)
+        : resolve(msg("Paused: provider is signed out. Sign in to resume."));
+    }
+    const base = describeQueuedMessageTrigger(message.trigger, resolve);
+    const suffix = providerName
+      ? resolve(msg`paused (${{ provider: providerName }} is signed out)`)
+      : resolve(msg("paused (provider is signed out)"));
+    return `${base} · ${suffix}`;
+  }
+  if (paceDecision.status === "hold" && paceDecision.reason === "provider-unavailable") {
+    if (message.trigger.type === "pace") {
+      return providerName
+        ? resolve(
+            msg`Paused: ${{ provider: providerName }} is unavailable. Will resume when ready.`,
+          )
+        : resolve(msg("Paused: provider is unavailable. Will resume when ready."));
+    }
+    const base = describeQueuedMessageTrigger(message.trigger, resolve);
+    const suffix = providerName
+      ? resolve(msg`paused (${{ provider: providerName }} is unavailable)`)
+      : resolve(msg("paused (provider is unavailable)"));
+    return `${base} · ${suffix}`;
+  }
   if (message.trigger.type === "pace") {
     if (paceDecision.status === "hold") {
       if (paceDecision.reason === "over-pace") {
@@ -73,21 +111,26 @@ function describePendingMessage(
 /**
  * Rows above the composer for the active thread's queued messages. Pending rows can send now,
  * retarget their trigger, or go back to the composer. Failed rows, and cancelled rows nobody took
- * back such as an agent's cancel, can go back to the composer or be dismissed.
+ * back such as an agent's cancel, can requeue, send now, go back to the composer, or be dismissed.
  */
 export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
   onTakeBack: (message: QueuedMessage) => Promise<void>;
+  onOpenProviderSetup?: (instanceId: ProviderInstanceId) => void;
   className?: string;
 }) {
-  const { environmentId } = props;
+  const { environmentId, onOpenProviderSetup } = props;
   const gt = useGT();
   const messages = useMessages();
   const queuedMessages = useAtomValue(queuedMessagesAtom(environmentId));
   const usageAccounts = useAtomValue(usageAccountsAtom(environmentId));
   const providers =
     useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? EMPTY_PROVIDERS;
+  const canRefreshProviders = useAtomValue(
+    serverEnvironment.refreshProviders.permissionAtom(environmentId),
+  );
+  const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const settings = useEnvironmentSettings(environmentId);
   const thread = useThreadShell(scopeThreadRef(environmentId, props.threadId));
   const updateQueuedMessage = useAtomCommand(
@@ -102,22 +145,65 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
     usageEnvironment.sendNowQueuedMessage,
     "queued message send now",
   );
+  const requeueQueuedMessage = useAtomCommand(
+    usageEnvironment.requeueQueuedMessage,
+    "queued message requeue",
+  );
+  const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
+    label: "Refresh provider status",
+  });
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   // Attachments download before the cancel, so a click can take a while to land.
   const [takingBackMessageId, setTakingBackMessageId] = useState<string | null>(null);
   const [sendingNowMessageId, setSendingNowMessageId] = useState<string | null>(null);
+  const [requeueingMessageId, setRequeueingMessageId] = useState<string | null>(null);
+  const [refreshingInstanceId, setRefreshingInstanceId] = useState<ProviderInstanceId | null>(null);
   const takeBack = useStableCallback((message: QueuedMessage) => {
-    if (takingBackMessageId !== null || sendingNowMessageId !== null) return;
+    if (
+      takingBackMessageId !== null ||
+      sendingNowMessageId !== null ||
+      requeueingMessageId !== null
+    )
+      return;
     setTakingBackMessageId(message.id);
     void props.onTakeBack(message).finally(() => setTakingBackMessageId(null));
   });
   const sendNow = useStableCallback((message: QueuedMessage) => {
-    if (takingBackMessageId !== null || sendingNowMessageId !== null) return;
+    if (
+      takingBackMessageId !== null ||
+      sendingNowMessageId !== null ||
+      requeueingMessageId !== null
+    )
+      return;
     setSendingNowMessageId(message.id);
     void sendNowQueuedMessage({ environmentId, input: { id: message.id } }).finally(() =>
       setSendingNowMessageId(null),
     );
   });
+  const requeue = useStableCallback((message: QueuedMessage) => {
+    if (
+      takingBackMessageId !== null ||
+      sendingNowMessageId !== null ||
+      requeueingMessageId !== null
+    )
+      return;
+    setRequeueingMessageId(message.id);
+    void requeueQueuedMessage({ environmentId, input: { id: message.id } }).finally(() =>
+      setRequeueingMessageId(null),
+    );
+  });
+  const refreshProvider = useStableCallback(
+    (instanceId: ProviderInstanceId, limitsOnly: boolean) => {
+      if (!canRefreshProviders || refreshingInstanceId !== null) return;
+      setRefreshingInstanceId(instanceId);
+      void refreshProviders({
+        environmentId,
+        input: limitsOnly
+          ? { instanceId, limitsOnly: true, fresh: true }
+          : { instanceId, refreshModels: true },
+      }).finally(() => setRefreshingInstanceId(null));
+    },
+  );
 
   const nowMinute = useNowMinute();
   const threadQueuedMessages = panelQueuedMessages(
@@ -130,7 +216,8 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
     return null;
   }
 
-  const busy = takingBackMessageId !== null || sendingNowMessageId !== null;
+  const busy =
+    takingBackMessageId !== null || sendingNowMessageId !== null || requeueingMessageId !== null;
   const nowMs = Date.parse(`${nowMinute}:00Z`);
   const dismiss = (message: QueuedMessage) =>
     void discardQueuedMessage({ environmentId, input: { id: message.id } });
@@ -158,31 +245,83 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
         icon: <CircleAlertIcon className="text-destructive" />,
         description: `${gt`Failed to send`}${describeAttachments(message, messages)}${message.failureDetail ? `: ${message.failureDetail}` : ""}`,
         actions: (
-          <Button size="xs" variant="ghost-muted" disabled={busy} onClick={() => takeBack(message)}>
-            <T>Edit message</T>
-          </Button>
+          <>
+            <Button
+              size="xs"
+              variant="ghost-muted"
+              disabled={busy}
+              onClick={() => requeue(message)}
+            >
+              <RotateCwIcon />
+              <T>Re-queue</T>
+            </Button>
+            <Button
+              size="xs"
+              variant="ghost-muted"
+              disabled={busy}
+              onClick={() => sendNow(message)}
+            >
+              <ArrowUpIcon />
+              <T>Send now</T>
+            </Button>
+            <Button
+              size="xs"
+              variant="ghost-muted"
+              disabled={busy}
+              onClick={() => takeBack(message)}
+            >
+              <T>Edit message</T>
+            </Button>
+          </>
         ),
         dismissLabel: gt`Dismiss failed queued message`,
         ...(busy ? {} : { onDismiss: () => dismiss(message) }),
       };
     }
+    const targetInstanceId =
+      message.sendContext.modelSelection?.instanceId ??
+      thread?.runtime?.providerInstanceId ??
+      thread?.modelSelection.instanceId ??
+      null;
+    const provider =
+      targetInstanceId === null
+        ? null
+        : (providers.find((candidate) => candidate.instanceId === targetInstanceId) ?? null);
+    const providerName =
+      provider === null
+        ? null
+        : provider.displayName?.trim() || formatProviderDriverKindLabel(provider.driver);
     const paceDecision = evaluateUsagePaceGate({
       providers,
-      instanceId:
-        message.sendContext.modelSelection?.instanceId ??
-        thread?.runtime?.providerInstanceId ??
-        thread?.modelSelection.instanceId ??
-        null,
+      instanceId: targetInstanceId,
       model: message.sendContext.modelSelection?.model ?? thread?.modelSelection.model ?? null,
       priority: thread?.priority ?? null,
       nowMs,
       settings,
     });
+    const isProviderPaused =
+      paceDecision.status === "hold" &&
+      (paceDecision.reason === "provider-unauthenticated" ||
+        paceDecision.reason === "provider-unavailable");
+    const isUsageCheckPending =
+      paceDecision.status === "hold" &&
+      (paceDecision.reason === "usage-unavailable" || paceDecision.reason === "usage-stale");
+    const canSignIn =
+      paceDecision.status === "hold" &&
+      paceDecision.reason === "provider-unauthenticated" &&
+      provider !== null &&
+      canManageProviders &&
+      onOpenProviderSetup !== undefined &&
+      hasProviderSetup(provider);
     return {
       ...base,
-      variant: "default",
-      icon: <ClockIcon />,
-      description: `${describePendingMessage(message, paceDecision, messages)}${describeAttachments(message, messages)}`,
+      variant: isProviderPaused ? "warning" : "default",
+      icon: isProviderPaused ? (
+        <CircleAlertIcon className="text-warning-foreground" />
+      ) : (
+        <ClockIcon />
+      ),
+      description: `${describePendingMessage(message, paceDecision, providerName, messages)}${describeAttachments(message, messages)}`,
       actions:
         message.status === "sending" || sendingNowMessageId === message.id ? (
           // Claimed by the server: the turn is starting, so there is nothing left to
@@ -192,6 +331,29 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
           </span>
         ) : (
           <>
+            {canSignIn && provider !== null ? (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={busy}
+                onClick={() => onOpenProviderSetup(provider.instanceId)}
+              >
+                <T>Sign in</T>
+              </Button>
+            ) : null}
+            {(isProviderPaused || isUsageCheckPending) &&
+            provider !== null &&
+            canRefreshProviders ? (
+              <Button
+                size="xs"
+                variant="ghost-muted"
+                disabled={busy || refreshingInstanceId === provider.instanceId}
+                onClick={() => refreshProvider(provider.instanceId, isUsageCheckPending)}
+              >
+                <RefreshIcon size="xs" refreshing={refreshingInstanceId === provider.instanceId} />
+                <T>Refresh</T>
+              </Button>
+            ) : null}
             <Button
               size="xs"
               variant="ghost-muted"

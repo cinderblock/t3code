@@ -163,9 +163,11 @@ import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
 
+export type ScheduledProviderPauseReason = "unauthenticated" | "unavailable" | null;
+
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
-// status and auth on every provider; leaving those out keeps each
-// environment's map, and every memoized row, stable across them.
+// status and auth on every provider; summarizing only whether scheduled sends
+// are paused keeps each environment's map, and every memoized row, stable across them.
 export type SidebarProviderEntry = Pick<
   ProviderInstanceEntry,
   | "instanceId"
@@ -176,7 +178,9 @@ export type SidebarProviderEntry = Pick<
   | "acpRegistryAgentId"
   | "acpRegistryIconUrl"
   | "models"
->;
+> & {
+  readonly scheduledPause?: ScheduledProviderPauseReason;
+};
 function compactSidebarTimeLabel(timestamp: string, nowMs: number, resolve: MessageResolver) {
   const parts = formatRelativeTime(timestamp, nowMs, resolve);
   if (parts === null) return "";
@@ -949,6 +953,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isActive: props.isActive,
     isSelected,
   });
+  const modelInstanceId = thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId;
+  const providerEntry = props.providerEntryByInstanceId.get(modelInstanceId) ?? null;
   const runStatus =
     status === "preparing" || status === "working"
       ? {
@@ -986,11 +992,25 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   className: "text-guest-foreground",
                 }
               : props.scheduled && status !== "failed" && !isWoke && !isUnread
-                ? {
-                    label: gt({ context: "thread status: a message is scheduled" })`Scheduled`,
-                    icon: "scheduled" as const,
-                    className: "text-info-foreground",
-                  }
+                ? providerEntry?.scheduledPause === "unauthenticated"
+                  ? {
+                      label: gt({
+                        context: "thread status: scheduled thread paused for sign-in",
+                      })`Sign in`,
+                      icon: "failed" as const,
+                      className: "text-warning-foreground",
+                    }
+                  : providerEntry?.scheduledPause === "unavailable"
+                    ? {
+                        label: gt({ context: "thread status: scheduled thread paused" })`Paused`,
+                        icon: "waiting" as const,
+                        className: "text-warning-foreground",
+                      }
+                    : {
+                        label: gt({ context: "thread status: a message is scheduled" })`Scheduled`,
+                        icon: "scheduled" as const,
+                        className: "text-info-foreground",
+                      }
                 : status === "limited"
                   ? {
                       label: gt({ context: "thread status: usage limited" })`Limited`,
@@ -1039,8 +1059,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   });
   const prStatus = prStatusIndicator(pr, linkedPullRequestStatus?.sourceControlProvider, messages);
 
-  const modelInstanceId = thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId;
-  const providerEntry = props.providerEntryByInstanceId.get(modelInstanceId) ?? null;
   const showInstanceBadge =
     providerEntry !== null &&
     shouldShowInstanceBadge(providerEntry, props.providerEntryByInstanceId.values());

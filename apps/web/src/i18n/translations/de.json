@@ -6796,6 +6796,7 @@
     ["allowed"],
     "% allowed)"
   ],
+  "aa4c26e2d55b2179": "Nachricht konnte nicht erneut gesendet werden.",
   "b5c3bd0f05b3cde3": "Der Chat kann gerade keine Eingaben annehmen.",
   "a4207f6bc2774754": [
     [
@@ -8364,6 +8365,8 @@
   "1c8202dc72ed807c": "Angeheftet",
   "3b9253caa570fffe": "Aktiv",
   "abfca5724188e907": "In Arbeit",
+  "12b0a91aa0151557": "Anmelden",
+  "2cb8d16e775a1674": "Pausiert",
   "84a7cd6c766a6432": "Geplant",
   "44a3b60c6719db07": "Blockiert",
   "738ac7479292dfc6": "Zurückgestellt",
@@ -10923,6 +10926,18 @@
       }
     ]
   ],
+  "e229babf2b57a9de": ["Pausiert: ", ["provider"], " ist abgemeldet. Zum Fortsetzen anmelden."],
+  "b73969240a9ba6ff": "Pausiert: Anbieter ist abgemeldet. Zum Fortsetzen anmelden.",
+  "f9b89ffec42dbd5e": ["pausiert (", ["provider"], " ist abgemeldet)"],
+  "d4cbd51442236e04": "pausiert (Anbieter ist abgemeldet)",
+  "9789ae056420d327": [
+    "Pausiert: ",
+    ["provider"],
+    " ist nicht verfügbar. Wird fortgesetzt, sobald bereit."
+  ],
+  "9bd6935529e57d33": "Pausiert: Anbieter ist nicht verfügbar. Wird fortgesetzt, sobald bereit.",
+  "fe12310668f125dd": ["pausiert (", ["provider"], " ist nicht verfügbar)"],
+  "a5a37c71e13221fb": "pausiert (Anbieter ist nicht verfügbar)",
   "a33489d61559ed05": [
     "Waiting for ",
     ["window"],
@@ -10944,9 +10959,10 @@
   "52dc6074be0cb6e0": "Fehlgeschlagene eingereihte Nachricht verwerfen",
   "555ea6d69a34e024": "Auslöser speichern",
   "4fc630d6b2bf647f": "Wiederherstellen",
+  "2e2377a44a8987e8": "Erneut einreihen",
+  "d506b798402041ab": "Jetzt senden",
   "4a0cac9dfd8ce44e": "Nachricht bearbeiten",
   "5b30ae788fdc4fd0": "Wird gesendet…",
-  "d506b798402041ab": "Jetzt senden",
   "1c5fdcd054459c77": "Auslöser bearbeiten",
   "67c30672d49f30ba": "Wird zu einem geplanten Zeitpunkt gesendet",
   "7b395303c88adb0a": ["Wird um ", ["time"], " gesendet"],
@@ -22676,6 +22692,8 @@
   "4e36ecfa529e06a6": "Genehmigung",
   "853f8ef3cf7eddc8": "Eingabe",
   "6a2627f2d443b9d1": "Anfrage",
+  "f38067c64319e820": "Anmelden",
+  "6ff1027f402081b1": "Pausiert",
   "d0ea2c27a360f119": "Geplant",
   "4e2cda7e59c8b279": "Limitiert",
   "f2c2d92538d121a6": "Fehlgeschlagen",

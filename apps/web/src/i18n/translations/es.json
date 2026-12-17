@@ -6726,6 +6726,7 @@
     ["allowed"],
     "% allowed)"
   ],
+  "aa4c26e2d55b2179": "No se pudo reintentar el mensaje.",
   "b5c3bd0f05b3cde3": "El chat no está listo para aceptar entradas ahora mismo.",
   "a4207f6bc2774754": [
     [
@@ -8298,6 +8299,8 @@
   "1c8202dc72ed807c": "Fijados",
   "3b9253caa570fffe": "Activos",
   "abfca5724188e907": "En curso",
+  "12b0a91aa0151557": "Iniciar sesión",
+  "2cb8d16e775a1674": "En pausa",
   "84a7cd6c766a6432": "Programados",
   "44a3b60c6719db07": "Bloqueados",
   "738ac7479292dfc6": "Pospuestos",
@@ -10834,6 +10837,18 @@
       }
     ]
   ],
+  "e229babf2b57a9de": ["En pausa: ", ["provider"], " cerró sesión. Inicia sesión para reanudar."],
+  "b73969240a9ba6ff": "En pausa: el proveedor cerró sesión. Inicia sesión para reanudar.",
+  "f9b89ffec42dbd5e": ["en pausa (", ["provider"], " cerró sesión)"],
+  "d4cbd51442236e04": "en pausa (el proveedor cerró sesión)",
+  "9789ae056420d327": [
+    "En pausa: ",
+    ["provider"],
+    " no está disponible. Se reanudará cuando esté listo."
+  ],
+  "9bd6935529e57d33": "En pausa: el proveedor no está disponible. Se reanudará cuando esté listo.",
+  "fe12310668f125dd": ["en pausa (", ["provider"], " no está disponible)"],
+  "a5a37c71e13221fb": "en pausa (el proveedor no está disponible)",
   "a33489d61559ed05": [
     "Waiting for ",
     ["window"],
@@ -10855,9 +10870,10 @@
   "52dc6074be0cb6e0": "Descartar el mensaje en cola fallido",
   "555ea6d69a34e024": "Guardar disparador",
   "4fc630d6b2bf647f": "Restaurar",
+  "2e2377a44a8987e8": "Volver a poner en cola",
+  "d506b798402041ab": "Enviar ahora",
   "4a0cac9dfd8ce44e": "Editar mensaje",
   "5b30ae788fdc4fd0": "Enviando…",
-  "d506b798402041ab": "Enviar ahora",
   "1c5fdcd054459c77": "Editar disparador",
   "67c30672d49f30ba": "Se envía a una hora programada",
   "7b395303c88adb0a": ["Se envía a las ", ["time"]],
@@ -22591,6 +22607,8 @@
   "4e36ecfa529e06a6": "Aprobación",
   "853f8ef3cf7eddc8": "Respuesta",
   "6a2627f2d443b9d1": "Solicitud",
+  "f38067c64319e820": "Iniciar sesión",
+  "6ff1027f402081b1": "En pausa",
   "d0ea2c27a360f119": "Programados",
   "4e2cda7e59c8b279": "Limitado",
   "f2c2d92538d121a6": "Falló",

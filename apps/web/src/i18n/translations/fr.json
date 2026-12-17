@@ -6770,6 +6770,7 @@
     ["allowed"],
     "% allowed)"
   ],
+  "aa4c26e2d55b2179": "Impossible de réessayer l'envoi du message.",
   "b5c3bd0f05b3cde3": "La discussion n’est pas prête à recevoir une saisie pour le moment.",
   "a4207f6bc2774754": [
     [
@@ -8341,6 +8342,8 @@
   "1c8202dc72ed807c": "Épinglés",
   "3b9253caa570fffe": "Actifs",
   "abfca5724188e907": "En cours",
+  "12b0a91aa0151557": "Se connecter",
+  "2cb8d16e775a1674": "En pause",
   "84a7cd6c766a6432": "Planifiés",
   "44a3b60c6719db07": "Bloqués",
   "738ac7479292dfc6": "Reportés",
@@ -10900,6 +10903,22 @@
       }
     ]
   ],
+  "e229babf2b57a9de": [
+    "En pause : ",
+    ["provider"],
+    " est déconnecté. Connectez-vous pour reprendre."
+  ],
+  "b73969240a9ba6ff": "En pause : le fournisseur est déconnecté. Connectez-vous pour reprendre.",
+  "f9b89ffec42dbd5e": ["en pause (", ["provider"], " est déconnecté)"],
+  "d4cbd51442236e04": "en pause (le fournisseur est déconnecté)",
+  "9789ae056420d327": [
+    "En pause : ",
+    ["provider"],
+    " est indisponible. Reprise automatique dès qu'il sera prêt."
+  ],
+  "9bd6935529e57d33": "En pause : le fournisseur est indisponible. Reprise automatique dès qu'il sera prêt.",
+  "fe12310668f125dd": ["en pause (", ["provider"], " est indisponible)"],
+  "a5a37c71e13221fb": "en pause (le fournisseur est indisponible)",
   "a33489d61559ed05": [
     "Waiting for ",
     ["window"],
@@ -10924,9 +10943,10 @@
   "52dc6074be0cb6e0": "Ignorer le message en file d’attente en échec",
   "555ea6d69a34e024": "Enregistrer le déclencheur",
   "4fc630d6b2bf647f": "Restaurer",
+  "2e2377a44a8987e8": "Remettre en file",
+  "d506b798402041ab": "Envoyer maintenant",
   "4a0cac9dfd8ce44e": "Modifier le message",
   "5b30ae788fdc4fd0": "Envoi…",
-  "d506b798402041ab": "Envoyer maintenant",
   "1c5fdcd054459c77": "Modifier le déclencheur",
   "67c30672d49f30ba": "Envoi à une heure planifiée",
   "7b395303c88adb0a": ["Envoi à ", ["time"]],
@@ -22705,6 +22725,8 @@
   "4e36ecfa529e06a6": "Approbation",
   "853f8ef3cf7eddc8": "Réponse",
   "6a2627f2d443b9d1": "Demande",
+  "f38067c64319e820": "Se connecter",
+  "6ff1027f402081b1": "En pause",
   "d0ea2c27a360f119": "Planifiés",
   "4e2cda7e59c8b279": "Limité",
   "f2c2d92538d121a6": "Échec",

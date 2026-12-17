@@ -120,6 +120,8 @@ export function SidebarSectionHeader(props: {
   label: string;
   /** A muted trailing count. */
   count: number;
+  /** Optional warning status shown beside the count (e.g. when scheduled threads wait on sign-in). */
+  warning?: string | null;
   className?: string;
   dragging?: boolean;
   isDropTarget?: boolean;
@@ -147,7 +149,14 @@ export function SidebarSectionHeader(props: {
         expanded={props.toggle.expanded}
         tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
         data-testid={`sidebar-${shelf}-shelf-toggle`}
-        accessory={<SectionHeaderCount>{props.count}</SectionHeaderCount>}
+        accessory={
+          <span className="flex items-center gap-1.5">
+            {props.warning ? (
+              <span className="text-2xs font-medium text-warning-foreground">{props.warning}</span>
+            ) : null}
+            <SectionHeaderCount>{props.count}</SectionHeaderCount>
+          </span>
+        }
       >
         {props.label}
       </CollapsibleSectionHeader>

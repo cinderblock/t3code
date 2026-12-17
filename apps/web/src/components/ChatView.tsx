@@ -109,6 +109,7 @@ import {
   type ScopedThreadRef,
   type ThreadId,
   ProviderInteractionMode,
+  QueuedMessageId,
   resolveIdleCompaction,
   RuntimeMode,
 } from "@t3tools/contracts";
@@ -255,7 +256,7 @@ import { cn } from "~/lib/utils";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { toastManager } from "./ui/toast";
 import { projectScriptIdFromCommand } from "~/projectScripts";
-import { newMessageId } from "~/lib/utils";
+import { newMessageId, randomUUID } from "~/lib/utils";
 import {
   isInSideChatPane,
   resolveThreadOpenRoute,
@@ -392,7 +393,7 @@ import {
   shouldShowProviderStatusBanner,
   useProviderStatusBannerDismissed,
 } from "./chat/ProviderStatusBanner";
-import { queuedMessagesAtom } from "../state/quota";
+import { queuedMessagesAtom, usageEnvironment } from "../state/quota";
 import { evaluateUsagePaceGate } from "@t3tools/shared/usagePaceGate";
 import { QueuedMessagesPanel } from "./chat/QueuedMessagesPanel";
 import { pendingQueuedLaunch } from "./chat/queuedMessageRestore";
@@ -3534,6 +3535,109 @@ export default function ChatView(props: ChatViewProps) {
     return decision.status === "hold" && decision.reason === "over-pace";
   });
   const onQueueForPaceStable = useStableCallback(() => queueDraft({ type: "pace" }));
+  const enqueueRetryMessage = useAtomCommand(
+    usageEnvironment.enqueueMessage,
+    "queued message enqueue",
+  );
+  const [retryingFailedRun, setRetryingFailedRun] = useState(false);
+  const failedRunForRetry = (() => {
+    if (
+      !isServerThread ||
+      activeThreadId === null ||
+      !threadErrorIsServerRuntimeError ||
+      serverRuntime?.status !== "failed" ||
+      serverRuntime.lastErrorClass === "usage_limit" ||
+      !canOperateThread ||
+      isSendBusy ||
+      turnIsLive
+    ) {
+      return null;
+    }
+    const latestRunId = activeThreadShell?.latestRun?.runId;
+    const failedRun =
+      latestRunId !== undefined
+        ? serverProjection?.runs.find((run) => run.id === latestRunId && run.status === "failed")
+        : undefined;
+    if (!failedRun) return null;
+    const userMessage = serverProjection?.messages.find(
+      (message) => message.id === failedRun.userMessageId && message.role === "user",
+    );
+    if (!userMessage) return null;
+    if (userMessage.text.trim().length === 0 && userMessage.attachments.length === 0) return null;
+    return { run: failedRun, message: userMessage };
+  })();
+  const onRetryFailedRunStable = useStableCallback(() => {
+    if (failedRunForRetry === null || activeThreadId === null || retryingFailedRun) return;
+    const { run, message } = failedRunForRetry;
+    setRetryingFailedRun(true);
+    void startThreadTurn({
+      environmentId,
+      input: {
+        threadId: activeThreadId,
+        message: {
+          messageId: newMessageId(),
+          role: "user",
+          text: message.text,
+          attachments: message.attachments,
+          ...(message.context !== undefined ? { context: message.context } : {}),
+        },
+        modelSelection: activePaceSelection ?? run.modelSelection,
+        runtimeMode,
+        interactionMode: DEFAULT_INTERACTION_MODE,
+        dispatchMode: "auto",
+        bypassUsagePace: true,
+      },
+    })
+      .then((result) => {
+        if (result._tag === "Failure") {
+          if (!isAtomCommandInterrupted(result)) {
+            const error = squashAtomCommandFailure(result);
+            setThreadError(
+              activeThreadId,
+              error instanceof Error ? error.message : gt`Failed to retry message.`,
+            );
+          }
+          return;
+        }
+        setThreadError(activeThreadId, null);
+      })
+      .finally(() => setRetryingFailedRun(false));
+  });
+  const onQueueRetryFailedRunStable = useStableCallback(() => {
+    if (
+      failedRunForRetry === null ||
+      failedRunForRetry.message.attachments.length > 0 ||
+      activeThreadId === null ||
+      retryingFailedRun
+    ) {
+      return;
+    }
+    const { run, message } = failedRunForRetry;
+    setRetryingFailedRun(true);
+    void enqueueRetryMessage({
+      environmentId,
+      input: {
+        id: QueuedMessageId.make(randomUUID()),
+        threadId: activeThreadId,
+        messageId: newMessageId(),
+        text: message.text,
+        ...(message.context !== undefined ? { context: message.context } : {}),
+        trigger: { type: "pace" },
+        sendContext: {
+          modelSelection: activePaceSelection ?? run.modelSelection,
+          runtimeMode,
+          interactionMode: DEFAULT_INTERACTION_MODE,
+        },
+        origin: "user",
+      },
+    })
+      .then((result) => {
+        if (result._tag === "Success") {
+          setThreadError(activeThreadId, null);
+        }
+      })
+      .finally(() => setRetryingFailedRun(false));
+  });
   const { onSend, captureDetachedSend } = useComposerSend({
     environmentId,
     workspaceMissing: missingWorkspace !== null,
@@ -4155,6 +4259,15 @@ export default function ChatView(props: ChatViewProps) {
                 threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorCode ?? null) : null
               }
               threadErrorBannerKey={threadErrorBannerKey}
+              {...(failedRunForRetry !== null
+                ? {
+                    onRetryThreadError: onRetryFailedRunStable,
+                    ...(failedRunForRetry.message.attachments.length === 0
+                      ? { onQueueRetryThreadError: onQueueRetryFailedRunStable }
+                      : {}),
+                    retryingThreadError: retryingFailedRun,
+                  }
+                : {})}
               setThreadError={setThreadError}
               setThreadErrorBannerDismissTick={setThreadErrorBannerDismissTick}
             />
@@ -4335,6 +4448,7 @@ export default function ChatView(props: ChatViewProps) {
                       environmentId={environmentId}
                       threadId={activeThread.id}
                       onTakeBack={onTakeBackQueuedMessage}
+                      onOpenProviderSetup={openProviderSetupStable}
                       className="relative z-0"
                     />
                   ) : null}

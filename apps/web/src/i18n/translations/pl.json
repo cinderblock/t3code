@@ -7451,6 +7451,7 @@
     ["allowed"],
     "% allowed)"
   ],
+  "aa4c26e2d55b2179": "Nie udało się ponowić wysłania wiadomości.",
   "b5c3bd0f05b3cde3": "Czat nie jest teraz gotowy do przyjmowania danych wejściowych.",
   "a4207f6bc2774754": [
     [
@@ -9072,6 +9073,8 @@
   "1c8202dc72ed807c": "Przypięte",
   "3b9253caa570fffe": "Aktywne",
   "abfca5724188e907": "Pracujące",
+  "12b0a91aa0151557": "Zaloguj się",
+  "2cb8d16e775a1674": "Wstrzymano",
   "84a7cd6c766a6432": "Scheduled",
   "44a3b60c6719db07": "Blocked",
   "738ac7479292dfc6": "Uśpione",
@@ -11839,6 +11842,18 @@
       }
     ]
   ],
+  "e229babf2b57a9de": ["Wstrzymano: ", ["provider"], " jest wylogowany. Zaloguj się, aby wznowić."],
+  "b73969240a9ba6ff": "Wstrzymano: dostawca jest wylogowany. Zaloguj się, aby wznowić.",
+  "f9b89ffec42dbd5e": ["wstrzymano (", ["provider"], " jest wylogowany)"],
+  "d4cbd51442236e04": "wstrzymano (dostawca jest wylogowany)",
+  "9789ae056420d327": [
+    "Wstrzymano: ",
+    ["provider"],
+    " jest niedostępny. Wznowi się, gdy będzie gotowy."
+  ],
+  "9bd6935529e57d33": "Wstrzymano: dostawca jest niedostępny. Wznowi się, gdy będzie gotowy.",
+  "fe12310668f125dd": ["wstrzymano (", ["provider"], " jest niedostępny)"],
+  "a5a37c71e13221fb": "wstrzymano (dostawca jest niedostępny)",
   "a33489d61559ed05": [
     "Waiting for ",
     ["window"],
@@ -11860,9 +11875,10 @@
   "52dc6074be0cb6e0": "Dismiss failed queued message",
   "555ea6d69a34e024": "Save trigger",
   "4fc630d6b2bf647f": "Restore",
+  "2e2377a44a8987e8": "Ponów w kolejce",
+  "d506b798402041ab": "Wyślij teraz",
   "4a0cac9dfd8ce44e": "Edit message",
   "5b30ae788fdc4fd0": "Wysyłanie…",
-  "d506b798402041ab": "Wyślij teraz",
   "1c5fdcd054459c77": "Edit trigger",
   "67c30672d49f30ba": "Sends at a scheduled time",
   "7b395303c88adb0a": ["Sends at ", ["time"]],
@@ -24138,6 +24154,8 @@
   "4e36ecfa529e06a6": "Zatwierdzenie",
   "853f8ef3cf7eddc8": "Wejście",
   "6a2627f2d443b9d1": "Żądanie",
+  "f38067c64319e820": "Zaloguj się",
+  "6ff1027f402081b1": "Wstrzymano",
   "d0ea2c27a360f119": "Scheduled",
   "4e2cda7e59c8b279": "Ograniczone",
   "f2c2d92538d121a6": "Niepowodzenie",
