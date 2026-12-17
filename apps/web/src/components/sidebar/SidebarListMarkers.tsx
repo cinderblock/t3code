@@ -1,4 +1,4 @@
-import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
+import { CollapsibleSectionHeader, SectionHeaderCount } from "../ui/collapsible-section-header";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { type ReactNode, useLayoutEffect } from "react";
@@ -147,7 +147,7 @@ export function SidebarSectionHeader(props: {
         expanded={props.toggle.expanded}
         tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
         data-testid={`sidebar-${shelf}-shelf-toggle`}
-        accessory={<span className="font-normal tabular-nums">{props.count}</span>}
+        accessory={<SectionHeaderCount>{props.count}</SectionHeaderCount>}
       >
         {props.label}
       </CollapsibleSectionHeader>
