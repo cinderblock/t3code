@@ -24,6 +24,7 @@ import {
   ThreadTag,
   RunId,
   NonNegativeInt,
+  PositiveInt,
   ProjectId,
   clampedPositiveInt,
 } from "@t3tools/contracts";
@@ -40,7 +41,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const ThreadOrganizeTool = Tool.make("t3_thread_organize", {
   description:
-    "Pin, snooze, block, settle, archive, prioritize, or mark a thread unread. Omit `threadId` for this thread. `snooze` needs `snoozedUntil`. `block` parks a thread that can't go on until another thread is done, and needs `blockerThreadId` and `until`, plus `blockerEnvironmentId` when that thread is on a linked machine; the thread returns to the user's inbox when that happens, or when the other thread fails or is archived. To continue by yourself then, also use `t3_send_later` with `afterThread`. `set_priority` takes `priority`: 1 high, -1 low, 0 or null normal; higher sorts first in the user's inbox. `label` and `unlabel` add or remove one `label` on the thread, such as `personal`; a thread's own labels replace its project's labels when the user focuses the sidebar on one. Settling this thread applies at turn end. A failed turn or queued message leaves it active.",
+    "Pin, snooze, block, settle, archive, prioritize, or mark a thread unread. Omit `threadId` for this thread, `snoozedUntil` to never wake. `block` parks a thread that can't go on until another thread is done, and needs `blockerThreadId` and `until`, plus `blockerEnvironmentId` when that thread is on a linked machine; the thread returns to the user's inbox when that happens, or when the other thread fails or is archived. To continue by yourself then, also use `t3_send_later` with `afterThread`. `set_priority` takes `priority`: 1 high, -1 low, 0 or null normal; higher sorts first in the user's inbox. `label` and `unlabel` add or remove one `label` on the thread, such as `personal`; a thread's own labels replace its project's labels when the user focuses the sidebar on one. Settling this thread applies at turn end. A failed turn or queued message leaves it active.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),
@@ -106,7 +107,7 @@ const commandTool = {
 const ThreadGroupTool = Tool.make("t3_thread_group", {
   ...commandTool,
   description:
-    "Put a thread in a group, or take it out. Omit `threadId` for this thread. `group` needs `group` {id, name}: threads that share an id form one group across projects and machines. Reuse a group that `t3_thread_list` shows, or use a new UUID and a short topic name. To organize loose threads, list with `allProjects` and group only threads that have no group. A thread in another group needs `ungroup` first.",
+    'Put a thread in a group, or take it out. Omit `threadId` for this thread. `group` needs `group` {id, name, icon?}: threads that share an id form one group across projects and machines. Reuse a group by passing its id, name and icon exactly as `t3_thread_list` shows them, or use a new UUID and a short topic name. For a new group, set `icon` {kind: "lucide", name, color}: the Lucide name that best fits the work (any name on lucide.dev, such as credit-card, flask-conical or rocket) and a color other groups do not use. Changing a group\'s name or icon updates one thread: apply it to every member. To organize loose threads, list with `allProjects` and group only threads that have no group. A thread in another group needs `ungroup` first.',
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),
@@ -166,6 +167,7 @@ const question = Schema.Struct({
     }),
   ),
   multiSelect: Schema.optional(Schema.Boolean),
+  minSelections: Schema.optional(PositiveInt),
   allowCustomAnswer: Schema.optional(Schema.Boolean),
   initialAnswer: Schema.optional(Schema.String),
   required: Schema.optional(Schema.Boolean),
@@ -277,6 +279,7 @@ const ScheduledTaskRunTool = Tool.make("run_scheduled_task_now", {
     threadId: ScheduledTask.fields.threadId,
     link: Schema.optional(Schema.String),
     lastRunStatus: ScheduledTask.fields.lastRunStatus,
+    lastRunQueued: ScheduledTask.fields.lastRunQueued,
     lastRunError: ScheduledTask.fields.lastRunError,
     runCount: NonNegativeInt,
     nextRunAt: ScheduledTask.fields.nextRunAt,

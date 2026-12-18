@@ -16,7 +16,7 @@ import {
   wouldBlockCreateCycle,
 } from "~/lib/threadBlock";
 import { cn } from "~/lib/utils";
-import { readThreadShell, useThreadShell, useThreadShells } from "../state/entities";
+import { readThreadShell, useQuietThreadShells, useThreadShell } from "../state/entities";
 import { useLinkedEnvironments } from "../state/peerLinks";
 import { Button } from "./ui/button";
 import {
@@ -53,7 +53,7 @@ function finish(choice: BlockChoice | null) {
  */
 function useAwaitableThreads(target: BlockTarget, query: string, excludeCycles = false) {
   const needle = query.trim().toLowerCase();
-  const shells = useThreadShells();
+  const shells = useQuietThreadShells();
   const linked = useLinkedEnvironments(EnvironmentId.make(target.environmentId));
   const byId = excludeCycles
     ? new Map(

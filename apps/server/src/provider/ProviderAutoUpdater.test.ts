@@ -128,25 +128,14 @@ describe("ProviderAutoUpdater.poll", () => {
     Effect.gen(function* () {
       const providers = [makeProvider({ instanceId: "claude" })];
       const updates = yield* Ref.make<ReadonlyArray<unknown>>([]);
-      const unused = Effect.die("unused");
-      const registry: ProviderRegistry.ProviderRegistry["Service"] = {
+      const empty = yield* ProviderRegistry.ProviderRegistry.pipe(
+        Effect.provide(ProviderRegistry.layerEmpty),
+      );
+      const registry = ProviderRegistry.ProviderRegistry.of({
+        ...empty,
         getProviders: Effect.succeed(providers),
-        refresh: () => unused,
         refreshInstance: () => Effect.succeed(providers),
-        prepareUpdate: () => Effect.void,
-        refreshAfterUpdate: () => unused,
-        rebuildMissingAndRefresh: unused,
-        refreshWorkspaceSnapshot: () => unused,
-        getProviderMaintenanceCapabilitiesForInstance: () => unused,
-        setProviderMaintenanceActionState: () => unused,
-        reloadSecretsAndRefresh: () => unused,
-        applySecretAndRefresh: () => unused,
-        invalidateModelCaches: () => unused,
-        refreshModelCatalog: unused,
-        runtimeModeLimits: () => unused,
-        refreshUsageLimits: () => unused,
-        streamChanges: Stream.empty,
-      };
+      });
       const layer = Layer.mergeAll(
         ServerSettings.layerTest({ autoUpdateProviders: input.enabled }),
         Layer.succeed(ProviderRegistry.ProviderRegistry, registry),
@@ -174,6 +163,7 @@ describe("ProviderAutoUpdater.poll", () => {
             release: () => Effect.void,
             detach: () => Effect.void,
             runWhenIdle: (_, effect) => (input.idle ? Effect.asSome(effect) : Effect.succeedNone),
+            holdForTurnStart: (_, effect) => effect,
             releaseUnlessBusy: () => Effect.die("unused releaseUnlessBusy"),
             otherWorkingThreads: () => Effect.die("unused otherWorkingThreads"),
             forgetLoadedProviderThread: () => Effect.void,

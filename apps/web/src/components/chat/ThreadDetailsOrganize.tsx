@@ -29,9 +29,9 @@ import { cn } from "../../lib/utils";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import {
   readThreadShell,
+  useQuietThreadShells,
   useServerConfigs,
   useThreadShell,
-  useThreadShells,
 } from "../../state/entities";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { requestThreadBlock } from "../BlockThreadDialog";
@@ -155,7 +155,7 @@ export function ThreadDetailsOrganize(props: {
     props.draftId === undefined ? undefined : store.getDraftSession(props.draftId)?.organize,
   );
   const setDraftThreadOrganize = useComposerDraftStore((store) => store.setDraftThreadOrganize);
-  const threads = useThreadShells(props.showDependencies && !isDraft);
+  const threads = useQuietThreadShells();
   const capabilities = useServerConfigs().get(props.environmentId)?.environment.capabilities;
   const canOperate = useEnvironmentsWithScope(
     [{ environmentId: props.environmentId }],

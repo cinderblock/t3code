@@ -10,7 +10,7 @@ import { CLAUDE_SYNTHETIC_MODEL } from "../provider/Drivers/claudeUsage.ts";
 import { mergeUsageCopies } from "./usageAggregation.ts";
 import { GUARD_LENGTH, type TranscriptParsePosition } from "./usageTranscriptReader.ts";
 
-const USAGE_SCAN_CACHE_VERSION = 19 as const;
+const USAGE_SCAN_CACHE_VERSION = 22 as const;
 const SPEED_COMPATIBLE_SINCE_VERSION = 4;
 
 /**
@@ -18,8 +18,15 @@ const SPEED_COMPATIBLE_SINCE_VERSION = 4;
  * replace it, dropping saved usage for deleted transcripts. Separate files keep
  * the newer one; older files are removed once it is saved.
  */
-export const SCAN_CACHE_FILE_NAME = "usage-scan-cache-v19.json";
+export const SCAN_CACHE_FILE_NAME = "usage-scan-cache-v22.json";
+/** Older versions that saved a `.changes` file next to their snapshot. */
+export const LEGACY_SCAN_CACHE_FILE_NAMES_WITH_CHANGES = [
+  "usage-scan-cache-v21.json",
+  "usage-scan-cache-v20.json",
+] as const;
 export const LEGACY_SCAN_CACHE_FILE_NAMES = [
+  ...LEGACY_SCAN_CACHE_FILE_NAMES_WITH_CHANGES,
+  "usage-scan-cache-v19.json",
   "usage-scan-cache-v18.json",
   "usage-scan-cache-v17.json",
   "usage-scan-cache-v16.json",
@@ -88,6 +95,7 @@ interface SerializedFile {
 }
 
 interface SerializedCache {
+  readonly grokTurnFallback?: boolean;
   readonly version: number;
   readonly models: readonly string[];
   readonly sessions: readonly string[];
@@ -191,6 +199,7 @@ export function makeScanCacheWriter(): (
     const tail = JSON.stringify({
       ...extra,
       version: USAGE_SCAN_CACHE_VERSION,
+      grokTurnFallback: true,
       models: tables.models,
       sessions: tables.sessions,
       cwds: tables.cwds,
@@ -199,6 +208,37 @@ export function makeScanCacheWriter(): (
   }
   // Snapshot now: the encoding runs later, while the file is written.
   return (cache, extra) => encode([...cache], extra);
+}
+
+/**
+ * Entries changed since the base snapshot, or undefined when the base must be rewritten: file
+ * order carries dedupe precedence, so only appended paths are allowed, and large deltas compact.
+ */
+export function scanCacheBase(id: string, files: ScanCache) {
+  const paths = [...files.keys()];
+  const entries = new WeakSet(files.values());
+  return {
+    id,
+    changes(current: ScanCache): ScanCache | undefined {
+      const changes: ScanCache = new Map();
+      let index = 0;
+      let totalRows = 0;
+      let changedRows = 0;
+      for (const [path, entry] of current) {
+        if (index < paths.length && paths[index] !== path) return undefined;
+        index += 1;
+        const rows =
+          1 + entry.records.length + entry.tailRecords.length + entry.malformedRecords.length;
+        totalRows += rows;
+        if (!entries.has(entry)) {
+          changedRows += rows;
+          changes.set(path, entry);
+        }
+      }
+      if (index < paths.length || changedRows * 4 >= totalRows) return undefined;
+      return changes;
+    },
+  };
 }
 
 function isRecordArray(value: unknown): value is readonly unknown[] {
@@ -390,12 +430,13 @@ export function decodeScanCache(
     ) {
       continue;
     }
-    // Keep history for deleted rollouts, but re-parse incompatible reducer state: v17 time-keyed
-    // Grok turns, v18 Grok modelCalls for per-call context tiers, v19 Claude and Codex working
-    // directories (which also covers every earlier Claude and Codex change).
+    // Keep history for deleted rollouts, but re-parse incompatible reducer state: v13-v15 Codex,
+    // v17/v18/v21 and `grokTurnFallback` Grok, v19 Claude thinking tokens, v22 Claude and Codex
+    // working directories. The fork's own v19 had working directories without thinking tokens,
+    // so neither v19 layout is trusted.
     const legacy =
-      ((entry.p === "claude" || entry.p === "codex") && version < 19) ||
-      (entry.p === "grok" && version < 18) ||
+      ((entry.p === "claude" || entry.p === "codex") && version < 22) ||
+      (entry.p === "grok" && (version < 21 || root.grokTurnFallback !== true)) ||
       (format.state !== undefined && version < 6);
     // A corrupt state disqualifies the entry: resuming with it would attach
     // appended usage to the wrong model or replay fork-copied history.

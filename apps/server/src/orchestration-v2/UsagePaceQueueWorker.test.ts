@@ -30,7 +30,7 @@ import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as UsagePacePacer from "../scheduling/UsagePacePacer.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as CommandReceiptStore from "./CommandReceiptStore.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventStore from "./EventStore.ts";
@@ -42,7 +42,7 @@ import * as ThreadManagement from "./ThreadManagementService.ts";
 import * as ThreadMessageIntake from "./ThreadMessageIntake.ts";
 import * as UsagePaceQueueWorker from "./UsagePaceQueueWorker.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
-import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as LinkedThreadState from "../peer/LinkedThreadState.ts";
 
 const INSTANCE_ID = ProviderInstanceId.make("codex");
@@ -665,10 +665,10 @@ describe("Orchestrator + ProjectionStore pace-held queue integration", () => {
   const adapter = {
     instanceId: INSTANCE_ID,
     driver: ProviderDriverKind.make("codex"),
-    getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+    getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
     planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
     openSession: () => Effect.die("Runs here never reach a provider"),
-  } as ProviderAdapter.ProviderAdapterV2["Service"];
+  } as ProviderAdapter.ProviderAdapter["Service"];
 
   const makeOrchestratorLayer = () => {
     const databaseLayer = SqlitePersistence.layerMemory;

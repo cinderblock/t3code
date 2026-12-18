@@ -1,5 +1,8 @@
+import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
 import {
   isAtomCommandInterrupted,
   settlePromise,
@@ -14,28 +17,26 @@ import {
 } from "@t3tools/contracts";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { MessagesSquareIcon } from "lucide-react";
-import { msg, useGT } from "gt-react";
+import { msg, useGT, useMessages } from "gt-react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "~/contextMenuSource";
 import { configuredHostedAppUrl } from "~/hostedPairing";
 import { useBlockThreadActions } from "~/hooks/useBlockThreadActions";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
-import { m } from "~/i18n/messages";
+import { useClientSettings } from "~/hooks/useSettings";
 import { copyThreadReference } from "~/lib/copyThreadReference";
+import { useOwnerWindow } from "~/lib/ownerWindow";
+import { useProjectIconFallbacks } from "~/state/projects";
 import { resolveThreadOpenRoute } from "~/lib/sideChatPane";
 import { resolveBlockCurrentThreadState } from "~/lib/threadBlock";
 import { readLocalApi } from "~/localApi";
-import {
-  readEnvironmentSupportsBlocking,
-  readThreadShell,
-  useProject,
-  useThreadShell,
-} from "~/state/entities";
+import { readEnvironmentSupportsBlocking, readThreadShell, useProject } from "~/state/entities";
 import { textDirection } from "~/textDirection";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { useEnvironmentQuery } from "~/state/query";
 import { readEnvironmentScope } from "~/state/session";
+import { environmentThreadShells } from "~/state/threads";
 import { buildThreadRouteParams, resolveThreadRouteRef } from "~/threadRoutes";
 import { ContextChip, ContextChipLabel } from "./ContextChip";
 import { ProjectFavicon } from "./ProjectFavicon";
@@ -44,6 +45,11 @@ import { ThreadHoverCardPopup } from "./ThreadHoverCard";
 import { buildThreadChipContextMenuItems } from "./threadChipContextMenu.logic";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { Tooltip, TooltipTrigger } from "./ui/tooltip";
+
+const selectShellTitle = (shell: EnvironmentThreadShell | null) =>
+  shell === null ? null : shell.title.trim();
+const selectShellProjectId = (shell: EnvironmentThreadShell | null) =>
+  shell === null ? null : shell.projectId;
 
 export function ThreadContextChip(props: {
   record: Pick<ThreadContextRecord, "environmentId" | "threadId" | "title">;
@@ -54,11 +60,14 @@ export function ThreadContextChip(props: {
   unreadable?: boolean;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const { environmentId, threadId } = props.record;
-  const targetRef = scopeThreadRef(environmentId, threadId);
-  const shell = useThreadShell(targetRef);
+  const threadRef = scopeThreadRef(environmentId, threadId);
+  const shellAtom = environmentThreadShells.quietThreadShellAtom(threadRef);
+  const shellTitle = useAtomValue(shellAtom, selectShellTitle);
+  const shellProjectId = useAtomValue(shellAtom, selectShellProjectId);
   const lookup = useEnvironmentQuery(
-    shell === null && props.projectId === undefined
+    shellTitle === null && props.projectId === undefined
       ? orchestrationEnvironment.threadLinkMetadata({
           environmentId,
           input: { threadIds: [threadId] },
@@ -66,17 +75,23 @@ export function ThreadContextChip(props: {
       : null,
   );
   const metadata = lookup.data?.[threadId];
-  const projectId = shell?.projectId ?? props.projectId ?? metadata?.projectId;
+  const projectId = shellProjectId ?? props.projectId ?? metadata?.projectId;
   const project = useProject(projectId ? scopeProjectRef(environmentId, projectId) : null);
-  const title = shell?.title?.trim() || metadata?.title.trim() || props.record.title;
+  const groupingSettings = useClientSettings(selectProjectGroupingSettings);
+  const iconFallbacks = useProjectIconFallbacks(project, groupingSettings);
+  const title = shellTitle || metadata?.title.trim() || props.record.title;
   const navigate = useNavigate();
   const router = useRouter();
   const { blockThread, unblockThread } = useBlockThreadActions();
 
+  const view = useOwnerWindow();
+
   const openTargetThread = () => {
     void navigate({
       to: "/$environmentId/$threadId",
-      params: buildThreadRouteParams(resolveThreadOpenRoute(targetRef, shell)),
+      params: buildThreadRouteParams(
+        resolveThreadOpenRoute(threadRef, readThreadShell(threadRef), view !== window),
+      ),
     });
   };
 
@@ -90,7 +105,7 @@ export function ThreadContextChip(props: {
     const routeParams = router.state.matches[router.state.matches.length - 1]?.params ?? {};
     const hostThreadRef = props.hostThreadRef ?? resolveThreadRouteRef(routeParams);
     const hostThread = hostThreadRef ? readThreadShell(hostThreadRef) : null;
-    const candidateBlocker = shell ?? readThreadShell(targetRef);
+    const candidateBlocker = readThreadShell(threadRef);
     const blockCurrentThread =
       hostThreadRef === null
         ? null
@@ -117,14 +132,15 @@ export function ThreadContextChip(props: {
         case "block-settled": {
           if (hostThreadRef === null) return;
           const until = clicked.value === "block-settled" ? "settled" : "finished";
-          const result = await blockThread(hostThreadRef, targetRef, until);
+          const result = await blockThread(hostThreadRef, threadRef, until);
           if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
             const error = squashAtomCommandFailure(result);
             toastManager.add(
               stackedThreadToast({
                 type: "error",
-                title: m(msg("Failed to block thread")),
-                description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
+                title: messages(msg("Failed to block thread")),
+                description:
+                  thrownErrorMessage(error, messages) ?? messages(msg("An error occurred.")),
               }),
             );
           }
@@ -138,8 +154,9 @@ export function ThreadContextChip(props: {
             toastManager.add(
               stackedThreadToast({
                 type: "error",
-                title: m(msg("Failed to unblock thread")),
-                description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
+                title: messages(msg("Failed to unblock thread")),
+                description:
+                  thrownErrorMessage(error, messages) ?? messages(msg("An error occurred.")),
               }),
             );
           }
@@ -147,7 +164,7 @@ export function ThreadContextChip(props: {
         }
         case "copy-thread":
           void copyThreadReference(
-            threadChipCopyTarget(targetRef, title, configuredHostedAppUrl(), m),
+            threadChipCopyTarget(threadRef, title, configuredHostedAppUrl(), messages),
           );
           return;
         case "copy-thread-id": {
@@ -156,10 +173,10 @@ export function ThreadContextChip(props: {
             toastManager.add(
               stackedThreadToast({
                 type: "error",
-                title: m(msg("Failed to copy thread ID")),
+                title: messages(msg("Failed to copy thread ID")),
                 description:
-                  thrownErrorMessage(squashAtomCommandFailure(copied), m) ??
-                  m(msg("An error occurred.")),
+                  thrownErrorMessage(squashAtomCommandFailure(copied), messages) ??
+                  messages(msg("An error occurred.")),
               }),
             );
           }
@@ -181,6 +198,7 @@ export function ThreadContextChip(props: {
                 to="/$environmentId/$threadId"
                 params={{ environmentId, threadId }}
                 onClick={(event) => {
+                  const shell = readThreadShell(threadRef);
                   if (shell?.lineage.sideChat !== true || event.button !== 0) return;
                   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                   // A side chat opens as a tab beside its parent, not as its own page.
@@ -197,7 +215,11 @@ export function ThreadContextChip(props: {
             className="no-underline"
           >
             {project ? (
-              <ProjectFavicon project={project} className="size-[1em] self-center" />
+              <ProjectFavicon
+                project={project}
+                fallbackProjects={iconFallbacks}
+                className="size-[1em] self-center"
+              />
             ) : (
               <MessagesSquareIcon />
             )}
@@ -207,9 +229,10 @@ export function ThreadContextChip(props: {
       />
       <ThreadHoverCardPopup side="top">
         <ThreadChipHoverCard
+          threadRef={threadRef}
           title={title}
           project={project}
-          shell={shell}
+          iconFallbacks={iconFallbacks}
           unreadable={props.unreadable === true}
         />
       </ThreadHoverCardPopup>

@@ -22,6 +22,7 @@ export const QUIT_SHORTCUT_CHANNEL = "desktop:quit-shortcut";
 export const SET_ACTIVE_WORK_CHANNEL = "desktop:set-active-work";
 export const QUIT_CONFIRM_CHANNEL = "desktop:quit-confirm";
 export const RESOLVE_QUIT_CONFIRM_CHANNEL = "desktop:resolve-quit-confirm";
+export const SYSTEM_RESUME_CHANNEL = "desktop:system-resume";
 export const TRACKPAD_SCROLL_BEGIN_CHANNEL = "desktop:trackpad-scroll-begin";
 export const TRACKPAD_SCROLL_END_CHANNEL = "desktop:trackpad-scroll-end";
 export const GET_WINDOW_FULLSCREEN_STATE_CHANNEL = "desktop:get-window-fullscreen-state";

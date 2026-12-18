@@ -1,15 +1,15 @@
-import { msg, T, useGT, Var } from "gt-react";
+import { msg, mSource, T, useGT, Var } from "gt-react";
 import { TagIcon } from "lucide-react";
 
 import { getClientSettings, updateClientSettings } from "../../hooks/useSettings";
-import { m } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { useLabelChoices } from "../../threadFocus";
 import { toastManager } from "../ui/toast";
 import { Toggle } from "../ui/toggle";
 import { SidebarFilterRow } from "./SidebarFilterRow";
 
 /** Turns focus on with the last label, or off. */
-export function toggleSidebarFocus() {
+export function toggleSidebarFocus(m: MessageResolver = mSource) {
   const settings = getClientSettings();
   if (settings.sidebarFocusEnabled) {
     void updateClientSettings({ sidebarFocusEnabled: false });

@@ -319,7 +319,12 @@ it.effect("holds low-priority usage-limit auto-resumes when weekly usage is over
           Scheduler.layer,
           ResetTriggerPacer.layer,
           Layer.mock(ProjectionStore.ProjectionStoreV2)({
-            getLimitRecoveryCandidates: () => Ref.get(pending),
+            getLimitRecoveryCandidates: () =>
+              Ref.get(pending).pipe(
+                Effect.map((rows) =>
+                  rows.map((row) => ({ ...row, latestRunModel: row.model ?? "test-model" })),
+                ),
+              ),
             getLimitRecoveryWakeAt: () => Effect.succeed(null),
             getLimitLiftWatches: () => Effect.succeed([]),
           }),

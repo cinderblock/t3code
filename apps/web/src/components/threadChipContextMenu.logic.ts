@@ -1,7 +1,7 @@
 import type { ContextMenuItem } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { msg, mSource } from "gt-react";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import { type MessageResolver } from "../i18n/messages";
 import type { BlockCurrentThreadState } from "../lib/threadBlock";
 
 export type ThreadChipContextMenuAction =
@@ -20,7 +20,7 @@ export function buildThreadChipContextMenuItems(
       "canBlockNow" | "canWaitUntilFinished" | "canWaitUntilSettled" | "activeUntil"
     > | null;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<ContextMenuItem<ThreadChipContextMenuAction>> {
   const block = options.blockCurrentThread;
   const blockDisabled = !options.canOperate || !(block?.canBlockNow ?? false);

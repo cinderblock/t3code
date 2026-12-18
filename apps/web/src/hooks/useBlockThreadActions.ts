@@ -9,9 +9,8 @@ import {
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
-import { msg } from "gt-react";
+import { msg, mSource, useMessages } from "gt-react";
 
-import { m } from "../i18n/messages";
 import { readEnvironmentSupportsBlocking, readThreadShell } from "../state/entities";
 import { threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -25,7 +24,7 @@ class ThreadBlockingUnsupportedError extends Schema.TaggedError<ThreadBlockingUn
   },
 ) {
   override get message(): string {
-    return m(
+    return mSource(
       msg(
         "This environment's server does not support blocked threads yet. Update the server to use them.",
       ),
@@ -35,6 +34,7 @@ class ThreadBlockingUnsupportedError extends Schema.TaggedError<ThreadBlockingUn
 
 /** Lightweight block/unblock commands with undo notice; safe to use in small components. */
 export function useBlockThreadActions() {
+  const m = useMessages();
   const blockThreadMutation = useOrchestrationCommand(threadEnvironment.block, {
     reportFailure: false,
   });

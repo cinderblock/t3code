@@ -1,6 +1,6 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 import {
   pickSnoozePreset as pickSharedSnoozePreset,
   resolveSnoozePresets as resolveSharedSnoozePresets,
@@ -9,7 +9,7 @@ import {
   type SnoozeUsageResets,
 } from "@t3tools/client-runtime/state/thread-settled";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 import { getFormattingLocale } from "../i18n/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { serverEnvironment } from "../state/server";
@@ -24,7 +24,7 @@ export function resolveSnoozePresets(
   timestampFormat: TimestampFormat,
   environmentId: EnvironmentId,
   resets?: SnoozeUsageResets,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<SnoozePreset> {
   return resolveSharedSnoozePresets(
     now,
@@ -43,7 +43,7 @@ export function pickSnoozePreset(
   timestampFormat: TimestampFormat,
   environmentId: EnvironmentId,
   resets?: SnoozeUsageResets,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): SnoozePreset | undefined {
   const picked = pickSharedSnoozePreset({
     shown,

@@ -114,7 +114,27 @@ export function stepThreadPriority(
 
 const ORDER_CLOCK_SKEW_MS = 60_000;
 
+// Shells are immutable, so an unchanged row keeps its key while others stream updates.
+const inboxKeys = new WeakMap<
+  InboxThreadInput,
+  { at: number | undefined; now: string; key: string }
+>();
+
 function inboxThreadSortKey(
+  thread: InboxThreadInput,
+  now: string,
+  observedReturnAt?: number,
+): string {
+  const cached = inboxKeys.get(thread);
+  if (cached !== undefined && cached.at === observedReturnAt && cached.now === now) {
+    return cached.key;
+  }
+  const key = computeInboxThreadSortKey(thread, now, observedReturnAt);
+  inboxKeys.set(thread, { at: observedReturnAt, now, key });
+  return key;
+}
+
+function computeInboxThreadSortKey(
   thread: InboxThreadInput,
   now: string,
   observedReturnAt?: number,
@@ -164,12 +184,11 @@ const originReturns = new Map<string, number>();
 // This client then uses the return it saw before. A client that never saw it uses the formation
 // time: the latest place the thread could have had, and exact when it opened the child mid-run.
 function inboxOriginAt(thread: InboxThreadInput, formedAt: number): number {
-  const run = [thread.latestRun?.requestedAt, thread.latestRun?.completedAt].map(
-    (at) => toSortableTimestamp(at ?? undefined) ?? 0,
-  );
+  const requestedAt = toSortableTimestamp(thread.latestRun?.requestedAt ?? undefined) ?? 0;
+  const completedAt = toSortableTimestamp(thread.latestRun?.completedAt ?? undefined) ?? 0;
   const key = `${thread.environmentId}:${thread.id}:${formedAt}`;
-  if (run.some((at) => at > formedAt)) return originReturns.get(key) ?? formedAt;
-  const returnedAt = Math.max(...run);
+  if (requestedAt > formedAt || completedAt > formedAt) return originReturns.get(key) ?? formedAt;
+  const returnedAt = requestedAt > completedAt ? requestedAt : completedAt;
   if (formedAt !== Number.POSITIVE_INFINITY) originReturns.set(key, returnedAt);
   return returnedAt;
 }
@@ -284,39 +303,69 @@ const STALE_EXIT_MS = 60_000;
  * `observe` when the shells or the snapshot version change, or with null while the beta
  * is off. Its result stays fixed, so a list built from it can be cached.
  */
+interface InboxTrackState {
+  shelf: InboxShelf | null;
+  /** Where the thread lands when `pending.deadline` passes. */
+  target: InboxShelf | null;
+  /** `completedAt` is the return time for a thread leaving Working, else null. */
+  pending: { deadline: number; completedAt: number | null } | null;
+  hasPlacement: boolean;
+  archivedAt: string | null;
+  deletedAt: string | null;
+  pinnedAt: string | null;
+  settledOverride: string | null;
+  settledAt: string | null;
+  snoozedAt: string | null;
+  snoozedUntil: string | null;
+  blockedAt: TrackedBlockedAt | null;
+  activeOrderKey: string | null;
+  endedAtIso: string | null;
+  endedAt: number | null;
+  orderedAt: string | null;
+  epoch: number;
+}
+
+type TrackedBlockedAt = NonNullable<TrackedInboxThread["blockedOn"]>["blockedAt"];
+
+const EMPTY_INBOX_RETURNS: ReadonlyMap<string, number> = new Map();
+
 export function createInboxReturnTracker() {
   const keyOf = (thread: ThreadKeyInput) => `${thread.environmentId}:${thread.id}`;
-  const states = new Map<
-    string,
-    {
-      shelf: InboxShelf | null;
-      /** Where the thread lands when `pending.deadline` passes. */
-      target: InboxShelf | null;
-      /** `completedAt` is the return time for a thread leaving Working, else null. */
-      pending: { deadline: number; completedAt: number | null } | null;
-      placement: string | null;
-      endedAt: number | null;
-      orderedAt: string | null;
-    }
-  >();
+  const states = new Map<string, InboxTrackState>();
   const returns = new Map<string, number>();
   const listeners = new Set<() => void>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let version = 0;
+  let observeEpoch = 0;
+  let lastObservedShelves: ReadonlyMap<string, InboxShelf | null> | null = null;
+  let lastObservedReturns: ReadonlyMap<string, number> | null = null;
+  let lastObserved: {
+    readonly shelf: (thread: WorkingThreadInput & ThreadKeyInput) => InboxShelf | null;
+    readonly isWorking: (thread: WorkingThreadInput & ThreadKeyInput) => boolean;
+    readonly returnedAt: (thread: ThreadKeyInput) => number | undefined;
+  } | null = null;
   const untrackedShelf = (thread: WorkingThreadInput): InboxShelf | null =>
     isThreadWorking(thread) ? "working" : null;
   const now = () => {
     // oxlint-disable-next-line effecttsgo/global-date -- The grace deadline is wall-clock time shared by web and native clients.
     return Date.now();
   };
-  const schedule = () => {
-    clearTimeout(timer);
-    timer = undefined;
-    let next = Infinity;
-    for (const state of states.values()) {
-      if (state.pending !== null) next = Math.min(next, state.pending.deadline);
+  const schedule = (knownNext?: number) => {
+    let next = knownNext;
+    if (next === undefined) {
+      next = Infinity;
+      for (const state of states.values()) {
+        if (state.pending !== null && state.pending.deadline < next) next = state.pending.deadline;
+      }
     }
-    if (next === Infinity) return;
+    if (next === Infinity) {
+      if (timer !== undefined) {
+        clearTimeout(timer);
+        timer = undefined;
+      }
+      return;
+    }
+    clearTimeout(timer);
     timer = setTimeout(
       () => {
         const at = now();
@@ -327,6 +376,9 @@ export function createInboxReturnTracker() {
             state.pending = null;
           }
         }
+        lastObserved = null;
+        lastObservedShelves = null;
+        lastObservedReturns = null;
         schedule();
         version++;
         for (const listener of listeners) listener();
@@ -355,118 +407,209 @@ export function createInboxReturnTracker() {
         timer = undefined;
         states.clear();
         returns.clear();
+        lastObserved = null;
+        lastObservedShelves = null;
+        lastObservedReturns = null;
         return {
           shelf: untrackedShelf,
           isWorking: isThreadWorking,
           returnedAt: () => undefined,
         };
       }
-      const present = new Set<string>();
+      observeEpoch += 1;
+      const epoch = observeEpoch;
+      const initialStateCount = states.size;
+      let seenExisting = 0;
+      let sawDuplicate = false;
+      let shelvesChanged = false;
+      let returnsChanged = false;
+      let nextDeadline = Infinity;
       const at = now();
-      // oxlint-disable-next-line effecttsgo/global-date -- Snooze checks compare wall-clock ISO times.
-      const observedAt = new Date(at).toISOString();
-      for (const thread of threads) {
+      let observedAt: string | undefined;
+      for (let i = 0; i < threads.length; i += 1) {
+        const thread = threads[i]!;
         const key = keyOf(thread);
-        present.add(key);
         const previous = states.get(key);
+        if (previous !== undefined) {
+          if (previous.epoch === epoch) sawDuplicate = true;
+          else seenExisting += 1;
+        }
         const from = previous?.shelf ?? null;
         const actual = resolveThreadShelf(thread, isScheduled?.(thread) === true);
-        const placement =
-          actual !== null || from !== null
-            ? JSON.stringify([
-                thread.archivedAt,
-                thread.deletedAt,
-                thread.pinnedAt,
-                thread.settledOverride,
-                thread.settledAt,
-                thread.snoozedAt,
-                thread.snoozedUntil,
-                thread.blockedOn?.blockedAt,
-                thread.activeOrderKey,
-              ])
-            : null;
-        const asksUser =
-          thread.hasPendingApprovals ||
-          thread.hasPendingUserInput ||
-          thread.pendingSubagentRequest != null ||
-          (thread.pendingGuestMessageCount ?? 0) > 0;
-        // A failure or plan it sat in Scheduled with is no news when its message goes out.
-        const actionable =
-          asksUser ||
-          (from !== "scheduled" &&
-            ((thread.interactionMode === "plan" && thread.hasActionableProposedPlan) ||
-              thread.runtime?.lastError != null ||
-              thread.latestRun?.status === "failed"));
-        const moved = previous !== undefined && previous.placement !== placement;
-        const excluded =
-          thread.archivedAt != null ||
-          thread.deletedAt != null ||
-          thread.pinnedAt != null ||
-          thread.settledOverride === "settled" ||
-          effectiveSnoozed(thread, { now: observedAt }) ||
-          effectiveBlocked(thread);
+        const hasPlacement = actual !== null || from !== null;
+        const archivedAt = hasPlacement ? (thread.archivedAt ?? null) : null;
+        const deletedAt = hasPlacement ? (thread.deletedAt ?? null) : null;
+        const pinnedAt = hasPlacement ? (thread.pinnedAt ?? null) : null;
+        const settledOverride = hasPlacement ? (thread.settledOverride ?? null) : null;
+        const settledAt = hasPlacement ? (thread.settledAt ?? null) : null;
+        const snoozedAt = hasPlacement ? (thread.snoozedAt ?? null) : null;
+        const snoozedUntil = hasPlacement ? (thread.snoozedUntil ?? null) : null;
+        const blockedAt = hasPlacement ? (thread.blockedOn?.blockedAt ?? null) : null;
+        const activeOrderKey = hasPlacement ? (thread.activeOrderKey ?? null) : null;
+        const completedAtIso = thread.latestRun?.completedAt ?? null;
+        const endedAt =
+          previous !== undefined && previous.endedAtIso === completedAtIso
+            ? previous.endedAt
+            : toSortableTimestamp(completedAtIso ?? undefined);
+        let pending: { deadline: number; completedAt: number | null } | null = null;
+        let completedAt: number | null = null;
         // Only shelf placement is held: execution state and attention requests stay authoritative.
         // Leaving Working holds even onto Scheduled, and a sent message holds until its run starts.
-        // A run that ended long ago has no continuation coming, so leaving Working is not held.
-        const endedAt = toSortableTimestamp(thread.latestRun?.completedAt ?? undefined);
-        // A run end already seen while the thread kept working (background subagents) is not stale.
-        const endedLongAgo =
-          from === "working" &&
-          endedAt !== null &&
-          endedAt <= at - STALE_EXIT_MS &&
-          previous?.endedAt !== endedAt;
-        // Use the same completion time before and after reload. The grace delays display only.
-        // Background work can return without a new completion, so keep its observed return time.
-        const completedAt =
-          from !== "working"
-            ? null
-            : endedAt !== previous?.endedAt
-              ? endedAt
-              : (previous?.pending?.completedAt ?? null);
-        const pending =
-          from !== null &&
-          from !== actual &&
-          actual !== "working" &&
-          !actionable &&
-          !moved &&
-          !excluded &&
-          !endedLongAgo
-            ? { deadline: previous?.pending?.deadline ?? at + WORKING_EXIT_GRACE_MS, completedAt }
-            : null;
+        if (previous !== undefined && from !== null && from !== actual && actual !== "working") {
+          // Use the same completion time before and after reload. The grace delays display only.
+          // Background work can return without a new completion, so keep its observed return time.
+          completedAt =
+            from !== "working"
+              ? null
+              : endedAt !== previous.endedAt
+                ? endedAt
+                : (previous.pending?.completedAt ?? null);
+          const asksUser =
+            thread.hasPendingApprovals ||
+            thread.hasPendingUserInput ||
+            thread.pendingSubagentRequest != null ||
+            (thread.pendingGuestMessageCount ?? 0) > 0;
+          // A failure or plan it sat in Scheduled with is no news when its message goes out.
+          const actionable =
+            asksUser ||
+            (from !== "scheduled" &&
+              ((thread.interactionMode === "plan" && thread.hasActionableProposedPlan) ||
+                thread.runtime?.lastError != null ||
+                thread.latestRun?.status === "failed"));
+          const moved =
+            !previous.hasPlacement ||
+            previous.archivedAt !== archivedAt ||
+            previous.deletedAt !== deletedAt ||
+            previous.pinnedAt !== pinnedAt ||
+            previous.settledOverride !== settledOverride ||
+            previous.settledAt !== settledAt ||
+            previous.snoozedAt !== snoozedAt ||
+            previous.snoozedUntil !== snoozedUntil ||
+            previous.blockedAt !== blockedAt ||
+            previous.activeOrderKey !== activeOrderKey;
+          const excluded =
+            thread.archivedAt != null ||
+            thread.deletedAt != null ||
+            thread.pinnedAt != null ||
+            thread.settledOverride === "settled" ||
+            effectiveSnoozed(thread, {
+              // oxlint-disable-next-line effecttsgo/global-date -- Snooze checks compare wall-clock ISO times.
+              now: (observedAt ??= new Date(at).toISOString()),
+            }) ||
+            effectiveBlocked(thread);
+          // A run that ended long ago has no continuation coming, so leaving Working is not held.
+          // A run end already seen while the thread kept working (background subagents) is not stale.
+          const endedLongAgo =
+            from === "working" &&
+            endedAt !== null &&
+            endedAt <= at - STALE_EXIT_MS &&
+            previous.endedAt !== endedAt;
+          if (!actionable && !moved && !excluded && !endedLongAgo) {
+            pending = {
+              deadline: previous.pending?.deadline ?? at + WORKING_EXIT_GRACE_MS,
+              completedAt,
+            };
+          }
+        }
         const held = pending !== null && pending.deadline > at;
         const shelf = held ? from : actual;
-        if (from !== null && shelf === null) returns.set(key, completedAt ?? at);
+        if (from !== null && shelf === null) {
+          const returnTime = completedAt ?? at;
+          if (returns.get(key) !== returnTime) {
+            returns.set(key, returnTime);
+            returnsChanged = true;
+          }
+        }
         // A move seen after the return replaces it, whatever the client and server clocks say.
         const orderedAt = thread.activeOrderAt ?? null;
-        if (previous !== undefined && previous.orderedAt !== orderedAt) returns.delete(key);
-        states.set(key, {
-          shelf,
-          target: actual,
-          pending: held ? pending : null,
-          placement,
-          endedAt,
-          orderedAt,
-        });
-      }
-      for (const key of states.keys()) {
-        if (!present.has(key)) {
-          states.delete(key);
-          returns.delete(key);
+        if (previous !== undefined && previous.orderedAt !== orderedAt) {
+          if (returns.delete(key)) returnsChanged = true;
+        }
+        const nextPending = held ? pending : null;
+        if (nextPending !== null && nextPending.deadline < nextDeadline) {
+          nextDeadline = nextPending.deadline;
+        }
+        if (previous === undefined) {
+          shelvesChanged = true;
+          states.set(key, {
+            shelf,
+            target: actual,
+            pending: nextPending,
+            hasPlacement,
+            archivedAt,
+            deletedAt,
+            pinnedAt,
+            settledOverride,
+            settledAt,
+            snoozedAt,
+            snoozedUntil,
+            blockedAt,
+            activeOrderKey,
+            endedAtIso: completedAtIso,
+            endedAt,
+            orderedAt,
+            epoch,
+          });
+        } else {
+          if (previous.shelf !== shelf) shelvesChanged = true;
+          previous.shelf = shelf;
+          previous.target = actual;
+          previous.pending = nextPending;
+          previous.hasPlacement = hasPlacement;
+          previous.archivedAt = archivedAt;
+          previous.deletedAt = deletedAt;
+          previous.pinnedAt = pinnedAt;
+          previous.settledOverride = settledOverride;
+          previous.settledAt = settledAt;
+          previous.snoozedAt = snoozedAt;
+          previous.snoozedUntil = snoozedUntil;
+          previous.blockedAt = blockedAt;
+          previous.activeOrderKey = activeOrderKey;
+          previous.endedAtIso = completedAtIso;
+          previous.endedAt = endedAt;
+          previous.orderedAt = orderedAt;
+          previous.epoch = epoch;
         }
       }
-      schedule();
-      const observedShelves = new Map<string, InboxShelf | null>();
-      states.forEach((state, key) => observedShelves.set(key, state.shelf));
-      const observedReturns = new Map(returns);
+      if (seenExisting < initialStateCount) {
+        for (const [key, state] of states) {
+          if (state.epoch !== epoch) {
+            states.delete(key);
+            shelvesChanged = true;
+            if (returns.delete(key)) returnsChanged = true;
+          }
+        }
+      }
+      schedule(sawDuplicate ? undefined : nextDeadline);
+      if (lastObserved !== null && !shelvesChanged && !returnsChanged) {
+        return lastObserved;
+      }
+      const observedShelves =
+        lastObservedShelves !== null && !shelvesChanged
+          ? lastObservedShelves
+          : (() => {
+              const map = new Map<string, InboxShelf | null>();
+              for (const [key, state] of states) map.set(key, state.shelf);
+              return map;
+            })();
+      const observedReturns =
+        lastObservedReturns !== null && !returnsChanged
+          ? lastObservedReturns
+          : returns.size === 0
+            ? EMPTY_INBOX_RETURNS
+            : new Map(returns);
+      lastObservedShelves = observedShelves;
+      lastObservedReturns = observedReturns;
       const shelf = (thread: WorkingThreadInput & ThreadKeyInput) => {
         const observed = observedShelves.get(keyOf(thread));
         return observed === undefined ? untrackedShelf(thread) : observed;
       };
-      return {
+      lastObserved = {
         shelf,
         isWorking: (thread) => shelf(thread) === "working",
         returnedAt: (thread) => observedReturns.get(keyOf(thread)),
       };
+      return lastObserved;
     },
     isWorking: (thread: WorkingThreadInput & ThreadKeyInput) => {
       const state = states.get(keyOf(thread));

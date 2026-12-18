@@ -1,4 +1,4 @@
-import type { EnvironmentId, ScheduledTaskId } from "@t3tools/contracts";
+import type { EnvironmentId, ScheduledTaskId, UsageProviderKind } from "@t3tools/contracts";
 import { formatPercent, formatTokens, formatUsd, makeWindow } from "@t3tools/shared/usageFormat";
 import type { MergedAttribution } from "@t3tools/shared/usageMerge";
 import { T, useGT, Var } from "gt-react-native";
@@ -9,6 +9,7 @@ import { useUsage } from "../../state/usage";
 
 // The Usage screen opens on the same window, so both show the same shares.
 const WINDOW_DAYS = 30;
+const NO_HIDDEN_PROVIDERS: ReadonlySet<UsageProviderKind> = new Set();
 
 export interface ScheduledTaskUsageReadout {
   readonly attribution: MergedAttribution;
@@ -18,7 +19,7 @@ export interface ScheduledTaskUsageReadout {
 
 export function useScheduledTaskUsage(): ScheduledTaskUsageReadout | null {
   const [window] = useState(() => makeWindow(WINDOW_DAYS));
-  const { merged, selectedEnvironments } = useUsage(window);
+  const { merged, selectedEnvironments } = useUsage(window, null, NO_HIDDEN_PROVIDERS);
   const reported = new Set(
     selectedEnvironments.flatMap((environment) =>
       environment.summary?.attribution === undefined ? [] : [environment.environmentId],

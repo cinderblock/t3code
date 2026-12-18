@@ -1,7 +1,6 @@
 import { AuthAccessWriteScope } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 import { useEffect } from "react";
-import { m } from "../../i18n/messages";
 
 import { fetchSessionState, takePairedWithCredential } from "../../environments/primary/auth";
 import {
@@ -18,6 +17,7 @@ import { toastManager } from "../ui/toast";
  * access managers can enroll; saving adds the origin if it is not configured.
  */
 export function PasskeyEnrollmentOffer() {
+  const m = useMessages();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- one-shot post-pairing offer: reads the session from the server and shows a toast
   useEffect(() => {
     // Consumed once per page load, so a remount does not offer twice.
@@ -63,7 +63,7 @@ export function PasskeyEnrollmentOffer() {
         },
       });
     })().catch(() => undefined);
-  }, []);
+  }, [m]);
 
   return null;
 }

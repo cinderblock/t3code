@@ -1,6 +1,6 @@
 import type { AuthPasskey, AuthPublicAccessConfig } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
-import { msg, part, plural, T, useGT, useMessages, Var } from "gt-react";
+import { msg, mSource, part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { KeyRoundIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -12,7 +12,7 @@ import {
   revokePasskey,
   updatePublicAccess,
 } from "../../environments/primary/passkeys";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { toastManager } from "../ui/toast";
@@ -28,7 +28,7 @@ function errorMessage(error: unknown, fallback: string): string {
 function summarize(
   config: AuthPublicAccessConfig,
   passkeys: ReadonlyArray<AuthPasskey>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (config.origins.length === 0) return resolve(msg("Not set up"));
   const hosts = config.origins.map((origin) => new URL(origin).host).join(", ");

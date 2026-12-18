@@ -5,9 +5,9 @@ import {
   type ScopedThreadRef,
   type ThreadBlockUntil,
 } from "@t3tools/contracts";
-import { msg, T, useGT, Var } from "gt-react";
+import { msg, mSource, T, useGT, Var } from "gt-react";
 import { useState } from "react";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 import type { UsageAccountView } from "../../state/quota";
 import {
   accountWindowIdForKind,
@@ -58,7 +58,7 @@ function triggerWindowKind(windowId: string): TriggerWindowKind {
 /** Human description of a queued message trigger for list rows. */
 export function describeQueuedMessageTrigger(
   trigger: QueuedMessageTrigger,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   switch (trigger.type) {
     case "at": {

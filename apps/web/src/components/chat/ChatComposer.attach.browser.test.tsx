@@ -89,7 +89,7 @@ function composerProps(): ChatComposerProps {
     composerFilesRef: { current: [] },
     composerTerminalContextsRef: { current: [] },
     composerRef: createRef<ChatComposerHandle>(),
-    onPageScrollKeyDown: noop,
+    onPageScrollKeyDown: () => false,
     onPageScrollKeyUp: noop,
     onPageScrollRelease: noop,
     editingQueuedAttachments: null,

@@ -2,6 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
   MessageId,
+  ProviderInstanceId,
   QueuedMessageId,
   RunId,
   ThreadId,
@@ -38,6 +39,9 @@ import * as QueuedMessageService from "./QueuedMessageService.ts";
 import * as LinkedThreadState from "../peer/LinkedThreadState.ts";
 
 const START_MS = Date.parse("2026-07-01T09:00:00.000Z");
+
+// Not in the provider registry, so the usage-pace gate stays out of these reset-pacing runs.
+const UNPACED_INSTANCE_ID = ProviderInstanceId.make("claude-unlisted");
 
 const providerWithWindow = (window: Partial<ServerProviderUsageWindow>): ServerProvider =>
   ({
@@ -275,6 +279,7 @@ it.effect("shares the 30s cooldown between auto-resume and window-reset queued m
     >([
       {
         id: ThreadId.make("thread-auto"),
+        providerInstanceId: UNPACED_INSTANCE_ID,
         status: "failed",
         lastErrorClass: "usage_limit",
         usageLimitResetAt: resetAt,
@@ -303,7 +308,12 @@ it.effect("shares the 30s cooldown between auto-resume and window-reset queued m
           Scheduler.layer,
           sharedPacer,
           Layer.mock(ProjectionStore.ProjectionStoreV2)({
-            getLimitRecoveryCandidates: () => Ref.get(pendingRecovery),
+            getLimitRecoveryCandidates: () =>
+              Ref.get(pendingRecovery).pipe(
+                Effect.map((rows) =>
+                  rows.map((row) => ({ ...row, latestRunModel: row.model ?? "test-model" })),
+                ),
+              ),
             getLimitRecoveryWakeAt: (now) =>
               Effect.succeed(
                 DateTime.toEpochMillis(now) < START_MS + 15_000 ? START_MS + 15_000 : null,
@@ -397,6 +407,7 @@ it.effect(
         priority: number | null,
       ): ProjectionStore.ProjectionLimitRecoveryCandidate => ({
         id: ThreadId.make(id),
+        providerInstanceId: UNPACED_INSTANCE_ID,
         status: "failed",
         lastErrorClass: "usage_limit",
         usageLimitResetAt: resetAt,
@@ -436,7 +447,12 @@ it.effect(
             Scheduler.layer,
             sharedPacer,
             Layer.mock(ProjectionStore.ProjectionStoreV2)({
-              getLimitRecoveryCandidates: () => Ref.get(pendingRecovery),
+              getLimitRecoveryCandidates: () =>
+                Ref.get(pendingRecovery).pipe(
+                  Effect.map((rows) =>
+                    rows.map((row) => ({ ...row, latestRunModel: row.model ?? "test-model" })),
+                  ),
+                ),
               getLimitRecoveryWakeAt: (now) => {
                 const nowMs = DateTime.toEpochMillis(now);
                 if (nowMs < START_MS + 5_000) return Effect.succeed(START_MS + 5_000);

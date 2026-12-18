@@ -1,5 +1,4 @@
-import { msg } from "gt-react";
-import { m } from "../../i18n/messages";
+import { msg, useMessages } from "gt-react";
 import {
   scopedThreadKey,
   scopeProjectRef,
@@ -134,6 +133,7 @@ export function useQueuedMessageComposer(input: {
   };
   readonly setThreadError: (threadId: ScopedThreadRef["threadId"], error: string | null) => void;
 }) {
+  const m = useMessages();
   const {
     environmentId,
     threadRef,
@@ -238,12 +238,15 @@ export function useQueuedMessageComposer(input: {
       replyTo && !collectInlineContextIds(contents.prompt).includes(replyTo.contextId)
         ? `${formatInlineContextReference(responseContextReference(replyTo))} ${contents.prompt}`
         : contents.prompt;
-    const stranded = strandedThreadContextWarning({
-      text: promptForSend,
-      records: contents.threadContexts,
-      environmentId,
-      linkedEnvironments,
-    });
+    const stranded = strandedThreadContextWarning(
+      {
+        text: promptForSend,
+        records: contents.threadContexts,
+        environmentId,
+        linkedEnvironments,
+      },
+      m,
+    );
     if (stranded) {
       warn(stranded.title, stranded.description);
       return false;

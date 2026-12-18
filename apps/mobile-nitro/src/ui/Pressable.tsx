@@ -1,4 +1,5 @@
 import { type ReactNode, useLayoutEffect, useMemo, useRef } from "react";
+import { Platform } from "nitro-ui-core";
 import {
   GestureRecognizerState,
   LongPressGestureRecognizer,
@@ -14,54 +15,79 @@ const PRESS_START_SECONDS = 0.05;
 const LONG_PRESS_SECONDS = 0.5;
 
 /**
- * A view that calls `onPress` on tap. With `onPressStart`, a finger resting on it for 50 ms also
- * counts: `onPressStart` fires then, and lifting it presses. UIKit lets only one of the two
- * recognizers win, so a press never fires twice. `onPressCancel` follows a start that did not press.
- * `onLongPress` fires after half a second held instead (for copy), and then no press follows.
+ * Calls `onPress` on tap. `onPressStart` fires once a finger rests 50 ms and lifting presses; only
+ * one recognizer wins, so a press never fires twice. `onPressCancel` follows a start that did not
+ * press, `onLongPress` replaces the press after half a second. `disabled` fires nothing.
  */
+interface PressHandlers {
+  readonly onPress: () => void;
+  readonly onPressStart?: () => void;
+  readonly onPressCancel?: () => void;
+  readonly onLongPress?: () => void;
+  readonly enabled: boolean;
+}
+
 export function Pressable(
   props: Omit<ViewProps, "gestureRecognizers"> & {
     readonly onPress: () => void;
     readonly onPressStart?: () => void;
     readonly onPressCancel?: () => void;
     readonly onLongPress?: () => void;
+    readonly disabled?: boolean;
     readonly children?: ReactNode;
   },
 ) {
-  const { onPress, onPressStart, onPressCancel, onLongPress, ...viewProps } = props;
-  const handlers = useRef({ onPress, onPressStart, onPressCancel, onLongPress });
+  const { onPress, onPressStart, onPressCancel, onLongPress, disabled, ...viewProps } = props;
+  const enabled = disabled !== true;
+  const handlers = useRef<PressHandlers>({
+    onPress,
+    onPressStart,
+    onPressCancel,
+    onLongPress,
+    enabled,
+  });
   useLayoutEffect(() => {
-    handlers.current = { onPress, onPressStart, onPressCancel, onLongPress };
+    handlers.current = { onPress, onPressStart, onPressCancel, onLongPress, enabled };
   });
   const observesStart = onPressStart !== undefined;
   const observesLongPress = onLongPress !== undefined;
+  // Android draws the pressed ripple natively for enabled recognizers only. A disabled one still
+  // takes the touch, so it never reaches a parent; iOS keeps them enabled for the same reason.
+  const recognizersEnabled = Platform.OS !== "android" || enabled;
   const gestureRecognizers = useMemo(() => {
     const tap = new TapGestureRecognizer();
+    tap.isEnabled = recognizersEnabled;
     tap.onTap = () => {
+      if (!handlers.current.enabled) return;
       noteActiveTimeInput();
       handlers.current.onPress();
     };
     if (observesLongPress) {
       const longPress = new LongPressGestureRecognizer();
+      longPress.isEnabled = recognizersEnabled;
       longPress.minimumPressDuration = LONG_PRESS_SECONDS;
       longPress.onLongPress = (recognizer) => {
-        if (recognizer.state !== GestureRecognizerState.Began) return;
-        noteActiveTimeInput();
-        handlers.current.onLongPress?.();
+        if (recognizer.state === GestureRecognizerState.Began && handlers.current.enabled) {
+          noteActiveTimeInput();
+          handlers.current.onLongPress?.();
+        }
       };
       return [tap, longPress];
     }
     if (!observesStart) return [tap];
     const hold = new LongPressGestureRecognizer();
+    hold.isEnabled = recognizersEnabled;
     hold.minimumPressDuration = PRESS_START_SECONDS;
     hold.onLongPress = (recognizer) => {
       switch (recognizer.state) {
         case GestureRecognizerState.Began:
-          noteActiveTimeInput();
-          handlers.current.onPressStart?.();
+          if (handlers.current.enabled) {
+            noteActiveTimeInput();
+            handlers.current.onPressStart?.();
+          }
           break;
         case GestureRecognizerState.Ended:
-          handlers.current.onPress();
+          if (handlers.current.enabled) handlers.current.onPress();
           break;
         case GestureRecognizerState.Cancelled:
         case GestureRecognizerState.Failed:
@@ -70,6 +96,6 @@ export function Pressable(
       }
     };
     return [tap, hold];
-  }, [observesStart, observesLongPress]);
+  }, [observesStart, observesLongPress, recognizersEnabled]);
   return <View {...viewProps} gestureRecognizers={gestureRecognizers} />;
 }

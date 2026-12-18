@@ -4,10 +4,10 @@ import type {
   UsageHistorySample,
 } from "@t3tools/contracts";
 import { windowScopeName } from "@t3tools/client-runtime/state/quota";
-import { msg } from "gt-react";
+import { msg, mSource } from "gt-react";
 import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 import type { UsageAccountView } from "../../state/quota";
 
 export { windowScopeName };
@@ -125,7 +125,7 @@ function limitGroupKey(window: ServerProviderUsageWindow): string {
 /** Windows grouped by length, in display order, each group titled by its length. */
 export function limitGroups(
   windows: ReadonlyArray<ServerProviderUsageWindow>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): LimitGroup[] {
   const byKey = new Map<string, ServerProviderUsageWindow[]>();
   for (const window of sortWindowsForDisplay(windows)) {
@@ -167,7 +167,7 @@ function sharedResetWindow(windows: ReadonlyArray<ServerProviderUsageWindow>) {
 /** A meter row under its group's heading names only its model; a headerless row keeps its label. */
 export function limitRowLabel(
   window: ServerProviderUsageWindow,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (window.kind === "other") return window.label;
   return windowScopeName(window) ?? resolve(msg("All models"));
@@ -175,7 +175,7 @@ export function limitRowLabel(
 
 export function windowShortLabel(
   window: ServerProviderUsageWindow,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const scope = windowScopeName(window);
   switch (window.kind) {
@@ -200,7 +200,7 @@ export function windowShortLabel(
 export function windowSeriesLabel(
   window: ServerProviderUsageWindow,
   charted: ReadonlyArray<ServerProviderUsageWindow>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (charted.length < 2 || charted.some((other) => other.kind !== window.kind)) {
     return windowShortLabel(window, resolve);
@@ -210,7 +210,7 @@ export function windowSeriesLabel(
 
 export function windowLongLabel(
   window: ServerProviderUsageWindow,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const scope = windowScopeName(window);
   const scopeLabel = scope === null ? resolve(msg("all models")) : scope;
