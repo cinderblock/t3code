@@ -97,7 +97,9 @@ allowlist, Windows-only failures).
 - [x] `check:changed`: check, format, i18n, knip, unused patches, react compiler, astro, graphql
       all pass; tests killed at its 900 s limit ("not a check failure"), as in past merges
 - [x] `master` fast-forwarded to `07846695fa0`, 2026-12-18 ~3:55 AM PST
-- [ ] Push; idle watcher; relaunch
+- [x] Pushed `master` at `5207458fa86`; idle watcher via WMI, pid 32740, 2026-12-18 4:09 AM PST
+      (7 threads busy then; relaunches after 2 quiet minutes, `vp i` runs because the lockfile moved)
+- [ ] Relaunch confirmed in `C:\temp\t3runs\restart-when-idle.log`
 - [ ] Open question 1 (auto-updaters) awaiting the user
 
 ## Things not to do
