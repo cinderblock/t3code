@@ -4,15 +4,7 @@ import {
   updateClientSettings,
   useClientSettings,
 } from "../../hooks/useSettings";
-import {
-  MenuCheckboxItem,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuItem,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuSeparator,
-} from "../ui/menu";
+import { MenuCheckboxItem, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator } from "../ui/menu";
 import {
   isDefaultThreadDetailsOrder,
   isDefaultThreadDetailsVisibility,
@@ -26,7 +18,6 @@ import {
 /** Menu body that shows and hides thread details items. The card's context menu and Settings share it. */
 export function ThreadDetailsItemsMenuItems() {
   const visibility = useClientSettings(resolveThreadDetailsVisibility);
-  const usageCharts = useClientSettings((settings) => settings.threadDetailsUsageCharts);
   const paceRestarts = useClientSettings((settings) => settings.usagePaceRestartsOnReset);
   const order = useClientSettings(resolveThreadDetailsOrder);
   const m = useMessages();
@@ -57,20 +48,6 @@ export function ThreadDetailsItemsMenuItems() {
             <MenuGroupLabel>
               <T>Usage history</T>
             </MenuGroupLabel>
-            <MenuRadioGroup
-              value={usageCharts}
-              onValueChange={(value) => {
-                if (value === "on-click" || value === "always")
-                  updateClientSettings({ threadDetailsUsageCharts: value });
-              }}
-            >
-              <MenuRadioItem value="on-click">
-                <T>On click</T>
-              </MenuRadioItem>
-              <MenuRadioItem value="always">
-                <T>Always shown</T>
-              </MenuRadioItem>
-            </MenuRadioGroup>
             <MenuCheckboxItem
               checked={paceRestarts}
               onCheckedChange={(checked) =>
@@ -85,7 +62,7 @@ export function ThreadDetailsItemsMenuItems() {
       <MenuSeparator />
       <MenuItem
         disabled={
-          isDefaultThreadDetailsVisibility(visibility, usageCharts, paceRestarts) &&
+          isDefaultThreadDetailsVisibility(visibility, paceRestarts) &&
           isDefaultThreadDetailsOrder(order)
         }
         onClick={() => updateClientSettings(RESET_THREAD_DETAILS_ITEMS)}

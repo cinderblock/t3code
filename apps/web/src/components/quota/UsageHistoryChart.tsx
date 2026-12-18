@@ -22,7 +22,6 @@ import {
   windowHours,
   windowLongLabel,
   windowScopeName,
-  windowSeriesLabel,
 } from "./usagePresentation";
 
 /** Until the first measure; afterwards the chart draws at its real width so labels keep their size. */
@@ -86,13 +85,12 @@ function SeriesLine(props: {
   environmentId: EnvironmentId;
   instanceId: ProviderInstanceId;
   window: ServerProviderUsageWindow;
-  label: string;
   style: SeriesStyle;
   since: string;
   domain: ChartDomain;
   hoverTimeMs: number | null;
 }) {
-  const { environmentId, instanceId, window, label, style, since, domain, hoverTimeMs } = props;
+  const { environmentId, instanceId, window, style, since, domain, hoverTimeMs } = props;
   const history = useAtomValue(
     usageEnvironment.usageHistory({
       environmentId,
@@ -127,15 +125,6 @@ function SeriesLine(props: {
         strokeLinecap="round"
       />
       <circle cx={lastX} cy={lastY} r={3} fill="currentColor" />
-      {/* Direct label at the line end — identity is never color-alone. */}
-      <text
-        x={lastX > domain.width - 110 ? lastX - 6 : lastX + 6}
-        y={Math.max(lastY - 5, PAD_TOP + 8)}
-        className="fill-muted-foreground text-3xs"
-        textAnchor={lastX > domain.width - 110 ? "end" : "start"}
-      >
-        {label} {formatPercent(last.percent)} used
-      </text>
       {hoverSample !== null ? (
         <g>
           <circle
@@ -202,6 +191,24 @@ function PaceLine(props: {
   );
 }
 
+/** The line a series draws in the chart, for a legend beside it. */
+export function SeriesSwatch({ index, color }: { index: number; color: string }) {
+  const style = seriesStyle(index, color);
+  return (
+    <svg aria-hidden width={12} height={4} className="shrink-0" style={{ color: style.color }}>
+      <line
+        x1={0}
+        x2={12}
+        y1={2}
+        y2={2}
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeDasharray={style.dashArray}
+      />
+    </svg>
+  );
+}
+
 /**
  * Usage-over-time chart for one group of related windows (e.g. all weekly
  * windows on one shared 7-day axis). Hand-rolled SVG per repo convention.
@@ -212,10 +219,9 @@ export function UsageHistoryChart(props: {
   windows: ReadonlyArray<ServerProviderUsageWindow>;
   /** The strip's clock, so the chart's "now" ticks with the meters. */
   nowMs: number;
-  title: string;
   color: string;
 }) {
-  const { environmentId, instanceId, windows, nowMs, title, color } = props;
+  const { environmentId, instanceId, windows, nowMs, color } = props;
   const gt = useGT();
   const messages = useMessages();
   const [hoverX, setHoverX] = useState<number | null>(null);
@@ -250,151 +256,118 @@ export function UsageHistoryChart(props: {
   const nowX = timeToX(nowMs, domain);
 
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="font-medium text-muted-foreground text-xs">{title}</span>
-        {/* Legend — always present for multi-series; chips + text labels. */}
-        {windows.length > 1 ? (
-          <span className="flex flex-wrap items-center gap-2">
-            {windows.map((window, index) => {
-              const style = seriesStyle(index, color);
-              return (
-                <span
-                  key={window.id}
-                  className="flex items-center gap-1 text-3xs text-muted-foreground"
-                >
-                  <svg aria-hidden width={12} height={4} style={{ color: style.color }}>
-                    <line
-                      x1={0}
-                      x2={12}
-                      y1={2}
-                      y2={2}
-                      stroke="currentColor"
-                      strokeWidth={2}
-                      strokeDasharray={style.dashArray}
-                    />
-                  </svg>
-                  {windowSeriesLabel(window, windows, messages)}
-                </span>
-              );
-            })}
-          </span>
-        ) : null}
-      </div>
-      <svg
-        ref={setSvg}
-        viewBox={`0 0 ${width} ${CHART_HEIGHT}`}
-        className="w-full"
-        role="img"
-        aria-label={gt`${{ windows: windows.map((window) => windowLongLabel(window, messages)).join(", ") }} usage history`}
-        onMouseMove={(event) => {
-          const rect = event.currentTarget.getBoundingClientRect();
-          const x = ((event.clientX - rect.left) / rect.width) * width;
-          setHoverX(x >= PAD_LEFT && x <= width - PAD_RIGHT ? x : null);
-        }}
-        onMouseLeave={() => setHoverX(null)}
-      >
-        {/* Recessive horizontal gridlines with y labels. */}
-        {[0, 50, 100].map((percent) => (
-          <g key={percent}>
-            <line
-              x1={PAD_LEFT}
-              x2={width - PAD_RIGHT}
-              y1={percentToY(percent)}
-              y2={percentToY(percent)}
-              stroke="currentColor"
-              className="text-border"
-              strokeWidth={percent === 100 ? 1 : 0.5}
-              strokeDasharray={percent === 100 ? "4 3" : undefined}
-            />
-            <text
-              x={PAD_LEFT - 4}
-              y={percentToY(percent) + 3}
-              textAnchor="end"
-              className="fill-muted-foreground/70 text-3xs"
-            >
-              {percent}
-            </text>
-          </g>
-        ))}
-        {referenceWindow !== null && Number.isFinite(resetMs) ? (
-          <PaceLine
-            environmentId={environmentId}
-            instanceId={instanceId}
-            window={referenceWindow}
-            since={since}
-            domain={domain}
-            resetMs={resetMs}
-          />
-        ) : (
+    <svg
+      ref={setSvg}
+      viewBox={`0 0 ${width} ${CHART_HEIGHT}`}
+      className="w-full"
+      role="img"
+      aria-label={gt`${{ windows: windows.map((window) => windowLongLabel(window, messages)).join(", ") }} usage history`}
+      onMouseMove={(event) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        const x = ((event.clientX - rect.left) / rect.width) * width;
+        setHoverX(x >= PAD_LEFT && x <= width - PAD_RIGHT ? x : null);
+      }}
+      onMouseLeave={() => setHoverX(null)}
+    >
+      {/* Recessive horizontal gridlines with y labels. */}
+      {[0, 50, 100].map((percent) => (
+        <g key={percent}>
           <line
-            x1={timeToX(startMs, domain)}
-            y1={percentToY(0)}
-            x2={timeToX(endMs, domain)}
-            y2={percentToY(100)}
+            x1={PAD_LEFT}
+            x2={width - PAD_RIGHT}
+            y1={percentToY(percent)}
+            y2={percentToY(percent)}
             stroke="currentColor"
-            className="text-muted-foreground/40"
-            strokeWidth={1}
-            strokeDasharray="3 3"
+            className="text-border"
+            strokeWidth={percent === 100 ? 1 : 0.5}
+            strokeDasharray={percent === 100 ? "4 3" : undefined}
           />
-        )}
-        {/* Now marker. */}
-        <line
-          x1={nowX}
-          x2={nowX}
-          y1={PAD_TOP}
-          y2={PAD_TOP + PLOT_HEIGHT}
-          stroke="currentColor"
-          className="text-muted-foreground/30"
-          strokeWidth={1}
+          <text
+            x={PAD_LEFT - 4}
+            y={percentToY(percent) + 3}
+            textAnchor="end"
+            className="fill-muted-foreground/70 text-3xs"
+          >
+            {percent}
+          </text>
+        </g>
+      ))}
+      {referenceWindow !== null && Number.isFinite(resetMs) ? (
+        <PaceLine
+          environmentId={environmentId}
+          instanceId={instanceId}
+          window={referenceWindow}
+          since={since}
+          domain={domain}
+          resetMs={resetMs}
         />
-        <text
-          x={nowX}
-          y={CHART_HEIGHT - 6}
-          textAnchor="middle"
-          className="fill-muted-foreground/60 text-3xs"
-        >
-          now
-        </text>
-        {hoverTimeMs !== null && hoverX !== null ? (
-          <g>
-            <line
-              x1={hoverX}
-              x2={hoverX}
-              y1={PAD_TOP}
-              y2={PAD_TOP + PLOT_HEIGHT}
-              stroke="currentColor"
-              className="text-muted-foreground/50"
-              strokeWidth={1}
-            />
-            <text
-              x={hoverX > width / 2 ? hoverX - 6 : hoverX + 6}
-              y={CHART_HEIGHT - 6}
-              textAnchor={hoverX > width / 2 ? "end" : "start"}
-              className="fill-muted-foreground text-3xs"
-            >
-              {new Date(hoverTimeMs).toLocaleString(undefined, {
-                ...(hours > 24 ? { weekday: "short" as const } : {}),
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </text>
-          </g>
-        ) : null}
-        {windows.map((window, index) => (
-          <SeriesLine
-            key={window.id}
-            environmentId={environmentId}
-            instanceId={instanceId}
-            window={window}
-            label={windowSeriesLabel(window, windows, messages)}
-            style={seriesStyle(index, color)}
-            since={since}
-            domain={domain}
-            hoverTimeMs={hoverTimeMs}
+      ) : (
+        <line
+          x1={timeToX(startMs, domain)}
+          y1={percentToY(0)}
+          x2={timeToX(endMs, domain)}
+          y2={percentToY(100)}
+          stroke="currentColor"
+          className="text-muted-foreground/40"
+          strokeWidth={1}
+          strokeDasharray="3 3"
+        />
+      )}
+      {/* Now marker. */}
+      <line
+        x1={nowX}
+        x2={nowX}
+        y1={PAD_TOP}
+        y2={PAD_TOP + PLOT_HEIGHT}
+        stroke="currentColor"
+        className="text-muted-foreground/30"
+        strokeWidth={1}
+      />
+      <text
+        x={nowX}
+        y={CHART_HEIGHT - 6}
+        textAnchor="middle"
+        className="fill-muted-foreground/60 text-3xs"
+      >
+        now
+      </text>
+      {hoverTimeMs !== null && hoverX !== null ? (
+        <g>
+          <line
+            x1={hoverX}
+            x2={hoverX}
+            y1={PAD_TOP}
+            y2={PAD_TOP + PLOT_HEIGHT}
+            stroke="currentColor"
+            className="text-muted-foreground/50"
+            strokeWidth={1}
           />
-        ))}
-      </svg>
-    </div>
+          <text
+            x={hoverX > width / 2 ? hoverX - 6 : hoverX + 6}
+            y={CHART_HEIGHT - 6}
+            textAnchor={hoverX > width / 2 ? "end" : "start"}
+            className="fill-muted-foreground text-3xs"
+          >
+            {new Date(hoverTimeMs).toLocaleString(undefined, {
+              ...(hours > 24 ? { weekday: "short" as const } : {}),
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </text>
+        </g>
+      ) : null}
+      {windows.map((window, index) => (
+        <SeriesLine
+          key={window.id}
+          environmentId={environmentId}
+          instanceId={instanceId}
+          window={window}
+          style={seriesStyle(index, color)}
+          since={since}
+          domain={domain}
+          hoverTimeMs={hoverTimeMs}
+        />
+      ))}
+    </svg>
   );
 }

@@ -611,7 +611,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       : []),
     ...(!isDefaultThreadDetailsVisibility(
       resolveThreadDetailsVisibility(settings),
-      settings.threadDetailsUsageCharts,
       settings.usagePaceRestartsOnReset,
     ) || !isDefaultThreadDetailsOrder(resolveThreadDetailsOrder(settings))
       ? [gt`Thread details`]

@@ -19,8 +19,9 @@ import {
   usageLimitDisplayPercent,
 } from "@t3tools/shared/usageLimits";
 import { useAtomValue } from "@effect/atom-react";
+import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import { formatTokens, formatUsd } from "@t3tools/shared/usageFormat";
-import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
+import { formatDuration, formatResetsIn, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import { groupBy } from "effect/Array";
 import * as Option from "effect/Option";
@@ -38,15 +39,21 @@ import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/contex
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { cn } from "../../lib/utils";
-import { usageEnvironment } from "../../state/quota";
+import { usageEnvironment, type UsageAccountView } from "../../state/quota";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
-import { limitGroups } from "../quota/usagePresentation";
+import { SeriesSwatch, UsageHistoryChart } from "../quota/UsageHistoryChart";
+import {
+  type LimitGroup,
+  limitGroups,
+  limitRowLabel,
+  windowScopeName,
+} from "../quota/usagePresentation";
 import { providerClients } from "../settings/providerDriverMeta";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { UsageAccessDialog } from "../usage/UsageAccessDialog";
-import { usePaceOptions } from "../usage/UsageLimits";
+import { barColor, usePaceOptions } from "../usage/UsageLimits";
 import { AccountChip, accountInitials } from "../usage/UsageLimitsPooled";
 import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usagePagePreferences";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
@@ -55,7 +62,6 @@ import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { THREAD_DETAILS_PANEL_CHEVRON_CLASS } from "./threadDetailsPanelStyles";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import {
-  ThreadDetailsUsageCharts,
   ThreadDetailsUsageFooter,
   useThreadDetailsUsageRefresh,
   useUsageAccount,
@@ -115,8 +121,6 @@ export function ThreadDetailsUsage({
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
   const paceOptions = usePaceOptions();
-  const chartsMode = useClientSettings((settings) => settings.threadDetailsUsageCharts);
-  const [historyOpen, setHistoryOpen] = useState(false);
   const account = useUsageAccount(environmentId, providerInstanceId);
   const { checkedMs, stale } = useThreadDetailsUsageRefresh({ environmentId, account, nowMs: now });
   const resolved = resolveThreadDetailsLimits(providerInstanceId, model, providers, sources, now);
@@ -130,7 +134,6 @@ export function ThreadDetailsUsage({
   // History charts follow the account behind this thread's own windows, not pools or HTTP quotas.
   const chartGroups = account !== null && limits && !notice ? limitGroups(limits.windows, m) : [];
   const chartsGroupKey = JSON.stringify([provider?.driver, undefined]);
-  const chartsShown = chartGroups.length > 0 && (chartsMode === "always" || historyOpen);
   const rows = [
     ...windows.map((window) => ({
       key: `${window.kind}:${window.id}`,
@@ -214,10 +217,11 @@ export function ThreadDetailsUsage({
           const [weekly] = weeklyLimits;
           const summary = weekly ? [weekly] : limits.length > 3 ? limits.slice(0, 2) : limits;
           const overflow = (weekly ? weeklyLimits : limits).length - summary.length;
+          const charted = key === chartsGroupKey && chartGroups.length > 0;
           return (
             <Collapsible
               key={key}
-              open={!(collapsed[key] ?? Boolean(weekly))}
+              open={!(collapsed[key] ?? (Boolean(weekly) && !charted))}
               onOpenChange={(open) =>
                 setCollapsed((current) => ({ ...collapsedGroups(current), [key]: !open }))
               }
@@ -288,64 +292,52 @@ export function ThreadDetailsUsage({
                 </span>
               </CollapsibleTrigger>
               <CollapsiblePanel>
-                <div className="mx-px flex flex-wrap gap-x-3 gap-y-1 px-2.5 pt-0.5">
-                  {limits.flatMap(({ key, reading }) => {
-                    const { weeklyMembers } = reading;
-                    const props = { anchor: limitsRef, now, showUsed, accountLabel };
-                    if (!weeklyMembers) {
-                      return <LimitRow key={key} {...props} reading={reading} />;
-                    }
-                    return weeklyMembers.map((member) => (
-                      <LimitRow
-                        key={JSON.stringify([key, member.account.key])}
-                        {...props}
-                        member={member}
-                        reading={limitReading(member.window, now, showUsed, paceOptions)}
+                {charted && account ? (
+                  <div className="flex flex-col gap-2 pt-1">
+                    {chartGroups.map((chartGroup) => (
+                      <LimitChart
+                        key={chartGroup.key}
+                        environmentId={environmentId}
+                        account={account}
+                        group={chartGroup}
+                        anchor={limitsRef}
+                        now={now}
+                        showUsed={showUsed}
+                        paceOptions={paceOptions}
                       />
-                    ));
-                  })}
-                </div>
-                {key === chartsGroupKey && account && chartGroups.length > 0 ? (
-                  <>
-                    {chartsMode === "on-click" ? (
-                      <div className="flex px-2.5 pt-1">
-                        <Button
-                          size="xs"
-                          variant="ghost"
-                          aria-expanded={historyOpen}
-                          onClick={() => setHistoryOpen((open) => !open)}
-                        >
-                          {historyOpen ? gt`Hide history` : gt`Show history`}
-                        </Button>
-                      </div>
-                    ) : null}
-                    {chartsShown
-                      ? chartGroups.map((chartGroup) => (
-                          <ThreadDetailsUsageCharts
-                            key={chartGroup.key}
-                            environmentId={environmentId}
-                            account={account}
-                            group={chartGroup}
-                            nowMs={now}
-                          />
-                        ))
-                      : null}
-                  </>
-                ) : null}
+                    ))}
+                    <ThreadDetailsUsageFooter
+                      environmentId={environmentId}
+                      account={account}
+                      nowMs={now}
+                      checkedMs={checkedMs}
+                      stale={stale}
+                    />
+                  </div>
+                ) : (
+                  <div className="mx-px flex flex-col gap-y-1 px-2.5 pt-0.5">
+                    {limits.flatMap(({ key, reading }) => {
+                      const { weeklyMembers } = reading;
+                      const props = { anchor: limitsRef, now, showUsed, accountLabel };
+                      if (!weeklyMembers) {
+                        return <LimitRow key={key} {...props} reading={reading} />;
+                      }
+                      return weeklyMembers.map((member) => (
+                        <LimitRow
+                          key={JSON.stringify([key, member.account.key])}
+                          {...props}
+                          member={member}
+                          reading={limitReading(member.window, now, showUsed, paceOptions)}
+                        />
+                      ));
+                    })}
+                  </div>
+                )}
               </CollapsiblePanel>
             </Collapsible>
           );
         })}
       </div>
-      {chartsShown && account ? (
-        <ThreadDetailsUsageFooter
-          environmentId={environmentId}
-          account={account}
-          nowMs={now}
-          checkedMs={checkedMs}
-          stale={stale}
-        />
-      ) : null}
     </ThreadDetailsSection>
   );
 }
@@ -631,34 +623,37 @@ function limitValueColor(tone: UsageTone) {
       : "text-foreground";
 }
 
-function LimitRow({
-  anchor,
-  reading,
-  member,
-  now,
-  accountLabel,
-  showUsed,
-}: {
+interface LimitLinkProps {
   readonly anchor: RefObject<HTMLDivElement | null>;
   readonly reading: ReturnType<typeof limitReading>;
   readonly member?: LimitPoolMember;
   readonly now: number;
   readonly accountLabel: string | undefined;
   readonly showUsed: boolean;
-}) {
+}
+
+/** Opens the usage page; hovering explains the reading: its pace, reset and account. */
+function LimitLink({
+  anchor,
+  reading,
+  member,
+  now,
+  accountLabel,
+  showUsed,
+  className,
+  children,
+}: LimitLinkProps & { readonly className: string; readonly children: ReactNode }) {
   const gt = useGT();
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
-  const { window, pool, left, displayed, pace, timeLeft, next, ahead, tone } = reading;
+  const { window, pool, left, displayed, pace, timeLeft, next } = reading;
   const accounts = pool?.members.length ?? 1;
   const from = member ? poolSources({ members: [member] }) : pool && poolSources(pool);
-  const name = member?.account.displayName ?? member?.account.email;
-  const chip = name?.includes("@") ? name : null;
+  const { name, chip } = memberName(member);
   const identity = chip ? gt`Account ${{ initials: accountInitials(chip) }}` : name;
   const sourceLabels = from
     ? [...from.hubs, ...(from.signedIn ? [gt`Signed-in accounts`] : [])]
     : [];
-  const tick = timeLeft === null ? null : usageLimitDisplayPercent(timeLeft, showUsed);
   const resetsAt = "members" in window ? next?.member.window.resetsAt : window.resetsAt;
   const resetAt = resetsAt ? Date.parse(resetsAt) : Number.NaN;
   const reset =
@@ -689,7 +684,6 @@ function LimitRow({
       ? gt`${{ label: window.label }}: ${{ left }}% left across ${{ accounts }} accounts`
       : gt`${{ label: window.label }}: ${{ left }}% left`;
   const ariaValue = showUsed ? gt`${{ used: displayed }}% used` : gt`${{ left }}% left`;
-  const wide = member !== undefined || window.label.length > 9 || window.label.includes("·");
   return (
     <Tooltip>
       <TooltipTrigger
@@ -703,53 +697,11 @@ function LimitRow({
               ...timing,
               ...(account ? [account] : []),
             ].join(". ")}
-            className={cn(
-              "relative isolate flex min-h-8 min-w-[min(7rem,100%)] grow items-center justify-between gap-1 rounded-md px-2 py-1 text-foreground/80 outline-none hover:text-foreground hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-black/[0.06] data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:active:bg-white/[0.12] dark:data-popup-open:bg-white/[0.08]",
-              wide ? "basis-full" : "basis-[45%]",
-            )}
+            className={className}
           />
         }
       >
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] bg-foreground/[0.035] dark:bg-foreground/[0.055]"
-        >
-          <span
-            className={cn(
-              "absolute inset-y-0 start-0",
-              tone === "error"
-                ? "bg-error/15"
-                : tone === "warning"
-                  ? "bg-warning/15"
-                  : "bg-foreground/10",
-            )}
-            style={{ width: `${displayed}%` }}
-          />
-          {tick !== null ? (
-            <span
-              className="absolute inset-y-0 w-px border-y-5 border-foreground/50"
-              style={{ insetInlineStart: `clamp(3px, ${tick}%, calc(100% - 4px))` }}
-            />
-          ) : null}
-        </span>
-        <span className="flex min-w-0 items-center gap-1.5 wrap-anywhere">
-          {window.label}
-          {chip ? (
-            <AccountChip email={chip} />
-          ) : name ? (
-            <span className="truncate text-muted-foreground">{name}</span>
-          ) : null}
-        </span>
-        <span
-          className={cn(
-            "inline-flex shrink-0 items-center gap-0.5 font-medium tabular-nums",
-            limitValueColor(tone),
-            tone && "light:brightness-85",
-          )}
-        >
-          {ahead ? <TrendingUpIcon className="size-3" aria-hidden /> : null}
-          {displayed}%
-        </span>
+        {children}
       </TooltipTrigger>
       <TooltipPopup anchor={anchor} side="left" sideOffset={16}>
         <div className="flex flex-col gap-0.5 text-muted-foreground">
@@ -761,6 +713,149 @@ function LimitRow({
         </div>
       </TooltipPopup>
     </Tooltip>
+  );
+}
+
+function memberName(member: LimitPoolMember | undefined) {
+  const name = member?.account.displayName ?? member?.account.email;
+  return { name, chip: name?.includes("@") ? name : null };
+}
+
+/** One limit as a filled bar, for limits with no recorded history to chart. */
+function LimitRow(props: LimitLinkProps) {
+  const { window, timeLeft, displayed, tone } = props.reading;
+  const { name, chip } = memberName(props.member);
+  const tick = timeLeft === null ? null : usageLimitDisplayPercent(timeLeft, props.showUsed);
+  return (
+    <LimitLink
+      {...props}
+      className="relative isolate flex min-h-8 items-center justify-between gap-1 rounded-md px-2 py-1 text-foreground/80 outline-none hover:text-foreground hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-black/[0.06] data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:active:bg-white/[0.12] dark:data-popup-open:bg-white/[0.08]"
+    >
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] bg-foreground/[0.035] dark:bg-foreground/[0.055]"
+      >
+        <span
+          className={cn(
+            "absolute inset-y-0 start-0",
+            tone === "error"
+              ? "bg-error/15"
+              : tone === "warning"
+                ? "bg-warning/15"
+                : "bg-foreground/10",
+          )}
+          style={{ width: `${displayed}%` }}
+        />
+        {tick !== null ? (
+          <span
+            className="absolute inset-y-0 w-px border-y-5 border-foreground/50"
+            style={{ insetInlineStart: `clamp(3px, ${tick}%, calc(100% - 4px))` }}
+          />
+        ) : null}
+      </span>
+      <span className="flex min-w-0 items-center gap-1.5 wrap-anywhere">
+        {window.label}
+        {chip ? (
+          <AccountChip email={chip} />
+        ) : name ? (
+          <span className="truncate text-muted-foreground">{name}</span>
+        ) : null}
+      </span>
+      <LimitValue reading={props.reading}>{displayed}%</LimitValue>
+    </LimitLink>
+  );
+}
+
+function LimitValue({
+  reading: { ahead, tone },
+  children,
+}: {
+  readonly reading: ReturnType<typeof limitReading>;
+  readonly children: ReactNode;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center gap-0.5 font-medium tabular-nums",
+        limitValueColor(tone),
+        tone && "light:brightness-85",
+      )}
+    >
+      {ahead ? <TrendingUpIcon className="size-3" aria-hidden /> : null}
+      {children}
+    </span>
+  );
+}
+
+/** The limits of one length on one history chart, with their readings as its legend. */
+function LimitChart({
+  environmentId,
+  account,
+  group: { title, windows, sharedReset },
+  anchor,
+  now,
+  showUsed,
+  paceOptions,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly account: UsageAccountView;
+  readonly group: LimitGroup;
+  readonly anchor: RefObject<HTMLDivElement | null>;
+  readonly now: number;
+  readonly showUsed: boolean;
+  readonly paceOptions: PaceOptions;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const color = normalizeProviderAccentColor(account.accentColor) ?? barColor(account.driver);
+  return (
+    <div className="flex min-w-0 flex-col gap-1 px-2.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="flex items-baseline gap-1.5">
+          <span className="font-medium">{title ?? windows[0]?.label}</span>
+          {sharedReset ? (
+            <span className="text-muted-foreground">{formatResetsIn(sharedReset, now, m)}</span>
+          ) : null}
+        </span>
+        <span className={cn("flex flex-col", windows.length > 1 && "w-full")}>
+          {windows.map((window, index) => {
+            const reading = limitReading(window, now, showUsed, paceOptions);
+            const { displayed } = reading;
+            return (
+              <LimitLink
+                key={window.id}
+                anchor={anchor}
+                reading={reading}
+                now={now}
+                accountLabel={undefined}
+                showUsed={showUsed}
+                className="flex items-center gap-1.5 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
+                {windows.length > 1 ? <SeriesSwatch index={index} color={color} /> : null}
+                {title !== null && (windows.length > 1 || windowScopeName(window) !== null) ? (
+                  <span className="me-auto flex min-w-0 gap-1.5 text-muted-foreground">
+                    <span className="truncate">{limitRowLabel(window, m)}</span>
+                    {sharedReset ? null : (
+                      <span className="shrink-0">{formatResetsIn(window, now, m, "refill")}</span>
+                    )}
+                  </span>
+                ) : null}
+                <LimitValue reading={reading}>
+                  {showUsed ? gt`${{ used: displayed }}% used` : gt`${{ left: displayed }}% left`}
+                </LimitValue>
+              </LimitLink>
+            );
+          })}
+        </span>
+      </div>
+      <UsageHistoryChart
+        environmentId={environmentId}
+        instanceId={account.instanceId}
+        windows={windows}
+        nowMs={now}
+        color={color}
+      />
+    </div>
   );
 }
 

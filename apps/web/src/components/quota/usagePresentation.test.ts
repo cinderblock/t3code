@@ -15,8 +15,6 @@ import {
   usageIsStale,
   usageRefreshDue,
   windowScopeName,
-  windowSeriesLabel,
-  windowShortLabel,
 } from "./usagePresentation";
 
 const makeWindow = (overrides: Partial<ServerProviderUsageWindow>): ServerProviderUsageWindow => ({
@@ -103,22 +101,6 @@ describe("limitGroups", () => {
       "Claude & GPT (shared)",
       "Gemini",
     ]);
-  });
-});
-
-describe("windowShortLabel", () => {
-  it("names the windows the way the strip has always shown them", () => {
-    expect(windowShortLabel(session)).toBe("5h");
-    expect(windowShortLabel(weekly)).toBe("Week");
-    expect(windowShortLabel(weeklyFable)).toBe("Week · Fable");
-    expect(windowShortLabel(monthly)).toBe("Month");
-  });
-
-  it("drops the kind in a chart legend when every series shares it", () => {
-    expect(windowSeriesLabel(weekly, [weekly, weeklyFable])).toBe("All models");
-    expect(windowSeriesLabel(weeklyFable, [weekly, weeklyFable])).toBe("Fable");
-    expect(windowSeriesLabel(weeklyFable, [weeklyFable, monthly])).toBe("Week · Fable");
-    expect(windowSeriesLabel(weeklyFable, [weeklyFable])).toBe("Week · Fable");
   });
 });
 

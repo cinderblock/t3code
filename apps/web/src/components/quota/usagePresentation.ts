@@ -1,11 +1,7 @@
-import type {
-  ServerProviderUsageLimits,
-  ServerProviderUsageWindow,
-  UsageHistorySample,
-} from "@t3tools/contracts";
+import type { ServerProviderUsageWindow, UsageHistorySample } from "@t3tools/contracts";
 import { windowScopeName } from "@t3tools/client-runtime/state/quota";
 import { msg, mSource } from "gt-react";
-import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
+import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
 
 import { type MessageResolver } from "../../i18n/messages";
 import type { UsageAccountView } from "../../state/quota";
@@ -173,41 +169,6 @@ export function limitRowLabel(
   return windowScopeName(window) ?? resolve(msg("All models"));
 }
 
-export function windowShortLabel(
-  window: ServerProviderUsageWindow,
-  resolve: MessageResolver = mSource,
-): string {
-  const scope = windowScopeName(window);
-  switch (window.kind) {
-    case "session":
-      return windowHours(window) === 5
-        ? resolve(msg({ context: "5-hour usage window, abbreviated" })`5h`)
-        : window.label;
-    case "weekly":
-      return scope === null
-        ? resolve(msg({ context: "weekly usage window" })`Week`)
-        : resolve(msg`Week · ${{ scope }}`);
-    case "monthly":
-      return scope === null
-        ? resolve(msg({ context: "monthly usage window" })`Month`)
-        : resolve(msg`Month · ${{ scope }}`);
-    case "other":
-      return window.label;
-  }
-}
-
-/** In a chart of one kind the kind is the chart's, so each series names only its scope. */
-export function windowSeriesLabel(
-  window: ServerProviderUsageWindow,
-  charted: ReadonlyArray<ServerProviderUsageWindow>,
-  resolve: MessageResolver = mSource,
-): string {
-  if (charted.length < 2 || charted.some((other) => other.kind !== window.kind)) {
-    return windowShortLabel(window, resolve);
-  }
-  return windowScopeName(window) ?? resolve(msg("All models"));
-}
-
 export function windowLongLabel(
   window: ServerProviderUsageWindow,
   resolve: MessageResolver = mSource,
@@ -247,14 +208,6 @@ export function sortWindowsForDisplay(
     if ((aScope === null) !== (bScope === null)) return aScope === null ? -1 : 1;
     return (aScope ?? "").localeCompare(bScope ?? "");
   });
-}
-
-/**
- * What to show instead of bars. Upstream phrases the unavailable reasons;
- * limits with windows have nothing to say here.
- */
-export function unavailableLabel(limits: ServerProviderUsageLimits): string | null {
-  return limitsNotice(limits);
 }
 
 /**

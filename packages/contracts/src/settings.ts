@@ -430,8 +430,6 @@ export const EffortDisplay = Schema.Literals(["label", "bars"]);
 export type EffortDisplay = typeof EffortDisplay.Type;
 
 /** Whether the thread details usage section always shows its history charts or opens them on click. */
-export const ThreadDetailsUsageCharts = Schema.Literals(["on-click", "always"]);
-export type ThreadDetailsUsageCharts = typeof ThreadDetailsUsageCharts.Type;
 
 export const ToolCallVisibility = Schema.Literals(["showAll", "hideSuccessful", "hideAll", "zen"]);
 export type ToolCallVisibility = typeof ToolCallVisibility.Type;
@@ -500,9 +498,6 @@ export const ClientSettingsSchema = Schema.Struct({
   ),
   usageLimitsShowUsed: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   effortDisplay: EffortDisplay.pipe(Schema.withDecodingDefault(Effect.succeed("label" as const))),
-  threadDetailsUsageCharts: ThreadDetailsUsageCharts.pipe(
-    Schema.withDecodingDefault(Effect.succeed("on-click" as const)),
-  ),
   /** Restart the usage charts' even-pace line when a reset credit zeroes a window early. */
   usagePaceRestartsOnReset: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   loadBalancingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
