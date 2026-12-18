@@ -211,6 +211,8 @@ describe("Spec: Environment Shell Synchronization", () => {
       Shell.push(box, Shell.snapshot(1), Shell.synced()),
       Shell.expectLive(box, { sequence: 1 }),
       Shell.watchStatuses(box, { untilCachedCount: 2 }),
+      // Fork: only a connection that held 5 s retries at once after its first loss.
+      Story.advance("5 seconds"),
 
       Shell.holdConfig(box),
       Shell.dropSocket(box, { awaitPhase: "backoff" }),
