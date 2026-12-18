@@ -99,7 +99,13 @@ allowlist, Windows-only failures).
 - [x] `master` fast-forwarded to `07846695fa0`, 2026-12-18 ~3:55 AM PST
 - [x] Pushed `master` at `5207458fa86`; idle watcher via WMI, pid 32740, 2026-12-18 4:09 AM PST
       (7 threads busy then; relaunches after 2 quiet minutes, `vp i` runs because the lockfile moved)
-- [ ] Relaunch confirmed in `C:\temp\t3runs\restart-when-idle.log`
+- [x] Noook runs the merge: `C:\temp\t3runs\20261218-124536`, backend up after the user's own
+      relaunch at 12:45 PM PST. The machine had rebooted at 12:22 PM (the watcher died with it), and
+      `vp i` failed twice first on empty `package.json` files under `node_modules`
+      (`ERR_PNPM_CMD_SHIM_PARSE_MANIFEST`).
+- [x] User rejected the merged usage panel (2026-12-18): side-by-side progress tiles. The history
+      chart is now the display, one per limit length, full width, with the readings as its legend.
+      Only limits without recorded history keep a bar. The on-click/always setting is gone.
 - [ ] Open question 1 (auto-updaters) awaiting the user
 
 ## Things not to do
