@@ -387,3 +387,19 @@ file; it renders as text. Run the chat remark pipeline (`CHAT_MARKDOWN_REMARK_PL
 see a single text node.
 
 Why it matters: the agent believes it showed the pictures, and the user sees raw Markdown instead.
+
+## Compaction before a message on a stale session doesn't happen in `QueuedMessageFirstSend.test.ts`
+
+On `master` at `3d746431bc3`, both "a message firing on a stale session" tests fail every run: the
+expected `/compact` is missing and only the message itself is sent. Reproduce from `apps/server` with
+`vp test run src/queue/QueuedMessageFirstSend.test.ts`. If it isn't only the test, a message sent to a
+stale session replays the whole old context uncached, which costs usage.
+
+## Three web browser tests fail on `master` when a mock lacks newer fields
+
+On `master` at `3d746431bc3`, every run alone: two in `Sidebar.browser.test.tsx` ("reveals loaded rows
+while another environment's page has failed", with `Cannot read properties of undefined (reading
+'capabilities')` at `Sidebar.tsx:998`, and "keeps a settled thread in Settled while its environment's
+config has not loaded") and one in `MarkdownThreadLink.browser.test.tsx` ("resolves an unloaded
+thread…", `reading 'block'`). Reproduce from `apps/web` with `vp test run <file>`. They hide real
+sidebar regressions.
