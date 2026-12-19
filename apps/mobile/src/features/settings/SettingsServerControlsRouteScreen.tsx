@@ -667,7 +667,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       subtitle={
                         projectSelected
                           ? gt`Environment-wide setting. Select All projects to change it.`
-                          : gt`Install a newer provider version once that provider has had no agent activity for 5 minutes.`
+                          : gt`Install a newer provider CLI while no agent is using that provider.`
                       }
                       value={uniform("autoUpdateProviders")}
                       disabled={

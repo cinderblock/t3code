@@ -305,20 +305,6 @@ export interface ProviderSessionManagerV2Shape {
     readonly handoffProviderThread?: OrchestrationV2ProviderThread;
   }) => Effect.Effect<void, ProviderSessionManagerV2Error>;
   /**
-   * Runs `effect` only if every session of these instances has been idle for
-   * `idleForMs`. Those sessions are released first and new opens for the
-   * instances wait until `effect` finishes, so it can replace the provider's
-   * install without a live process holding it. `None` means not idle.
-   */
-  readonly runWhenIdle: <A, E, R>(
-    input: {
-      readonly instanceIds: ReadonlyArray<ProviderInstanceId>;
-      readonly idleForMs: number;
-      readonly detail: string;
-    },
-    effect: Effect.Effect<A, E, R>,
-  ) => Effect.Effect<Option.Option<A>, E, R>;
-  /**
    * Holds the session busy for the run's turn while `effect` runs, so a start still waiting on
    * its checkpoint baseline is not released as idle.
    */
@@ -374,18 +360,6 @@ export class ProviderSessionManagerV2 extends Context.Service<
   ProviderSessionManagerV2Shape
 >()("t3/orchestration-v2/ProviderSessionManager/ProviderSessionManagerV2") {}
 
-/**
- * `gate` holds new opens while `runWhenIdle` owns the instance. `opening`
- * counts opens in flight, which have no live entry yet to show as active.
- */
-interface InstanceAdmission {
-  readonly gate: Deferred.Deferred<void> | null;
-  readonly opening: number;
-  readonly lastSessionEndedAtMs: number;
-}
-
-const OPEN_ADMISSION: InstanceAdmission = { gate: null, opening: 0, lastSessionEndedAtMs: 0 };
-
 interface LiveSessionEntry {
   readonly attachedThreadIds: ReadonlySet<ThreadId>;
   readonly loadedProviderThreadKeyByThread: ReadonlyMap<ThreadId, string>;
@@ -406,7 +380,6 @@ interface LiveSessionEntry {
   readonly requestIdleRelease: Deferred.Deferred<void> | undefined;
   readonly superseded: Deferred.Deferred<void> | undefined;
   readonly busyTurns: ReadonlySet<string>;
-  readonly lastActivityAtMs: number;
   readonly idleFiber: Fiber.Fiber<unknown, unknown> | null;
   readonly pinnedSinceMs: number | null;
   /** Keyed by native thread: a fresh session leaves the replaced one to unload on its own timer. */
@@ -730,14 +703,6 @@ export const layerWithOptions = (
           }),
       );
       const sessions = yield* Ref.make(new Map<string, LiveSessionEntry>());
-      const admissions = yield* Ref.make(new Map<ProviderInstanceId, InstanceAdmission>());
-      const updateAdmission = (
-        instanceId: ProviderInstanceId,
-        update: (admission: InstanceAdmission) => InstanceAdmission,
-      ) =>
-        Ref.update(admissions, (current) =>
-          new Map(current).set(instanceId, update(current.get(instanceId) ?? OPEN_ADMISSION)),
-        );
       // Retry per released entry; reusing ids must not lose cleanup for earlier threads.
       const releaseRecordRetries = yield* FiberSet.make();
       const releaseCleanups = yield* FiberSet.make();
@@ -1839,13 +1804,6 @@ export const layerWithOptions = (
             candidate.requestEventPermit.withPermits(1),
           );
           if (outcome === "changed") return yield* removeLiveEntry(input);
-          if (outcome === "removed") {
-            const endedAtMs = yield* Clock.currentTimeMillis;
-            yield* updateAdmission(candidate.runtime.instanceId, (admission) => ({
-              ...admission,
-              lastSessionEndedAtMs: endedAtMs,
-            }));
-          }
           return [
             outcome === "removed" ? Option.some(candidate) : Option.none<LiveSessionEntry>(),
             releasedAt,
@@ -2154,7 +2112,6 @@ export const layerWithOptions = (
         // A pending update can skip the timer. Register the checking fiber before it can release.
         yield* Effect.gen(function* () {
           const idleFiber = yield* Effect.fiber;
-          const lastActivityAtMs = yield* Clock.currentTimeMillis;
           const previous = yield* Ref.modify(sessions, (latest) => {
             const latestEntry = latest.get(key);
             if (latestEntry?.runtime !== entry.runtime || latestEntry.busyTurns.size > 0) {
@@ -2164,7 +2121,6 @@ export const layerWithOptions = (
             updated.set(key, {
               ...latestEntry,
               idleFiber,
-              lastActivityAtMs,
               ...(options?.providerActivity === true ? { pinnedSinceMs: null } : {}),
             });
             return [latestEntry.idleFiber, updated] as const;
@@ -2189,22 +2145,7 @@ export const layerWithOptions = (
       ) =>
         withActivityError(
           providerSessionId,
-          Effect.gen(function* () {
-            const lastActivityAtMs = yield* Clock.currentTimeMillis;
-            yield* Ref.update(sessions, (current) => {
-              const entry = current.get(sessionKey(providerSessionId));
-              if (entry === undefined) {
-                return current;
-              }
-              const updated = new Map(current);
-              updated.set(sessionKey(providerSessionId), {
-                ...entry,
-                lastActivityAtMs,
-              });
-              return updated;
-            });
-            yield* scheduleIdleReleaseInternal(providerSessionId, options);
-          }),
+          scheduleIdleReleaseInternal(providerSessionId, options),
         );
 
       const attachThread = (input: {
@@ -2418,7 +2359,6 @@ export const layerWithOptions = (
           providerSessionId,
           Effect.gen(function* () {
             const key = sessionKey(providerSessionId);
-            const now = yield* Clock.currentTimeMillis;
             const marked = yield* Ref.modify(sessions, (current) => {
               const entry = current.get(key);
               if (entry === undefined || entry.runtime !== runtime) {
@@ -2429,7 +2369,6 @@ export const layerWithOptions = (
                 ...entry,
                 busyTurns: new Set(entry.busyTurns).add(turnKey),
                 idleFiber: null,
-                lastActivityAtMs: now,
                 pinnedSinceMs: null,
               });
               return [{ idleFiber: entry.idleFiber }, updated] as const;
@@ -2449,7 +2388,6 @@ export const layerWithOptions = (
           providerSessionId,
           Effect.gen(function* () {
             const key = sessionKey(providerSessionId);
-            const now = yield* Clock.currentTimeMillis;
             yield* Ref.update(sessions, (current) => {
               const entry = current.get(key);
               if (entry === undefined) {
@@ -2461,7 +2399,6 @@ export const layerWithOptions = (
               updated.set(key, {
                 ...entry,
                 busyTurns,
-                lastActivityAtMs: now,
               });
               return updated;
             });
@@ -3641,125 +3578,6 @@ export const layerWithOptions = (
         );
       };
 
-      const enterOpen = Effect.fn("ProviderSessionManager.enterOpen")(function* (
-        instanceId: ProviderInstanceId,
-      ): Effect.fn.Return<void> {
-        const gate = yield* Ref.modify(admissions, (current) => {
-          const admission = current.get(instanceId) ?? OPEN_ADMISSION;
-          if (admission.gate !== null) return [admission.gate, current] as const;
-          const updated = new Map(current).set(instanceId, {
-            ...admission,
-            opening: admission.opening + 1,
-          });
-          return [null, updated] as const;
-        });
-        if (gate === null) return;
-        yield* Deferred.await(gate);
-        return yield* enterOpen(instanceId);
-      });
-
-      // Safe under the per-session open lock: a release only takes that lock
-      // from its forked record retry, so runWhenIdle never waits on it.
-      const admitOpen = <A, E, R>(instanceId: ProviderInstanceId, effect: Effect.Effect<A, E, R>) =>
-        Effect.acquireUseRelease(
-          enterOpen(instanceId),
-          () => effect,
-          () =>
-            updateAdmission(instanceId, (admission) => ({
-              ...admission,
-              opening: admission.opening - 1,
-            })),
-        );
-
-      /* oxlint-disable t3code/prefer-effect-fn -- Effect.fn drops the generic <A, E, R> signature. */
-      // oxlint-disable-next-line effecttsgo/effect-fn-opportunity -- same reason as above.
-      const runWhenIdle: ProviderSessionManagerV2Shape["runWhenIdle"] = (input, effect) =>
-        Effect.gen(function* () {
-          const instanceIds = new Set(input.instanceIds);
-          const gate = yield* Deferred.make<void>();
-          const now = yield* Clock.currentTimeMillis;
-          const quietSince = (atMs: number) => now - atMs >= input.idleForMs;
-          const claim = Ref.modify(admissions, (current) => {
-            for (const instanceId of instanceIds) {
-              const admission = current.get(instanceId) ?? OPEN_ADMISSION;
-              if (
-                admission.gate !== null ||
-                admission.opening > 0 ||
-                !quietSince(admission.lastSessionEndedAtMs)
-              ) {
-                return [false, current] as const;
-              }
-            }
-            const updated = new Map(current);
-            for (const instanceId of instanceIds) {
-              updated.set(instanceId, { ...(current.get(instanceId) ?? OPEN_ADMISSION), gate });
-            }
-            return [true, updated] as const;
-          });
-          const reopen = Effect.forEach(
-            instanceIds,
-            (instanceId) =>
-              updateAdmission(instanceId, (admission) => ({ ...admission, gate: null })),
-            { discard: true },
-          ).pipe(Effect.andThen(Deferred.succeed(gate, undefined)));
-          const instanceEntries = Ref.get(sessions).pipe(
-            Effect.map((current) =>
-              [...current.values()].filter((entry) => instanceIds.has(entry.runtime.instanceId)),
-            ),
-          );
-
-          const quiesceAndRun = Effect.gen(function* () {
-            const entries = yield* instanceEntries;
-            if (
-              entries.some(
-                (entry) => entry.busyTurns.size > 0 || !quietSince(entry.lastActivityAtMs),
-              )
-            ) {
-              return Option.none();
-            }
-            for (const entry of entries) {
-              const pendingWork =
-                entry.runtime.hasPendingBackgroundWork === undefined
-                  ? false
-                  : yield* entry.runtime.hasPendingBackgroundWork.pipe(
-                      Effect.catchCause(() => Effect.succeed(true)),
-                    );
-              if (pendingWork) return Option.none();
-            }
-            // The activity guard keeps a session someone picked up since the
-            // check above; the instance then still has a live entry and is skipped.
-            yield* Effect.forEach(
-              entries,
-              (entry) =>
-                releaseEntry({
-                  providerSessionId: entry.runtime.providerSessionId,
-                  reason: "idle_timeout",
-                  detail: input.detail,
-                  keepIf: Ref.get(sessions).pipe(
-                    Effect.map((current) => {
-                      const latest = current.get(sessionKey(entry.runtime.providerSessionId));
-                      return (
-                        latest !== undefined &&
-                        (latest.busyTurns.size > 0 ||
-                          latest.lastActivityAtMs !== entry.lastActivityAtMs)
-                      );
-                    }),
-                  ),
-                }).pipe(logReleaseFailure(entry.runtime.providerSessionId)),
-              { concurrency: "unbounded", discard: true },
-            );
-            if ((yield* instanceEntries).length > 0) return Option.none();
-            return Option.some(yield* effect);
-          });
-
-          return yield* Effect.acquireUseRelease(
-            claim,
-            (claimed) => (claimed ? quiesceAndRun : Effect.succeedNone),
-            (claimed) => (claimed ? reopen : Effect.void),
-          );
-        });
-      /* oxlint-enable t3code/prefer-effect-fn */
-
       // A reconfigured instance stops its processes; a cached session on it would fail every turn.
       const releaseWhenRetired = Effect.fn("ProviderSessionManager.releaseWhenRetired")(function* (
         entry: LiveSessionEntry,
@@ -4018,7 +3836,6 @@ export const layerWithOptions = (
               const shared =
                 runtime.providerSession.capabilities.sessions
                   .supportsMultipleProviderThreadsPerSession;
-              const now = yield* Clock.currentTimeMillis;
               const entry: LiveSessionEntry = {
                 attachedThreadIds: new Set([input.threadId]),
                 loadedProviderThreadKeyByThread: new Map(),
@@ -4039,7 +3856,6 @@ export const layerWithOptions = (
                 requestIdleRelease,
                 superseded,
                 busyTurns: new Set(),
-                lastActivityAtMs: now,
                 idleFiber: null,
                 pinnedSinceMs: null,
                 idleThreadUnloads: new Map(),
@@ -4100,7 +3916,7 @@ export const layerWithOptions = (
               }
               yield* scheduleIdleRelease(input.providerSessionId);
               return exposedRuntime;
-            }).pipe((open) => admitOpen(input.modelSelection.instanceId, open)),
+            }),
           ),
         isLive: (providerSessionId) =>
           Ref.get(sessions).pipe(
@@ -4170,7 +3986,6 @@ export const layerWithOptions = (
             ),
         ),
         release: releaseEntry,
-        runWhenIdle,
         holdForTurnStart: Effect.fn("ProviderSessionManager.holdForTurnStart")(function* <A, E, R>(
           input: {
             readonly providerSessionId: ProviderSessionId;

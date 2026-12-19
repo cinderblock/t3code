@@ -1085,13 +1085,6 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "environment-defaults",
   },
   {
-    id: "provider-auto-update",
-    title: msg("Update providers automatically"),
-    to: "/settings/maintenance",
-    searchTerms: [msg("auto upgrade install idle unattended background cli codex claude opencode")],
-    scope: "environment-defaults",
-  },
-  {
     id: "continue-threads-after-server-update",
     title: msg("Continue threads after restarts"),
     to: "/settings/maintenance",

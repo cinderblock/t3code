@@ -11,7 +11,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import type { OrchestrationV2DomainEvent } from "@t3tools/contracts";
+import type { OrchestrationV2DomainEvent, ProviderInstanceId } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 
@@ -158,13 +158,17 @@ class KeepAwakeInhibitorExited extends Schema.TaggedError<KeepAwakeInhibitorExit
 }
 
 // Background work `backgroundWorkHoldsCompletion` holds a thread for.
-const pendingBackgroundWork = (sql: SqlClient.SqlClient) => sql`
+const pendingBackgroundWork = (
+  sql: SqlClient.SqlClient,
+  instanceIds?: ReadonlyArray<ProviderInstanceId>,
+) => sql`
       EXISTS (
         SELECT 1 FROM orchestration_v2_projection_provider_threads AS provider_thread
           INDEXED BY orchestration_v2_projection_provider_threads_pending_tasks_idx
         WHERE (CASE WHEN json_valid(provider_thread.payload_json)
                THEN json_array_length(provider_thread.payload_json, '$.pendingBackgroundTasks') > 0
                ELSE 0 END)
+          ${instanceIds === undefined ? sql`` : sql`AND ${sql.in("provider_thread.provider_instance_id", instanceIds)}`}
           -- Recovery skips deleted threads, so their pending tasks are never cleared.
           AND NOT EXISTS (
             SELECT 1 FROM orchestration_v2_projection_threads AS owner
@@ -234,6 +238,29 @@ export const hasProviderWork = Effect.gen(function* () {
         WHERE status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
       )
       OR ${pendingBackgroundWork(sql)}
+    ) AS active
+  `.pipe(NodeSqliteClient.readOnly);
+  return rows[0]?.active === 1;
+});
+
+/**
+ * `hasProviderWork` for some instances only. A queued run does not count: it may be held for hours
+ * by usage pacing, and once it starts, its session waits for a running update.
+ */
+export const instancesHaveWork = Effect.fn("KeepAwake.instancesHaveWork")(function* (
+  instanceIds: ReadonlyArray<ProviderInstanceId>,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql<{ readonly active: number }>`
+    SELECT (
+      EXISTS (
+        SELECT 1 FROM orchestration_v2_projection_runs
+          INDEXED BY orchestration_v2_projection_runs_recovery_idx
+        WHERE status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
+          AND status <> 'queued'
+          AND ${sql.in("provider_instance_id", instanceIds)}
+      )
+      OR ${pendingBackgroundWork(sql, instanceIds)}
     ) AS active
   `.pipe(NodeSqliteClient.readOnly);
   return rows[0]?.active === 1;

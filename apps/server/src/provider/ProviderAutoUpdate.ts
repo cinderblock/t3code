@@ -1,3 +1,4 @@
+import type { ProviderDriverKind, ServerProvider } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -6,7 +7,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as KeepAwake from "../background/KeepAwake.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as Settings from "../serverSettings.ts";
-import { machineHasWork, workLease } from "./providerMaintenanceCommandCoordinator.ts";
+import { workLease } from "./providerMaintenanceCommandCoordinator.ts";
 import * as ProviderMaintenanceRunner from "./providerMaintenanceRunner.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
 
@@ -15,30 +16,35 @@ const DAY_MS = 86_400_000;
 /** Per installation: its latest release, when it may next be installed, and attempts so far. */
 export type SeenReleases = Map<string, { version: string; installAt: number; attempts: number }>;
 
+/**
+ * Installs each due release whose provider has no agent working, whatever other providers are
+ * doing. `providers` is what to look at: a refresh finds new releases, the published list is cheap.
+ */
 export const sweep = Effect.fn("ProviderAutoUpdate.sweep")(function* (
-  machineBusy: Effect.Effect<boolean>,
+  providers: Effect.Effect<ReadonlyArray<ServerProvider>>,
   seen: SeenReleases,
 ) {
   const settings = yield* Settings.ServerSettingsService;
   const sql = yield* SqlClient.SqlClient;
-  const isEligible = Effect.gen(function* () {
-    const current = yield* settings.getSettings;
-    return (
-      current.autoUpdateProviders &&
-      current.enableProviderUpdateChecks &&
-      !(yield* KeepAwake.hasProviderWork) &&
-      // Other T3 servers on this machine run the same CLIs and publish their work as a lease.
-      !(yield* machineBusy)
-    );
-  }).pipe(
+  const registry = yield* ProviderRegistry.ProviderRegistry;
+  const isEnabled = settings.getSettings.pipe(
+    Effect.map((current) => current.autoUpdateProviders && current.enableProviderUpdateChecks),
+    Effect.orElseSucceed(() => false),
+  );
+  // Instances of one driver can share a CLI, so work on any of them counts.
+  const isEligible = Effect.fnUntraced(
+    function* (driver: ProviderDriverKind) {
+      if (!(yield* isEnabled)) return false;
+      const instances = (yield* registry.getProviders).filter((p) => p.driver === driver);
+      return !(yield* KeepAwake.instancesHaveWork(instances.map((p) => p.instanceId)));
+    },
     Effect.provideService(SqlClient.SqlClient, sql),
     Effect.orElseSucceed(() => false),
   );
-  if (!(yield* isEligible)) return;
-  const registry = yield* ProviderRegistry.ProviderRegistry;
+  if (!(yield* isEnabled)) return;
   const runner = yield* ProviderMaintenanceRunner.ProviderMaintenanceRunner;
   const now = yield* Clock.currentTimeMillis;
-  for (const { instanceId } of yield* registry.refresh()) {
+  for (const { instanceId } of yield* providers) {
     // Re-read: an update's result lands on every instance sharing its installation.
     const next = (yield* registry.getProviders).find((p) => p.instanceId === instanceId);
     const latest = next?.versionAdvisory?.latestVersion;
@@ -69,7 +75,7 @@ export const sweep = Effect.fn("ProviderAutoUpdate.sweep")(function* (
       seen.set(installation, release);
     }
     if (now < release.installAt || release.attempts >= 2) continue;
-    if (!(yield* isEligible)) return;
+    if (!(yield* isEligible(next.driver))) continue;
     const finishedAt = next.updateState?.finishedAt;
     yield* runner
       .updateProvider({
@@ -79,7 +85,7 @@ export const sweep = Effect.fn("ProviderAutoUpdate.sweep")(function* (
         // installing is trusted with the one checked here.
         canStart: (version) =>
           version === null || version.replace(/^v/, "") === latest.replace(/^v/, "")
-            ? isEligible
+            ? isEligible(next.driver)
             : Effect.succeed(false),
       })
       .pipe(Effect.ignore);
@@ -108,12 +114,22 @@ export const layer = Layer.effectDiscard(
       ),
     ).pipe(forkParked);
     const seen: SeenReleases = new Map();
-    // The first pass waits out startup's provider probes; later ones run every 30 minutes.
+    const registry = yield* ProviderRegistry.ProviderRegistry;
+    const pass = (providers: Effect.Effect<ReadonlyArray<ServerProvider>>) =>
+      sweep(providers, seen).pipe(
+        Effect.catchCause((cause) => Effect.logWarning("Provider auto-update failed", { cause })),
+      );
+    // The first pass waits out startup's provider probes. New releases are looked for every 30
+    // minutes; one already due is tried every minute, since a busy provider is rarely idle for long.
     yield* Effect.sleep("5 minutes").pipe(
       Effect.andThen(
-        sweep(machineHasWork(), seen).pipe(
-          Effect.catchCause((cause) => Effect.logWarning("Provider auto-update failed", { cause })),
-          Effect.andThen(Effect.sleep("30 minutes")),
+        pass(registry.refresh()).pipe(
+          Effect.andThen(
+            pass(registry.getProviders).pipe(
+              Effect.delay("1 minute"),
+              Effect.repeat({ times: 29 }),
+            ),
+          ),
           Effect.forever,
         ),
       ),

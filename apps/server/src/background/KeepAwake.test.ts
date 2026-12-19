@@ -1,3 +1,4 @@
+import { ProviderInstanceId } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
@@ -154,9 +155,10 @@ it.effect("a provider thread with background tasks still running keeps the machi
     const insertProviderThread = (id: string, pendingBackgroundTasks: ReadonlyArray<object>) =>
       sql`
         INSERT INTO orchestration_v2_projection_provider_threads (
-          provider_thread_id, thread_id, provider, status, updated_at, payload_json
+          provider_thread_id, thread_id, provider, provider_instance_id, status, updated_at,
+          payload_json
         ) VALUES (
-          ${id}, ${`thread-${id}`}, 'claudeAgent', 'idle', ${at},
+          ${id}, ${`thread-${id}`}, 'claudeAgent', 'claudeAgent', 'idle', ${at},
           ${JSON.stringify({ status: "idle", pendingBackgroundTasks })}
         )
       `;
@@ -198,6 +200,8 @@ it.effect("a provider thread with background tasks still running keeps the machi
     ]);
     expect(yield* KeepAwake.hasActiveWork).toBe(true);
     expect(yield* KeepAwake.hasProviderWork).toBe(true);
+    expect(yield* KeepAwake.instancesHaveWork([ProviderInstanceId.make("claudeAgent")])).toBe(true);
+    expect(yield* KeepAwake.instancesHaveWork([ProviderInstanceId.make("codex")])).toBe(false);
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 

@@ -67,7 +67,6 @@ export interface ProviderMaintenanceRunnerShape {
           readonly provider: ProviderDriverKind;
           readonly instanceId?: ProviderInstanceId | undefined;
           readonly targetVersion?: string | undefined;
-          readonly automatic?: boolean;
           /**
            * Read once the update holds its lock, with the version it would install; false drops it
            * without installing and puts back the update state it replaced.
@@ -512,7 +511,6 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
         ? defaultInstanceIdForDriver(provider)
         : (target.instanceId ?? defaultInstanceIdForDriver(provider));
     const targetVersion = typeof target === "string" ? undefined : target.targetVersion;
-    const automatic = typeof target !== "string" && target.automatic === true;
     const canStart = typeof target === "string" ? undefined : target.canStart;
     const capabilities = yield* providerRegistry.getProviderMaintenanceCapabilitiesForInstance(
       instanceId,
@@ -868,9 +866,7 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
                     ? "Update command completed, but T3 Code still detects an outdated provider version."
                     : needsOpenCodeServerRestart(verifiedProviders)
                       ? OPENCODE_SERVER_RESTART_MESSAGE
-                      : automatic
-                        ? "Provider updated automatically while idle."
-                        : "Provider updated.",
+                      : "Provider updated.",
                 output: commandOutput(result),
               }),
             );

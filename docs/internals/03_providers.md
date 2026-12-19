@@ -70,13 +70,6 @@ and permission claims match what the protocol can enforce.
 - **Updates run only through a provably owning installer.** Prove ownership from the resolved
   executable path (or use a self-updater that checks its own install); leave ambiguous, pinned, or
   read-only installs (such as Nix) manual-only.
-- **Unattended updates wait for idle.** Clients and the
-  [idle auto-updater](../../apps/server/src/provider/ProviderAutoUpdater.ts) share one
-  server-lifetime [runner](../../apps/server/src/provider/providerMaintenanceRunner.ts) and its
-  per-install lock. Updates go through `ProviderSessionManagerV2.runWhenIdle`, which releases idle
-  sessions and holds new opens until the install finishes: a live process can hold its install
-  (Windows refuses to replace a running executable), and a turn started mid-install would launch a
-  half-written one.
 - **Attachments stay outside the project workspace.** Never copy uploads into the project tree to
   bypass a provider's sandbox or approval rules.
 - **T3 MCP tools.** Inject the thread's authenticated MCP server so agents can reach T3 tools, and

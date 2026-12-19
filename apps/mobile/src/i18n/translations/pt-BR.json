@@ -12263,7 +12263,7 @@
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
   "3df28e6504fad0c4": "Use o filtro acima para selecionar um ambiente conectado.",
   "7e1e026894312597": "Atualizar provedores automaticamente",
-  "de94ebea8ee30988": "Instala uma versão mais nova do provedor quando ele fica 5 minutos sem atividade de agentes.",
+  "4867bd819233e34e": "Instale uma CLI de provedor mais recente enquanto nenhum agente estiver usando esse provedor.",
   "5debd2174f396089": "Os checkouts de projeto selecionados usam valores diferentes",
   "2e07ac73a545eb58": "Os ambientes selecionados usam valores diferentes",
   "3c65f5fcf5915911": "Misto",

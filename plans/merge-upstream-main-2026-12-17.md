@@ -62,14 +62,19 @@ allowlist, Windows-only failures).
 - Two idle provider auto-updaters now exist: fork `ProviderAutoUpdater.ts`, upstream
   `ProviderAutoUpdate.ts` (same as open question 1).
 
-## Open questions
+## Decisions
 
-1. Dedupe provider auto-update. Both are wired in `server.ts` and both read
-   `autoUpdateProviders` + `enableProviderUpdateChecks`, so both run and compete for the update
-   lock. Upstream's: waits for the whole server (and other T3 servers) to be idle, 24 h release
-   soak, 2 tries then a day, 30-min sweeps. Fork's: per-instance 5-min idle (updates one idle
-   provider on a busy server), 1-min checks, installs at once, "updated automatically" notice.
-   Recommend: remove the fork's (+ test, allowlist entry, `automatic` field), keep upstream's.
+1. **One provider auto-updater: upstream's, patched to wait per provider** (user, 2026-12-18).
+   `ProviderAutoUpdate.ts` checks `KeepAwake.instancesHaveWork` for the instances of that driver
+   instead of the whole machine, and tries a due release every minute instead of every 30.
+   Queued runs do not block it, since pacing can hold them for hours. The fork's updater,
+   `runWhenIdle` and the Maintenance setting are gone; `ProviderSessionManager.ts` and
+   `providerMaintenanceRunner.ts` match upstream again.
+   - Upstream closes idle sessions before installing only for Codex and OpenCode, the CLIs whose
+     running process needs the old files. Others update beside open sessions, which stay on the
+     old version until they end. New sessions wait for the install with every provider.
+   - Work on other T3 servers on the machine no longer blocks an update. This server still
+     publishes its own work lease, so a stock T3 server here keeps waiting for us.
 
 ## Progress
 
@@ -106,7 +111,7 @@ allowlist, Windows-only failures).
 - [x] User rejected the merged usage panel (2026-12-18): side-by-side progress tiles. The history
       chart is now the display, one per limit length, full width, with the readings as its legend.
       Only limits without recorded history keep a bar. The on-click/always setting is gone.
-- [ ] Open question 1 (auto-updaters) awaiting the user
+- [x] Auto-updaters merged into one (Decisions 1)
 
 ## Things not to do
 

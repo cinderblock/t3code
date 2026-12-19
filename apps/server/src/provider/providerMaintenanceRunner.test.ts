@@ -354,7 +354,7 @@ describe("providerMaintenanceRunner", () => {
         maintenanceCapabilities: lifecycleFor(NATIVE_CLI_DRIVER),
       });
       const candidate = { ...baseNativeCliProvider, versionAdvisory };
-      const { registry, providersRef } = yield* makeRegistry([
+      const { registry: baseRegistry, providersRef } = yield* makeRegistry([
         candidate,
         { ...candidate, instanceId: ProviderInstanceId.make("native_work") },
         { ...baseProvider, versionAdvisory: { ...versionAdvisory, canUpdate: false } },
@@ -372,17 +372,33 @@ describe("providerMaintenanceRunner", () => {
           },
         },
       ]);
+      const setRun = (instanceId: string, status: string) =>
+        sql`INSERT OR REPLACE INTO orchestration_v2_projection_runs
+          (run_id, thread_id, ordinal, provider, provider_instance_id, status, requested_at, payload_json)
+          VALUES (${`run-${instanceId}`}, ${`thread-${instanceId}`}, 1, ${instanceId}, ${instanceId},
+            ${status}, '2026-12-01', '{}')`.pipe(Effect.orDie);
+      // The runner re-reads the installation after taking its lock and again after the drain, so a
+      // countdown starts work at an exact point inside a sweep.
+      let freshReadsUntilWork = Number.POSITIVE_INFINITY;
+      const registry: ProviderRegistry.ProviderRegistry["Service"] = {
+        ...baseRegistry,
+        getProviderMaintenanceCapabilitiesForInstance: (instanceId, provider, options) =>
+          Effect.suspend(() =>
+            options?.fresh === true && --freshReadsUntilWork === 0
+              ? setRun("native_work", "running")
+              : Effect.void,
+          ).pipe(
+            Effect.andThen(
+              baseRegistry.getProviderMaintenanceCapabilitiesForInstance(
+                instanceId,
+                provider,
+                options,
+              ),
+            ),
+          ),
+      };
       const runner = yield* makeTestRunner(registry);
-      const otherServerBusy = yield* Ref.make(false);
-      // Counts eligibility reads, so work can start at an exact point inside a sweep.
-      const eligibilityReads = yield* Ref.make(0);
-      const busyFromRead = yield* Ref.make(Number.POSITIVE_INFINITY);
-      const machineBusy = Effect.all([
-        Ref.get(otherServerBusy),
-        Ref.getAndUpdate(eligibilityReads, (reads) => reads + 1),
-        Ref.get(busyFromRead),
-      ]).pipe(Effect.map(([busy, read, busyFrom]) => busy || read >= busyFrom));
-      const sweep = ProviderAutoUpdate.sweep(machineBusy, new Map()).pipe(
+      const sweep = ProviderAutoUpdate.sweep(registry.getProviders, new Map()).pipe(
         Effect.provideService(ProviderRegistry.ProviderRegistry, registry),
         Effect.provideService(ProviderMaintenanceRunner.ProviderMaintenanceRunner, runner),
       );
@@ -391,33 +407,31 @@ describe("providerMaintenanceRunner", () => {
       // Seeing the release starts its one-day wait.
       yield* sweep;
       yield* TestClock.adjust("1 day");
-      yield* sql`INSERT INTO orchestration_v2_projection_runs
-        (run_id, thread_id, ordinal, provider, status, requested_at, payload_json)
-        VALUES ('run-1', 'thread-1', 1, 'codex', 'waiting', '2026-12-01', '{}')`;
+      // Work on an account sharing the CLI holds the update back, even while it waits on a person.
+      yield* setRun("native_work", "waiting");
       yield* sweep;
-      yield* sql`UPDATE orchestration_v2_projection_runs SET status = 'completed'`;
+      // Neither another provider's work nor a run still queued here does.
+      yield* setRun(baseProvider.instanceId, "running");
+      yield* setRun("native_work", "queued");
       yield* settings.updateSettings({ enableProviderUpdateChecks: false });
       yield* sweep;
       yield* settings.updateSettings({ enableProviderUpdateChecks: true });
-      yield* Ref.set(otherServerBusy, true);
-      yield* sweep;
       assert.deepStrictEqual(installed, []);
 
-      yield* Ref.set(otherServerBusy, false);
       yield* sweep;
       yield* sweep;
       assert.deepStrictEqual(installed, ["native-agent"]);
       assert.strictEqual((yield* registry.getProviders)[1]?.updateState?.status, "failed");
 
       yield* TestClock.adjust("1 day");
-      // Work starts elsewhere once the retry has taken its lock, after this server's work drains
-      // (the fourth read): the retry is not spent.
-      yield* Ref.set(eligibilityReads, 0);
-      yield* Ref.set(busyFromRead, 3);
+      // Work starts once the retry has taken its lock, after running work drained: the retry is not
+      // spent.
+      freshReadsUntilWork = 2;
       yield* sweep;
+      assert.isAtMost(freshReadsUntilWork, 0);
       assert.deepStrictEqual(installed, ["native-agent"]);
       assert.strictEqual((yield* registry.getProviders)[0]?.updateState?.status, "failed");
-      yield* Ref.set(busyFromRead, Number.POSITIVE_INFINITY);
+      yield* setRun("native_work", "completed");
       yield* sweep;
       assert.deepStrictEqual(installed, ["native-agent", "native-agent"]);
       yield* TestClock.adjust("1 day");

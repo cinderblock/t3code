@@ -1,5 +1,8 @@
 # Automatically update providers when idle
 
+> Superseded 2026-12-18: upstream's `ProviderAutoUpdate.ts`, patched to wait per provider, replaced
+> this updater. See [the 2026-12-17 merge plan](./merge-upstream-main-2026-12-17.md), Decisions 1.
+
 ## Goal
 
 When a provider (Claude, Codex, OpenCode, …) has a newer version available, install it

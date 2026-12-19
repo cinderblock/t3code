@@ -188,7 +188,6 @@ import * as VcsProvisioningService from "./vcs/VcsProvisioningService.ts";
 import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
 import * as ThreadUsage from "./quota/ThreadUsage.ts";
 import * as UsageHistoryRecorder from "./quota/UsageHistoryRecorder.ts";
-import * as ProviderAutoUpdater from "./provider/ProviderAutoUpdater.ts";
 import * as EventLoopLagMonitor from "./observability/EventLoopLagMonitor.ts";
 import * as CpuProfiler from "./observability/CpuProfiler.ts";
 import * as PendingQueuedThreads from "./queue/PendingQueuedThreads.ts";
@@ -871,7 +870,6 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ReplayMarkers.layer,
   UsageHistoryRecorder.layer,
   ThreadUsage.layer,
-  ProviderAutoUpdater.layer,
   Layer.effectDiscard(ProjectSettingsOverrideSweep.sweep),
   Layer.effectDiscard(
     Effect.gen(function* () {

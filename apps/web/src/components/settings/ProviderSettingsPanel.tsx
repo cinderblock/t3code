@@ -1185,7 +1185,7 @@ export function EnvironmentProviderSettings({
         <SettingsRow
           {...searchableSetting("provider-auto-update")}
           settingKeys={["autoUpdateProviders"]}
-          description={gt`Install newer provider CLIs when no agent is working. Needs provider update checks; pinned or manually installed CLIs are left alone.`}
+          description={gt`Install a newer provider CLI while no agent is using that provider. Needs provider update checks; pinned or manually installed CLIs are left alone.`}
           control={
             <Switch
               checked={settings.autoUpdateProviders}

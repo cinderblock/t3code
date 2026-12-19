@@ -183,7 +183,6 @@
   "apps/server/src/mcp/toolkits/sendLater/sendLater.test.ts",
   "apps/server/src/orchestration-v2/UsagePaceQueueWorker.test.ts",
   "apps/server/src/peer/PeerForwarding.test.ts",
-  "apps/server/src/provider/ProviderAutoUpdater.test.ts",
   "apps/server/src/queue/QueuedMessageAttachments.test.ts",
   "apps/server/src/queue/QueuedMessageFirstSend.test.ts",
   "apps/server/src/queue/QueuedMessagePaceGating.test.ts",

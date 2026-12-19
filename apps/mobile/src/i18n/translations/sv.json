@@ -12174,7 +12174,7 @@
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
   "3df28e6504fad0c4": "Använd filtret ovan för att välja en ansluten miljö.",
   "7e1e026894312597": "Uppdatera providers automatiskt",
-  "de94ebea8ee30988": "Installera en nyare providerversion när providern inte har haft någon agentaktivitet på 5 minuter.",
+  "4867bd819233e34e": "Installera en nyare leverantörs-CLI när ingen agent använder den leverantören.",
   "5debd2174f396089": "Valda projektutcheckningar använder olika värden",
   "2e07ac73a545eb58": "Valda miljöer använder olika värden",
   "3c65f5fcf5915911": "Blandat",
