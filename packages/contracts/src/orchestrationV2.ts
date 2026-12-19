@@ -572,6 +572,8 @@ export const OrchestrationV2ThreadBlock = Schema.Struct({
   environmentId: Schema.optional(EnvironmentId),
   until: ThreadBlockUntil,
   blockedAt: IsoDateTime,
+  /** False only returns the thread to the inbox. Otherwise its agent is also told to continue. */
+  continueWhenDone: Schema.optional(Schema.Boolean),
   /** Since when a blocker in a linked environment hasn't answered. Absent while it answers. */
   unreachableSince: Schema.optional(IsoDateTime),
 });
@@ -3793,6 +3795,7 @@ export const OrchestrationV2Command = Schema.Union([
     /** A linked environment's id when the blocker lives there. Absent: here. */
     blockerEnvironmentId: Schema.optional(EnvironmentId),
     until: ThreadBlockUntil,
+    continueWhenDone: Schema.optional(Schema.Boolean),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.unblock"),
@@ -3980,6 +3983,8 @@ export const OrchestrationV2Command = Schema.Union([
     sourcePlanRef: Schema.optional(Schema.Struct({ threadId: ThreadId, planId: PlanId })),
     restartContinuationOfRunId: Schema.optional(RunId),
     usageLimitContinuationOfRunId: Schema.optional(RunId),
+    /** Ends the block set at this time in the same commit. Dropped when that block is gone. */
+    releasesBlockSetAt: Schema.optional(IsoDateTime),
     manualContinuationOfRunId: Schema.optional(RunId),
     steerFollowUpOfRunId: Schema.optional(RunId),
     steerFollowUpAfterRunOrdinal: Schema.optional(NonNegativeInt),

@@ -20,7 +20,9 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as PeerMcpClient from "./PeerMcpClient.ts";
 
 /** What waiting on a thread needs to know about it, in the shape `threadBlockReleased` reads. */
-export type AwaitedThread = NonNullable<Parameters<typeof threadBlockReleased>[1]>;
+export type AwaitedThread = NonNullable<Parameters<typeof threadBlockReleased>[1]> & {
+  readonly title: string;
+};
 
 export type LinkedThreadReading =
   | { readonly kind: "found"; readonly thread: AwaitedThread }
@@ -84,6 +86,7 @@ function awaitedThreadFromRead(read: OrchestratorMcpThreadReadResult): AwaitedTh
     undefined,
   );
   return {
+    title: thread.title,
     archivedAt: thread.archived ? DateTime.makeUnsafe(thread.updatedAt) : null,
     settledOverride: thread.settled ? "settled" : null,
     status: thread.status,

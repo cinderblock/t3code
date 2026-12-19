@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -31,5 +32,24 @@ it.effect("lists threads whose send-later message has not gone out yet", () =>
     }
     const pending = yield* PendingQueuedThreads.make;
     assert.deepStrictEqual([...(yield* pending.threadIds)].toSorted(), ["dispatching", "waiting"]);
+
+    const waiting = ThreadId.make("waiting");
+    const blocker = ThreadId.make("blocker");
+    const there = EnvironmentId.make("there");
+    const sends = (environmentId?: EnvironmentId) =>
+      pending.sendsWhenReleased(waiting, { threadId: blocker, environmentId, until: "settled" });
+    assert.isFalse(yield* sends());
+    yield* sql`
+      UPDATE fork_queued_messages
+      SET trigger_json = '{"type":"thread","threadId":"blocker","until":"settled"}'
+      WHERE id = 'm1'
+    `;
+    assert.deepStrictEqual([yield* sends(), yield* sends(there)], [true, false]);
+    yield* sql`
+      UPDATE fork_queued_messages
+      SET trigger_json = '{"type":"thread","threadId":"blocker","environmentId":"there","until":"settled"}'
+      WHERE id = 'm1'
+    `;
+    assert.deepStrictEqual([yield* sends(), yield* sends(there)], [false, true]);
   }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
 );

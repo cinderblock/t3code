@@ -41,7 +41,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const ThreadOrganizeTool = Tool.make("t3_thread_organize", {
   description:
-    "Pin, snooze, block, settle, archive, prioritize, or mark a thread unread. Omit `threadId` for this thread, `snoozedUntil` to never wake. `block` parks a thread that can't go on until another thread is done, and needs `blockerThreadId` and `until`, plus `blockerEnvironmentId` when that thread is on a linked machine; the thread returns to the user's inbox when that happens, or when the other thread fails or is archived. To continue by yourself then, also use `t3_send_later` with `afterThread`. `set_priority` takes `priority`: 1 high, -1 low, 0 or null normal; higher sorts first in the user's inbox. `label` and `unlabel` add or remove one `label` on the thread, such as `personal`; a thread's own labels replace its project's labels when the user focuses the sidebar on one. Settling this thread applies at turn end. A failed turn or queued message leaves it active.",
+    "Pin, snooze, block, settle, archive, prioritize, or mark a thread unread. Omit `threadId` for this thread, `snoozedUntil` to never wake. `block` parks a thread that can't go on until another thread is done, and needs `blockerThreadId` and `until`, plus `blockerEnvironmentId` when that thread is on a linked machine; when that happens, or the other thread fails or is archived, the thread returns to the user's inbox and its agent gets a message to continue. Set `continueWhenDone` false to leave out that message. `set_priority` takes `priority`: 1 high, -1 low, 0 or null normal; higher sorts first in the user's inbox. `label` and `unlabel` add or remove one `label` on the thread, such as `personal`; a thread's own labels replace its project's labels when the user focuses the sidebar on one. Settling this thread applies at turn end. A failed turn or queued message leaves it active.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),
@@ -73,6 +73,7 @@ const ThreadOrganizeTool = Tool.make("t3_thread_organize", {
         description: "finished: it stops working. settled: the user is done with it.",
       }),
     ),
+    continueWhenDone: Schema.optional(Schema.Boolean),
     priority: Schema.optional(Schema.NullOr(ThreadPriority)),
     label: Schema.optional(ThreadTag),
   }),

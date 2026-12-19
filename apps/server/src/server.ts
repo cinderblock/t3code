@@ -754,7 +754,11 @@ const layerThreadSettlementWorker = Layer.effectDiscard(
 
 const layerThreadBlockWorker = Layer.effectDiscard(
   ThreadBlockService.make.pipe(Effect.flatMap((service) => service.start())),
-).pipe(Layer.provide(ProjectionStoreV2.layer), Layer.provide(layerLinkedThreadState));
+).pipe(
+  Layer.provide(ProjectionStoreV2.layer),
+  Layer.provide(PendingQueuedThreads.layer),
+  Layer.provide(layerLinkedThreadState),
+);
 
 const layerIdleCompactionWorker = Layer.effectDiscard(
   IdleCompactionService.make.pipe(Effect.flatMap((service) => service.start())),

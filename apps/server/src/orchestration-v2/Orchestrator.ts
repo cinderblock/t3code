@@ -5782,6 +5782,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         environmentId: command.blockerEnvironmentId,
         until: command.until,
         blockedAt: IsoDateTime.make(DateTime.formatIso(now)),
+        ...(command.continueWhenDone === false ? { continueWhenDone: false } : {}),
       };
     } else if (command.type === "thread.block") {
       const rejectBlock = (cause: string) =>
@@ -5812,6 +5813,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         threadId: command.blockerThreadId,
         until: command.until,
         blockedAt: IsoDateTime.make(DateTime.formatIso(now)),
+        ...(command.continueWhenDone === false ? { continueWhenDone: false } : {}),
       };
       // An agent can't see the sidebar, so a block that would release at once must fail loudly.
       if (threadBlockReleased(block, blocker)) {
@@ -8673,6 +8675,22 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
     }
 
+    if (
+      command.releasesBlockSetAt !== undefined &&
+      projection.thread.blockedOn?.blockedAt !== command.releasesBlockSetAt
+    ) {
+      yield* emit(
+        events,
+        command,
+      )({
+        type: "thread.metadata-updated",
+        threadId: command.threadId,
+        occurredAt: yield* DateTime.now,
+        payload: projection.thread,
+      });
+      return;
+    }
+
     // After the continuation checks: a stale automatic delivery stays a quiet accept.
     if (projection.thread.archivedAt !== null || projection.thread.deletedAt !== null) {
       return yield* new OrchestratorThreadNotActiveError({
@@ -8804,7 +8822,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
       projection = applyToProjection(projection, event);
     }
-    if (projection.thread.blockedOn != null && !automaticWake) {
+    if (
+      projection.thread.blockedOn != null &&
+      (!automaticWake || command.releasesBlockSetAt !== undefined)
+    ) {
       const now = yield* DateTime.now;
       const thread: OrchestrationV2AppThread = {
         ...projection.thread,

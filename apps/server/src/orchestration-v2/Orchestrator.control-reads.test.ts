@@ -50,6 +50,7 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as LinkedThreadState from "../peer/LinkedThreadState.ts";
+import * as PendingQueuedThreads from "../queue/PendingQueuedThreads.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 
@@ -2557,6 +2558,76 @@ const blockCommand = (threadId: ThreadId, blockerThreadId: ThreadId, id: string)
     until: "settled",
   }) as const;
 
+const layerQueued = (sendsWhenReleased: boolean) =>
+  Layer.succeed(
+    PendingQueuedThreads.PendingQueuedThreads,
+    PendingQueuedThreads.PendingQueuedThreads.of({
+      threadIds: Effect.succeed(new Set<ThreadId>()),
+      sendsWhenReleased: () => Effect.succeed(sendsWhenReleased),
+    }),
+  );
+const layerRelease = (sendsWhenReleased = false) =>
+  Layer.mergeAll(
+    NodeCrypto.layer,
+    LinkedThreadState.layerWithoutLinks,
+    layerQueued(sendsWhenReleased),
+  );
+
+it.effect.each([
+  { name: "by default", options: {}, queued: false, continues: true },
+  { name: "not when off", options: { continueWhenDone: false }, queued: false, continues: false },
+  { name: "not over a queued message", options: {}, queued: true, continues: false },
+])("a released thread's agent is told to continue: $name", ({ options, queued, continues }) =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const { threadId: waiting } = yield* completeAndSnoozeThread("continue-after-block", 60);
+    const blocker = ThreadId.make("thread:done-blocker");
+    yield* createBlockThread(blocker);
+    yield* orchestrator.dispatch({ ...blockCommand(waiting, blocker, "continue"), ...options });
+    yield* orchestrator.dispatch({
+      type: "thread.settle",
+      commandId: CommandId.make("settle-done-blocker"),
+      threadId: blocker,
+    });
+    // Two sweeps at once must not send twice.
+    const release = ThreadBlockService.releaseBlockedThreads(blocker).pipe(
+      Effect.provide(layerRelease(queued)),
+    );
+    yield* Effect.all([release, release], { concurrency: 2, discard: true });
+
+    assert.equal((yield* projections.getThread(waiting)).blockedOn ?? null, null);
+    const { messages, runs } = yield* projections.getThreadProjection(waiting);
+    const told = messages.filter((message) => message.notification !== undefined);
+    assert.equal(told.length, continues ? 1 : 0);
+    assert.equal(runs.length, continues ? 2 : 1);
+    if (continues) {
+      assert.include(told[0]!.text, `"${blocker}", was settled. Continue where you left off.`);
+    }
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("a continue message for a block that already ended starts nothing", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const { threadId } = yield* completeAndSnoozeThread("stale-continue", 60);
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make("stale-continue"),
+      threadId,
+      messageId: MessageId.make("stale-continue"),
+      text: "Continue",
+      attachments: [],
+      dispatchMode: { type: "queue_after_active" },
+      releasesBlockSetAt: IsoDateTime.make("2026-01-01T00:00:00.000Z"),
+      createdBy: "agent",
+      creationSource: "server",
+    });
+    assert.equal((yield* projections.getThreadProjection(threadId)).runs.length, 1);
+  }).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("stores a block, then the release service clears it when the blocker settles", () =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -2574,9 +2645,7 @@ it.effect("stores a block, then the release service clears it when the blocker s
       [waiting],
     );
 
-    yield* ThreadBlockService.releaseBlockedThreads(undefined).pipe(
-      Effect.provide(Layer.merge(NodeCrypto.layer, LinkedThreadState.layerWithoutLinks)),
-    );
+    yield* ThreadBlockService.releaseBlockedThreads(undefined).pipe(Effect.provide(layerRelease()));
     assert.equal((yield* projections.getThread(waiting)).blockedOn?.threadId, blocker);
 
     yield* orchestrator.dispatch({
@@ -2584,9 +2653,7 @@ it.effect("stores a block, then the release service clears it when the blocker s
       commandId: CommandId.make("settle-blocker"),
       threadId: blocker,
     });
-    yield* ThreadBlockService.releaseBlockedThreads(blocker).pipe(
-      Effect.provide(Layer.merge(NodeCrypto.layer, LinkedThreadState.layerWithoutLinks)),
-    );
+    yield* ThreadBlockService.releaseBlockedThreads(blocker).pipe(Effect.provide(layerRelease()));
     assert.equal((yield* projections.getThread(waiting)).blockedOn ?? null, null);
     assert.deepEqual(yield* projections.getBlockedThreads(), []);
   }).pipe(Effect.provide(layerTest)),
@@ -2606,6 +2673,7 @@ it.effect(
       let reading: LinkedThreadState.LinkedThreadReading = {
         kind: "found",
         thread: {
+          title: "On another machine",
           archivedAt: null,
           settledOverride: null,
           status: "running",
@@ -2623,7 +2691,7 @@ it.effect(
         }),
       );
       const release = ThreadBlockService.releaseBlockedThreads(undefined).pipe(
-        Effect.provide(Layer.merge(NodeCrypto.layer, linked)),
+        Effect.provide(Layer.mergeAll(NodeCrypto.layer, linked, layerQueued(false))),
       );
 
       yield* orchestrator.dispatch({
@@ -2649,6 +2717,7 @@ it.effect(
       reading = {
         kind: "found",
         thread: {
+          title: "On another machine",
           archivedAt: null,
           settledOverride: "settled",
           status: "idle",

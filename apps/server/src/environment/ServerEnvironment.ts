@@ -276,6 +276,7 @@ export const make = Effect.gen(function* () {
       threadPriority: true,
       threadLaunchOrganize: true,
       threadBlocking: true,
+      threadBlockContinue: true,
       projectLabels: true,
       threadAutoSettleOptOut: true,
       threadProjectFromScratch: true,

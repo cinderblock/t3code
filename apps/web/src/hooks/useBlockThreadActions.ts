@@ -50,11 +50,15 @@ export function useBlockThreadActions() {
     });
   };
 
-  /** `blocker` may be in an environment `target`'s server links to. */
+  /**
+   * `blocker` may be in an environment `target`'s server links to. Without `continueWhenDone`, a
+   * wait on the same thread keeps its choice and a new one is on.
+   */
   const blockThread = async (
     target: ScopedThreadRef,
     blocker: ScopedThreadRef,
     until: ThreadBlockUntil,
+    continueWhenDone?: boolean,
   ) => {
     const blockerInput = (ref: ScopedThreadRef) => ({
       blockerThreadId: ref.threadId,
@@ -74,11 +78,22 @@ export function useBlockThreadActions() {
     }
     const key = scopedThreadKey(target);
     const previous = readThreadShell(target)?.blockedOn ?? null;
+    const continues =
+      continueWhenDone ??
+      (previous === null ||
+        scopedThreadKey(scopeBlockerRef(target.environmentId, previous)) !==
+          scopedThreadKey(blocker) ||
+        previous.continueWhenDone !== false);
     ThreadUndo.invalidate("snooze", key);
     const action = ThreadUndo.begin("block", key);
     const result = await blockThreadMutation({
       environmentId: target.environmentId,
-      input: { threadId: target.threadId, ...blockerInput(blocker), until },
+      input: {
+        threadId: target.threadId,
+        ...blockerInput(blocker),
+        until,
+        continueWhenDone: continues,
+      },
     });
     if (result._tag !== "Success") {
       action.finish();
@@ -95,6 +110,7 @@ export function useBlockThreadActions() {
                 threadId: target.threadId,
                 ...blockerInput(scopeBlockerRef(target.environmentId, previous)),
                 until: previous.until,
+                continueWhenDone: previous.continueWhenDone !== false,
               },
             })
           : unblockThread(target),

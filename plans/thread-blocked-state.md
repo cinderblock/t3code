@@ -21,8 +21,9 @@ thread waiting on another thread had no way to say so.
 1. Fork first, not upstream. Upstream needs maintainer approval in an Ideas discussion, and
    auto-resume builds on the fork-only queued messages.
 2. Blocked is parked state like snooze, not a run status.
-3. A release brings the thread back for a look. Continuing on its own is opt-in, through a
-   queued message with a thread trigger.
+3. A release tells the thread's agent to continue, on by default and switchable per block
+   (`continueWhenDone`). Requested 2026-12-18; it replaced "comes back for a look, continuing is
+   opt-in".
 4. A blocker failing or being archived or deleted also releases, so nothing waits forever.
 5. Cycles are rejected.
 
@@ -42,6 +43,11 @@ thread waiting on another thread had no way to say so.
   block still stored, as snooze does.
 - `ThreadBlockService` releases from the event stream, with a one-minute sweep to catch
   anything missed while the server was down.
+- The continue message is a `message.dispatch` carrying `releasesBlockSetAt`, so ending the block
+  and starting the turn are one commit, and a block that already ended drops it. The release only
+  unblocks when: the switch is off, the thread never ran, it waits on the user's answer, it stopped
+  at a usage limit, or a send-later message already waits for the same moment. **Stop waiting** by
+  hand sends nothing.
 - Queued message trigger `{ type: "thread", threadId, until, since }`; `t3_send_later` gains
   `afterThread`.
 
@@ -86,6 +92,8 @@ thread waiting on another thread had no way to say so.
 - [ ] Mobile: setting a block
 - [x] User docs
 - [x] Typecheck and tests (server, web, mobile, contracts, client-runtime)
+- [x] Continue message on release (2026-12-18, branch `feature/unblock-continue`), walked through
+      in a headless browser with the Replay provider: block, switch off and on, settle, agent continues.
 - [ ] Evals for the changed tool text (no `ANTHROPIC_API_KEY` in a repo `.env` on this machine)
 - [ ] Integrated pass in a real client (needs the user's go-ahead)
 - [x] Merged into `master` as `fc3581ba1f` (2026-11-01), not pushed. Web typecheck clean on the merged tree.

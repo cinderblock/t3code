@@ -16,7 +16,12 @@ import {
   wouldBlockCreateCycle,
 } from "~/lib/threadBlock";
 import { cn } from "~/lib/utils";
-import { readThreadShell, useQuietThreadShells, useThreadShell } from "../state/entities";
+import {
+  readEnvironmentContinuesBlocked,
+  readThreadShell,
+  useQuietThreadShells,
+  useThreadShell,
+} from "../state/entities";
 import { useLinkedEnvironments } from "../state/peerLinks";
 import { Button } from "./ui/button";
 import {
@@ -29,9 +34,14 @@ import {
   DialogTitle,
 } from "./ui/dialog";
 import { Input } from "./ui/input";
+import { Switch } from "./ui/switch";
 import { Toggle, ToggleGroup } from "./ui/toggle-group";
 
-type BlockChoice = { readonly blocker: ScopedThreadRef; readonly until: ThreadBlockUntil };
+type BlockChoice = {
+  readonly blocker: ScopedThreadRef;
+  readonly until: ThreadBlockUntil;
+  readonly continueWhenDone: boolean;
+};
 type BlockTarget = { readonly environmentId: string; readonly threadId: string };
 type Request = { readonly target: BlockTarget; readonly resolve: (c: BlockChoice | null) => void };
 const useRequest = create<{ request: Request | null }>(() => ({ request: null }));
@@ -184,6 +194,10 @@ function BlockThreadDialog(props: { readonly target: BlockTarget }) {
   const gt = useGT();
   const [blocker, setBlocker] = useState<ScopedThreadRef | null>(null);
   const [until, setUntil] = useState<ThreadBlockUntil>("finished");
+  const [continueWhenDone, setContinueWhenDone] = useState(true);
+  const offersContinue = readEnvironmentContinuesBlocked(
+    EnvironmentId.make(props.target.environmentId),
+  );
   const selectedBlocker = useThreadShell(blocker);
   const finishedDisabled = selectedBlocker !== null && !canWaitUntilThreadFinishes(selectedBlocker);
   const effectiveUntil: ThreadBlockUntil = finishedDisabled ? "settled" : until;
@@ -224,6 +238,16 @@ function BlockThreadDialog(props: { readonly target: BlockTarget }) {
               onChange={setUntil}
               finishedDisabled={finishedDisabled}
             />
+            {offersContinue ? (
+              <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">
+                <T>Then tell the agent to continue</T>
+                <Switch
+                  size="sm"
+                  checked={continueWhenDone}
+                  onCheckedChange={setContinueWhenDone}
+                />
+              </label>
+            ) : null}
           </div>
         </DialogPanel>
         <DialogFooter>
@@ -233,7 +257,7 @@ function BlockThreadDialog(props: { readonly target: BlockTarget }) {
           <Button
             disabled={blocker === null}
             onClick={() => {
-              if (blocker !== null) finish({ blocker, until: effectiveUntil });
+              if (blocker !== null) finish({ blocker, until: effectiveUntil, continueWhenDone });
             }}
           >
             {gt({ context: "verb, block this thread on another" })`Block`}

@@ -3961,7 +3961,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           case "block": {
             const choice = await requestThreadBlock(threadRef);
             if (choice === null) return;
-            const result = await blockThread(threadRef, choice.blocker, choice.until);
+            const result = await blockThread(
+              threadRef,
+              choice.blocker,
+              choice.until,
+              choice.continueWhenDone,
+            );
             if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
               const error = squashAtomCommandFailure(result);
               toastManager.add(

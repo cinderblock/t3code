@@ -483,6 +483,13 @@ export function readEnvironmentSupportsBlocking(environmentId: EnvironmentId): b
   );
 }
 
+export function readEnvironmentContinuesBlocked(environmentId: EnvironmentId): boolean {
+  return (
+    appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId)?.environment.capabilities
+      .threadBlockContinue === true
+  );
+}
+
 export function readEnvironmentSupportsPriority(environmentId: EnvironmentId): boolean {
   return (
     appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId)?.environment.capabilities

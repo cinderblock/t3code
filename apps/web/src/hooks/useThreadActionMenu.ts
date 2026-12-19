@@ -328,7 +328,7 @@ export function useThreadActionMenu(input: {
           const choice = await requestThreadBlock(threadRef);
           if (choice === null) return;
           await reportFailure(m(msg("Failed to block thread")), () =>
-            blockThread(threadRef, choice.blocker, choice.until),
+            blockThread(threadRef, choice.blocker, choice.until, choice.continueWhenDone),
           );
           return;
         }

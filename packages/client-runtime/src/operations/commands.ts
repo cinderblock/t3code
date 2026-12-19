@@ -788,6 +788,7 @@ export interface BlockThreadInput extends ThreadCommandInput {
   /** A linked environment's id when the blocker lives there, as the blocked thread's server names it. */
   readonly blockerEnvironmentId?: EnvironmentId | undefined;
   readonly until: ThreadBlockUntil;
+  readonly continueWhenDone?: boolean | undefined;
 }
 export const blockThread = Effect.fn("EnvironmentCommands.blockThread")(function* (
   input: BlockThreadInput,
@@ -801,6 +802,7 @@ export const blockThread = Effect.fn("EnvironmentCommands.blockThread")(function
       ? {}
       : { blockerEnvironmentId: input.blockerEnvironmentId }),
     until: input.until,
+    ...(input.continueWhenDone === undefined ? {} : { continueWhenDone: input.continueWhenDone }),
   });
 });
 

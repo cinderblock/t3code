@@ -159,6 +159,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** Fork: a launch takes `priority` and `tags`. Older servers silently drop them. */
   threadLaunchOrganize: Schema.optionalKey(Schema.Boolean),
   threadBlocking: Schema.optionalKey(Schema.Boolean),
+  /** Fork: a released block tells the agent to continue. Older servers drop `continueWhenDone`. */
+  threadBlockContinue: Schema.optionalKey(Schema.Boolean),
   /** Fork: projects carry labels. Older servers silently drop `labels` on update. */
   projectLabels: Schema.optionalKey(Schema.Boolean),
   threadAutoSettleOptOut: Schema.optionalKey(Schema.Boolean),

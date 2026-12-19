@@ -1,4 +1,4 @@
-import { ThreadId } from "@t3tools/contracts";
+import { type OrchestrationV2ThreadBlock, ThreadId } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -14,6 +14,11 @@ export class PendingQueuedThreads extends Context.Service<
   PendingQueuedThreads,
   {
     readonly threadIds: Effect.Effect<ReadonlySet<ThreadId>, SqlError.SqlError>;
+    /** Whether `threadId` already holds a message that sends when `block` ends. */
+    readonly sendsWhenReleased: (
+      threadId: ThreadId,
+      block: Pick<OrchestrationV2ThreadBlock, "threadId" | "environmentId" | "until">,
+    ) => Effect.Effect<boolean, SqlError.SqlError>;
   }
 >()("t3/queue/PendingQueuedThreads") {}
 
@@ -24,7 +29,23 @@ export const make = Effect.gen(function* () {
     FROM fork_queued_messages
     WHERE status IN ('pending', 'sending')
   `.pipe(Effect.map((rows) => new Set(rows.map((row) => ThreadId.make(row.threadId)))));
-  return PendingQueuedThreads.of({ threadIds });
+  const sendsWhenReleased: PendingQueuedThreads["Service"]["sendsWhenReleased"] = Effect.fn(
+    "PendingQueuedThreads.sendsWhenReleased",
+  )(function* (threadId, block) {
+    const rows = yield* sql`
+      SELECT 1
+      FROM fork_queued_messages
+      WHERE thread_id = ${threadId}
+        AND status IN ('pending', 'sending')
+        AND json_extract(trigger_json, '$.type') = 'thread'
+        AND json_extract(trigger_json, '$.threadId') = ${block.threadId}
+        AND json_extract(trigger_json, '$.environmentId') IS ${block.environmentId ?? null}
+        AND json_extract(trigger_json, '$.until') = ${block.until}
+      LIMIT 1
+    `;
+    return rows.length > 0;
+  });
+  return PendingQueuedThreads.of({ threadIds, sendsWhenReleased });
 });
 
 export const layer = Layer.effect(PendingQueuedThreads, make);

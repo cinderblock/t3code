@@ -36,6 +36,7 @@ import {
 import { useEnvironmentsWithScope } from "../../state/session";
 import { requestThreadBlock } from "../BlockThreadDialog";
 import { LabelsEditor, useProjectGroupLabels } from "../LabelsEditor";
+import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import {
@@ -420,7 +421,12 @@ export function ThreadDetailsOrganize(props: {
                       if (choice === null) return;
                       reportFailure(
                         gt`Failed to block thread`,
-                        await blockThread(ref, choice.blocker, choice.until),
+                        await blockThread(
+                          ref,
+                          choice.blocker,
+                          choice.until,
+                          choice.continueWhenDone,
+                        ),
                       );
                     })
                   }
@@ -436,6 +442,28 @@ export function ThreadDetailsOrganize(props: {
                 </ThreadDetailsControl>
               </li>
             )}
+            {activeBlock && capabilities?.threadBlockContinue === true ? (
+              <li>
+                <label
+                  className={`flex h-8 cursor-pointer items-center justify-between text-xs text-muted-foreground ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS}`}
+                >
+                  <T>Then tell the agent to continue</T>
+                  <Switch
+                    size="sm"
+                    checked={activeBlock.continueWhenDone !== false}
+                    disabled={!canOperate}
+                    onCheckedChange={(checked) =>
+                      void blockThread(
+                        ref,
+                        scopeBlockerRef(props.environmentId, activeBlock),
+                        activeBlock.until,
+                        checked,
+                      ).then((result) => reportFailure(gt`Failed to block thread`, result))
+                    }
+                  />
+                </label>
+              </li>
+            ) : null}
             {blocking.map((other) => (
               <RelatedThreadRow
                 key={other.id}

@@ -569,6 +569,9 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
               blockerThreadId: input.blockerThreadId,
               ...(blockerEnvironmentId === undefined ? {} : { blockerEnvironmentId }),
               until: input.until,
+              ...(input.continueWhenDone === undefined
+                ? {}
+                : { continueWhenDone: input.continueWhenDone }),
             };
           }
           break;
