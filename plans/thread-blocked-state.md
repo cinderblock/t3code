@@ -92,7 +92,7 @@ thread waiting on another thread had no way to say so.
 - [ ] Mobile: setting a block
 - [x] User docs
 - [x] Typecheck and tests (server, web, mobile, contracts, client-runtime)
-- [x] Continue message on release (2026-12-18, branch `feature/unblock-continue`), walked through
+- [x] Continue message on release (2026-12-18, `251072350da`, on `master`), walked through
       in a headless browser with the Replay provider: block, switch off and on, settle, agent continues.
 - [ ] Evals for the changed tool text (no `ANTHROPIC_API_KEY` in a repo `.env` on this machine)
 - [ ] Integrated pass in a real client (needs the user's go-ahead)
