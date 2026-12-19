@@ -1,5 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import * as NodePath from "@effect/platform-node/NodePath";
 import { describe, it, assert } from "@effect/vitest";
 import {
   ProviderDriverKind,
@@ -398,7 +399,14 @@ describe("providerMaintenanceRunner", () => {
           ),
       };
       const runner = yield* makeTestRunner(registry);
-      const sweep = ProviderAutoUpdate.sweep(registry.getProviders, new Map()).pipe(
+      const fileSystem = yield* FileSystem.FileSystem;
+      const stateFile = `${yield* fileSystem.makeTempDirectoryScoped()}/provider-auto-update.json`;
+      // Every sweep reads what the last one saved, as if the server had restarted in between.
+      const sweep = Effect.gen(function* () {
+        const { seen, save } = yield* ProviderAutoUpdate.openSeenReleases(stateFile);
+        yield* ProviderAutoUpdate.sweep(registry.getProviders, seen);
+        yield* save;
+      }).pipe(
         Effect.provideService(ProviderRegistry.ProviderRegistry, registry),
         Effect.provideService(ProviderMaintenanceRunner.ProviderMaintenanceRunner, runner),
       );
@@ -492,6 +500,8 @@ describe("providerMaintenanceRunner", () => {
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
+          NodeFileSystem.layer,
+          NodePath.layer,
           SqlitePersistence.layerMemory,
           Settings.ServerSettingsService.layerTest(),
           ProviderInstallationGate.layer,

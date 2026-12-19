@@ -75,6 +75,9 @@ allowlist, Windows-only failures).
      old version until they end. New sessions wait for the install with every provider.
    - Work on other T3 servers on the machine no longer blocks an update. This server still
      publishes its own work lease, so a stock T3 server here keeps waiting for us.
+   - The one-day wait and the retry count are saved in `<stateDir>/provider-auto-update.json`
+     (user, 2026-12-18). Upstream keeps them in memory, so a server restarted daily would never
+     install anything. A release that failed twice now stays skipped across restarts too.
 
 ## Progress
 
@@ -112,6 +115,9 @@ allowlist, Windows-only failures).
       chart is now the display, one per limit length, full width, with the readings as its legend.
       Only limits without recorded history keep a bar. The on-click/always setting is gone.
 - [x] Auto-updaters merged into one (Decisions 1)
+- [x] Charts and the updater live on Noook: the watcher relaunched it, backend up 2026-12-18 5:08 PM PST
+      (`C:\temp\t3runs\20261218-170141`)
+- [x] Release wait survives restarts (Decisions 1)
 
 ## Things not to do
 
