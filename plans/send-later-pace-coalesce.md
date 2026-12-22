@@ -40,7 +40,8 @@
 ## Progress
 
 - [x] Code, tests, user docs
-- [ ] Merge to master, push, relaunch when idle
+- [x] Merge to master and push
+- [ ] Relaunch when idle (`C:\temp\t3runs\restart-when-idle.log`)
 
 ## Open questions
 
