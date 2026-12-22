@@ -49,9 +49,12 @@ Findings apply: lockfile, i18n scripts, Windows-only failures).
       failures all fail on old `master` or upstream too (ISSUES.md)
 - [x] Desktop build; built server boots on empty data; web app pairs and loads in headless Chrome
 - [x] Merge commit `a5004d57323`, plus the test-driven fixes after it
-- [ ] Fast-forward `master`, `check:changed`, push
-- [ ] Noook idle watcher; Quasar picks up the push
-- [ ] Remove the worktrees and their sentinel checkouts
+- [x] `check:changed` (on sentinel, against `0fe052f778b`): every step passes except the tests, killed
+      at its 900 s limit as in past merges; the suites ran separately
+- [x] Pushed `master` at `5a24b64d25d`, 2026-12-21 8:24 PM PST
+- [x] Merge worktrees and sentinel checkouts removed
+- [ ] Noook relaunch: idle watcher started 8:24 PM PST, pid 24252
+- [ ] Quasar relaunch: hourly update task, started early through its fork thread
 
 ## Things not to do
 
