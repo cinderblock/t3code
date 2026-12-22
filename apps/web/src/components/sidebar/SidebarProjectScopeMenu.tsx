@@ -5,7 +5,7 @@ import type {
   EnvironmentMachineKind,
   ResolvedKeybindingsConfig,
 } from "@t3tools/contracts";
-import { T, useGT, Var } from "gt-react";
+import { part, plural, T, useGT, Var } from "gt-react";
 import {
   CheckIcon,
   EyeOffIcon,
@@ -29,6 +29,7 @@ import { shortcutLabelForCommand } from "~/keybindings";
 import { cn, isMacPlatform } from "~/lib/utils";
 import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
 import { textDirection } from "~/textDirection";
+import { SidebarEnvironmentFilter } from "./SidebarEnvironmentFilter";
 import { ProjectHideButton, ProjectRowActions } from "../ProjectComboboxRow";
 import { ProjectEnvironmentBadge } from "../ProjectEnvironmentBadge";
 import { ProjectFavicon } from "../ProjectFavicon";
@@ -73,14 +74,15 @@ function ProjectScopeRowIcon(props: {
 }
 
 export interface SidebarProjectScopeMenuProps {
+  readonly environments: readonly { environmentId: EnvironmentId; label: string }[];
+  readonly excludedEnvironmentIds: ReadonlySet<EnvironmentId>;
+  readonly onChangeEnvironmentFilter: (next: ReadonlySet<EnvironmentId>) => void;
   readonly scopeGroups: readonly SidebarProjectSnapshot[];
   readonly scopedProjectGroups: readonly SidebarProjectSnapshot[];
   readonly projectScopeKeys: readonly string[];
   /** Projects hidden from "all projects". Empty while a project scope is chosen. */
   readonly hiddenProjectScopeKeys: readonly string[];
   readonly hiddenProjectGroups: readonly SidebarProjectSnapshot[];
-  /** Hosts the host filter hides: projects that live only on them leave the menu. */
-  readonly hiddenEnvironmentIds: ReadonlySet<string>;
   readonly showProjectEnvironments: boolean;
   readonly primaryEnvironmentId: EnvironmentId | null;
   readonly environmentMachineById: ReadonlyMap<EnvironmentId, EnvironmentMachineKind>;
@@ -99,12 +101,14 @@ export interface SidebarProjectScopeMenuProps {
  * list work out of `Sidebar` so opening or filtering never re-renders thread rows.
  */
 export function SidebarProjectScopeMenu({
+  environments,
+  excludedEnvironmentIds,
+  onChangeEnvironmentFilter,
   scopeGroups,
   scopedProjectGroups,
   projectScopeKeys,
   hiddenProjectScopeKeys,
   hiddenProjectGroups,
-  hiddenEnvironmentIds,
   showProjectEnvironments,
   primaryEnvironmentId,
   environmentMachineById,
@@ -117,6 +121,31 @@ export function SidebarProjectScopeMenu({
   onOpenAddProject,
 }: SidebarProjectScopeMenuProps) {
   const gt = useGT();
+  const selected = environments.filter(
+    (environment) => !excludedEnvironmentIds.has(environment.environmentId),
+  );
+  const filtered = selected.length < environments.length;
+  const showEnvironmentFilter = environments.length > 1 || filtered;
+  const environmentLabel = !filtered
+    ? gt`All environments`
+    : selected.length === 0
+      ? gt`No environments`
+      : selected.length === 1
+        ? selected[0]!.label
+        : gt`${plural(
+            { count: selected.length },
+            {
+              one: part`${{ count: selected.length }} environments`,
+              other: part`${{ count: selected.length }} environments`,
+            },
+          )}`;
+
+  const projectLabel =
+    scopedProjectGroups.length > 0
+      ? gt`Projects: ${{ projects: scopedProjectGroups.map((project) => project.displayName).join(", ") }}`
+      : hiddenProjectGroups.length > 0
+        ? gt`Filter threads by project: hiding ${{ projects: hiddenProjectGroups.map((project) => project.displayName).join(", ") }}`
+        : gt`Projects`;
   const [menuState, dispatchMenu] = useReducer(reduceSidebarProjectScopeMenuState, {
     open: false,
     query: "",
@@ -131,23 +160,10 @@ export function SidebarProjectScopeMenu({
 
   // Keeping string keys available while closed lets Base UI track selectedIndex before open
   // without allocating row maps or search sets.
-  // Projects that live only on hidden hosts leave the menu, except chosen and hidden ones:
-  // the combobox value must stay among its items.
-  const listedGroups =
-    hiddenEnvironmentIds.size === 0
-      ? scopeGroups
-      : scopeGroups.filter(
-          (project) =>
-            projectScopeKeys.includes(project.projectKey) ||
-            hiddenProjectScopeKeys.includes(project.projectKey) ||
-            project.memberProjectRefs.some(
-              (projectRef) => !hiddenEnvironmentIds.has(projectRef.environmentId),
-            ),
-        );
   const baseKeys: readonly string[] = [
     ADD_PROJECT_SCOPE_ITEM_VALUE,
     ALL_PROJECTS_SCOPE_VALUE,
-    ...listedGroups.map((project) => project.projectKey),
+    ...scopeGroups.map((project) => project.projectKey),
   ];
   const projectGroupByScopeKey: ReadonlyMap<string, SidebarProjectSnapshot> = hasPopupContent
     ? new Map(scopeGroups.map((project) => [project.projectKey, project] as const))
@@ -280,17 +296,9 @@ export function SidebarProjectScopeMenu({
         render={
           <SidebarHeaderIconButton
             label={
-              scopedProjectGroups.length > 0
-                ? gt`Projects: ${{
-                    projects: scopedProjectGroups.map((project) => project.displayName).join(", "),
-                  }}`
-                : hiddenProjectGroups.length > 0
-                  ? gt`Filter threads by project: hiding ${{
-                      projects: hiddenProjectGroups
-                        .map((project) => project.displayName)
-                        .join(", "),
-                    }}`
-                  : gt`Projects`
+              filtered
+                ? gt`${{ projects: projectLabel }} · ${{ environments: environmentLabel }}`
+                : projectLabel
             }
           />
         }
@@ -335,11 +343,18 @@ export function SidebarProjectScopeMenu({
             </span>
           </span>
         ) : (
-          <FolderIcon className="size-4" />
+          <ListFilterIcon className="size-4" />
         )}
+        {filtered ? (
+          <span
+            aria-hidden
+            className="absolute top-1 right-1 size-1.5 rounded-full bg-warning ring-2 ring-sidebar"
+          />
+        ) : null}
       </ComboboxTrigger>
       {/* Refocusing the trigger after a pointer close shows its focus ring and opens its tooltip. */}
       <ComboboxPopup
+        maxHeight={showEnvironmentFilter ? "available" : "default"}
         aria-label={gt`Projects`}
         align="start"
         collisionAvoidance={{ side: "flip", align: "shift" }}
@@ -417,7 +432,9 @@ export function SidebarProjectScopeMenu({
                   value={key}
                 >
                   <FolderPlusIcon className="size-4 shrink-0" />
-                  <span className="min-w-0 truncate text-sm">{label}</span>
+                  <span dir="auto" className="min-w-0 truncate text-sm">
+                    {label}
+                  </span>
                   {/* Keeps "Add project" as tall as the project rows. */}
                   <span className="ml-auto size-7 shrink-0 sm:size-6" />
                 </ComboboxItem>
@@ -519,6 +536,17 @@ export function SidebarProjectScopeMenu({
             <Var>{isMacPlatform(navigator.platform) ? "Option" : "Alt"}</Var>-click to hide one
           </T>
         </p>
+        {showEnvironmentFilter ? (
+          <SidebarEnvironmentFilter
+            label={environmentLabel}
+            selectedCount={selected.length}
+            environments={environments}
+            excludedEnvironmentIds={excludedEnvironmentIds}
+            machineByEnvironmentId={environmentMachineById}
+            primaryEnvironmentId={primaryEnvironmentId}
+            onChange={onChangeEnvironmentFilter}
+          />
+        ) : null}
       </ComboboxPopup>
     </Combobox>
   );

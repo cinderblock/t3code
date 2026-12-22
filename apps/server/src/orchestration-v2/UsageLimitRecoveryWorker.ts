@@ -89,7 +89,7 @@ const makeSweep = Effect.gen(function* () {
   const refreshRequestedAt = new Map<string, number>();
   const refreshing = new Set<string>();
   yield* forkParked(
-    Stream.runForEach(orchestrator.streamDomainEvents, (event) =>
+    Stream.runForEach(orchestrator.streamReactorEvents("withTurnItems"), (event) =>
       affectsLimitRecovery(event) ? due.invalidate : Effect.void,
     ),
   );

@@ -1,4 +1,4 @@
-import { ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -9,12 +9,9 @@ import {
   type PersistedUiState,
   persistState,
   reorderProjects,
-  setSidebarEnvironmentHidden,
   setSidebarProjectHidden,
   setSidebarProjectScopeKeys,
-  showAllSidebarEnvironments,
   showAllSidebarProjects,
-  soloSidebarEnvironment,
   type UiState,
 } from "./uiStateStore";
 
@@ -24,7 +21,7 @@ function makeUiState(overrides: Partial<UiState> = {}): UiState {
     projectOrder: [],
     sidebarProjectScopeKeys: [],
     sidebarHiddenProjectScopeKeys: [],
-    sidebarHiddenEnvironmentIds: [],
+    sidebarExcludedEnvironmentIds: [],
     threadLastVisitedAtById: {},
     defaultAdvertisedEndpointKey: null,
     pullRequestMergeMethod: "merge",
@@ -71,52 +68,6 @@ describe("uiStateStore pure functions", () => {
     expect(next.projectOrder).toEqual(["local:b", "local:c", "local:a", "remote:a"]);
   });
 
-  it("hides and shows sidebar environments without duplicating ids", () => {
-    const hidden = setSidebarEnvironmentHidden(makeUiState(), "env-b", true);
-
-    expect(hidden.sidebarHiddenEnvironmentIds).toEqual(["env-b"]);
-    expect(setSidebarEnvironmentHidden(hidden, "env-b", true)).toBe(hidden);
-    expect(setSidebarEnvironmentHidden(hidden, "", true)).toBe(hidden);
-    expect(setSidebarEnvironmentHidden(hidden, "env-a", false)).toBe(hidden);
-    expect(setSidebarEnvironmentHidden(hidden, "env-a", true).sidebarHiddenEnvironmentIds).toEqual([
-      "env-b",
-      "env-a",
-    ]);
-    expect(setSidebarEnvironmentHidden(hidden, "env-b", false).sidebarHiddenEnvironmentIds).toEqual(
-      [],
-    );
-  });
-
-  it("shows all sidebar environments in one step", () => {
-    const hidden = setSidebarEnvironmentHidden(
-      setSidebarEnvironmentHidden(makeUiState(), "env-a", true),
-      "env-b",
-      true,
-    );
-
-    const visible = makeUiState();
-
-    expect(showAllSidebarEnvironments(hidden).sidebarHiddenEnvironmentIds).toEqual([]);
-    expect(showAllSidebarEnvironments(visible)).toBe(visible);
-  });
-
-  it("solos an environment by hiding every other catalog host, and un-solos on repeat", () => {
-    const catalog = ["env-a", "env-b", "env-c"];
-    const state = setSidebarEnvironmentHidden(makeUiState(), "env-stale", true);
-
-    const solo = soloSidebarEnvironment(state, "env-b", catalog);
-    expect(solo.sidebarHiddenEnvironmentIds).toEqual(["env-a", "env-c"]);
-
-    const switched = soloSidebarEnvironment(solo, "env-c", catalog);
-    expect(switched.sidebarHiddenEnvironmentIds).toEqual(["env-a", "env-b"]);
-
-    expect(soloSidebarEnvironment(switched, "env-c", catalog).sidebarHiddenEnvironmentIds).toEqual(
-      [],
-    );
-    expect(soloSidebarEnvironment(state, "env-missing", catalog)).toBe(state);
-    expect(soloSidebarEnvironment(state, "", catalog)).toBe(state);
-  });
-
   it("never lets a project be both chosen and hidden", () => {
     const chosen = setSidebarProjectScopeKeys(makeUiState(), ["a", "b"]);
 
@@ -150,6 +101,7 @@ describe("uiStateStore pure functions", () => {
 describe("parsePersistedState", () => {
   it("hydrates raw UI-owned state without server entities", () => {
     const parsed = parsePersistedState({
+      sidebarExcludedEnvironmentIds: ["studio", "", " ", "offline-host", "studio"],
       projectExpandedById: {
         logical: false,
         invalid: "no" as unknown as boolean,
@@ -173,7 +125,7 @@ describe("parsePersistedState", () => {
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
       sidebarProjectScopeKeys: [],
       sidebarHiddenProjectScopeKeys: [],
-      sidebarHiddenEnvironmentIds: [],
+      sidebarExcludedEnvironmentIds: ["studio", "offline-host"],
       pullRequestMergeMethod: "merge",
     });
   });
@@ -248,6 +200,7 @@ describe("uiStateStore persistence", () => {
 
   it("persists raw UI preferences including thread visit markers", () => {
     const state = makeUiState({
+      sidebarExcludedEnvironmentIds: [EnvironmentId.make("studio")],
       projectExpandedById: {
         logical: false,
       },
@@ -275,7 +228,7 @@ describe("uiStateStore persistence", () => {
       sidebarProjectScopeKeys: [],
       sidebarProjectScopeKey: null,
       sidebarHiddenProjectScopeKeys: [],
-      sidebarHiddenEnvironmentIds: [],
+      sidebarExcludedEnvironmentIds: ["studio"],
       pullRequestMergeMethod: "merge",
     });
     expect(parsePersistedState(persisted)).toEqual({
@@ -283,20 +236,14 @@ describe("uiStateStore persistence", () => {
     });
   });
 
-  it("restores hidden sidebar environments across reloads and drops junk entries", () => {
-    persistState(makeUiState({ sidebarHiddenEnvironmentIds: ["env-b", "env-c"] }));
+  it("carries over the host filter saved under its earlier name, unless a newer one exists", () => {
+    const legacy = { sidebarHiddenEnvironmentIds: ["env-b", "", "env-b"] };
 
-    const persisted = JSON.parse(
-      localStorageStub.getItem(PERSISTED_STATE_KEY) ?? "{}",
-    ) as PersistedUiState;
-
-    expect(parsePersistedState(persisted).sidebarHiddenEnvironmentIds).toEqual(["env-b", "env-c"]);
+    expect(parsePersistedState(legacy).sidebarExcludedEnvironmentIds).toEqual(["env-b"]);
     expect(
-      parsePersistedState({
-        sidebarHiddenEnvironmentIds: ["env-b", "", "env-b", 7 as unknown as string],
-      }).sidebarHiddenEnvironmentIds,
-    ).toEqual(["env-b"]);
-    expect(parsePersistedState({}).sidebarHiddenEnvironmentIds).toEqual([]);
+      parsePersistedState({ ...legacy, sidebarExcludedEnvironmentIds: [] })
+        .sidebarExcludedEnvironmentIds,
+    ).toEqual([]);
   });
 
   it("restores hidden sidebar projects across reloads", () => {

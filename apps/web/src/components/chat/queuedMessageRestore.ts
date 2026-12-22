@@ -12,7 +12,7 @@ import {
   type ComposerThreadTarget,
   type DraftThreadEnvMode,
 } from "../../composerDraftStore";
-import { producerIdFromComposerContextId } from "../../lib/composerContextReferences";
+import { producerIdFromComposerContextId } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import {
   asKnownContextRecord,
   previewAnnotationFromRecord,

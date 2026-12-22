@@ -1,3 +1,4 @@
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { Link } from "@tanstack/react-router";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { CircleCheckIcon } from "lucide-react";
@@ -9,11 +10,7 @@ import { useNowMinute } from "../../hooks/useNowMinute";
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { useDelegatedUnderParent, useProjects, useQuietThreadShells } from "../../state/entities";
 import { useLabelChoices } from "../../threadFocus";
-import {
-  formatElapsedDurationLabel,
-  formatRelativeTimeLabel,
-  formatUpcomingTimestamp,
-} from "../../timestampFormat";
+import { formatElapsedDurationLabel, formatUpcomingTimestamp } from "../../timestampFormat";
 import { useUiStateStore } from "../../uiStateStore";
 import { Badge } from "../ui/badge";
 import { SidebarInset } from "../ui/sidebar";
@@ -71,7 +68,7 @@ function entryTime(
         msg`until ${{ time: formatUpcomingTimestamp(entry.since, timestampFormat, nowMs) }}`,
       );
     default:
-      return formatRelativeTimeLabel(entry.since, nowMs);
+      return formatRelativeTimeLabel(entry.since, resolve, nowMs);
   }
 }
 

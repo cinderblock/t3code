@@ -96,6 +96,7 @@ interface SerializedFile {
 
 interface SerializedCache {
   readonly grokTurnFallback?: boolean;
+  readonly piCacheWrite1h?: boolean;
   readonly version: number;
   readonly models: readonly string[];
   readonly sessions: readonly string[];
@@ -200,6 +201,7 @@ export function makeScanCacheWriter(): (
       ...extra,
       version: USAGE_SCAN_CACHE_VERSION,
       grokTurnFallback: true,
+      piCacheWrite1h: true,
       models: tables.models,
       sessions: tables.sessions,
       cwds: tables.cwds,
@@ -432,11 +434,12 @@ export function decodeScanCache(
     }
     // Keep history for deleted rollouts, but re-parse incompatible reducer state: v13-v15 Codex,
     // v17/v18/v21 and `grokTurnFallback` Grok, v19 Claude thinking tokens, v22 Claude and Codex
-    // working directories. The fork's own v19 had working directories without thinking tokens,
-    // so neither v19 layout is trusted.
+    // working directories, `piCacheWrite1h` Pi one-hour cache writes. The fork's own v19 had
+    // working directories without thinking tokens, so neither v19 layout is trusted.
     const legacy =
       ((entry.p === "claude" || entry.p === "codex") && version < 22) ||
       (entry.p === "grok" && (version < 21 || root.grokTurnFallback !== true)) ||
+      (entry.p === "pi" && root.piCacheWrite1h !== true) ||
       (format.state !== undefined && version < 6);
     // A corrupt state disqualifies the entry: resuming with it would attach
     // appended usage to the wrong model or replay fork-copied history.

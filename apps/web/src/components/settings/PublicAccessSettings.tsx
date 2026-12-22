@@ -61,17 +61,17 @@ export function PublicAccessSettings({
   const run = async (key: string, action: () => Promise<unknown>, fallback: string) => {
     setBusy(key);
     setError(null);
+    let done = false;
     try {
       await action();
-      return true;
+      done = true;
     } catch (cause) {
       if (!isPasskeyPromptDismissed(cause)) {
         setError(errorMessage(cause, fallback));
       }
-      return false;
-    } finally {
-      setBusy(null);
     }
+    setBusy(null);
+    return done;
   };
 
   const saveConfig = (next: AuthPublicAccessConfig, key: string) =>

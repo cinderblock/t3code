@@ -1,10 +1,11 @@
 import { Debouncer } from "@tanstack/react-pacer";
-import { PullRequestMergeMethod } from "@t3tools/contracts";
+import { EnvironmentId, PullRequestMergeMethod } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
 import { normalizeProjectPathForComparison } from "@t3tools/client-runtime/state/projects";
 
 export const PERSISTED_STATE_KEY = "t3code:ui-state:v1";
+const isEnvironmentId = Schema.is(EnvironmentId);
 const LEGACY_PERSISTED_STATE_KEYS = [
   "t3code:renderer-state:v8",
   "t3code:renderer-state:v7",
@@ -27,9 +28,11 @@ export interface PersistedUiState {
   projectOrderCwds?: string[];
   defaultAdvertisedEndpointKey?: string | null;
   sidebarProjectScopeKey?: string | null;
+  /** The fork's earlier name for `sidebarExcludedEnvironmentIds`; read once to carry it over. */
   sidebarHiddenEnvironmentIds?: string[];
   sidebarProjectScopeKeys?: string[];
   sidebarHiddenProjectScopeKeys?: string[];
+  sidebarExcludedEnvironmentIds?: string[];
   pullRequestMergeMethod?: string;
 }
 
@@ -40,11 +43,9 @@ export interface UiProjectState {
   // Project scope keys the sidebar hides. Never overlaps sidebarProjectScopeKeys:
   // choosing a project unhides it, and hiding one drops it from the choice.
   sidebarHiddenProjectScopeKeys: string[];
-  // Environments whose threads the sidebar list hides. A hide-list rather
-  // than a show-list so a newly connected host is visible by default and
-  // "All" is a plain reset. Ids that leave the catalog are ignored, not
-  // pruned, so a host that reconnects later comes back with its preference.
-  sidebarHiddenEnvironmentIds: string[];
+  // Hosts whose threads the sidebar hides, set by the host row and the project menu. A
+  // hide-list, so a newly connected host shows by default.
+  sidebarExcludedEnvironmentIds: EnvironmentId[];
 }
 
 export interface UiThreadState {
@@ -67,7 +68,7 @@ const initialState: UiState = {
   projectOrder: [],
   sidebarProjectScopeKeys: [],
   sidebarHiddenProjectScopeKeys: [],
-  sidebarHiddenEnvironmentIds: [],
+  sidebarExcludedEnvironmentIds: [],
   threadLastVisitedAtById: {},
   defaultAdvertisedEndpointKey: null,
   pullRequestMergeMethod: "merge",
@@ -153,11 +154,13 @@ export function parsePersistedState(parsed: PersistedUiState): UiState {
     projectOrder,
     threadLastVisitedAtById: sanitizeTimestampRecord(parsed.threadLastVisitedAtById),
     defaultAdvertisedEndpointKey: sanitizeOptionalKey(parsed.defaultAdvertisedEndpointKey),
+    sidebarExcludedEnvironmentIds: sanitizeStringArray(
+      parsed.sidebarExcludedEnvironmentIds ?? parsed.sidebarHiddenEnvironmentIds,
+    ).filter(isEnvironmentId),
     sidebarProjectScopeKeys: sanitizeStringArray(
       parsed.sidebarProjectScopeKeys ?? [parsed.sidebarProjectScopeKey],
     ),
     sidebarHiddenProjectScopeKeys: sanitizeStringArray(parsed.sidebarHiddenProjectScopeKeys),
-    sidebarHiddenEnvironmentIds: sanitizeStringArray(parsed.sidebarHiddenEnvironmentIds),
     pullRequestMergeMethod: isPullRequestMergeMethod(parsed.pullRequestMergeMethod)
       ? parsed.pullRequestMergeMethod
       : initialState.pullRequestMergeMethod,
@@ -207,13 +210,13 @@ export function persistState(state: UiState): boolean {
         threadLastVisitedAtById: state.threadLastVisitedAtById,
         defaultAdvertisedEndpointKey: state.defaultAdvertisedEndpointKey,
         sidebarProjectScopeKeys: state.sidebarProjectScopeKeys,
+        sidebarExcludedEnvironmentIds: state.sidebarExcludedEnvironmentIds,
         // Older clients read only this field.
         sidebarProjectScopeKey:
           state.sidebarProjectScopeKeys.length === 1
             ? (state.sidebarProjectScopeKeys[0] ?? null)
             : null,
         sidebarHiddenProjectScopeKeys: state.sidebarHiddenProjectScopeKeys,
-        sidebarHiddenEnvironmentIds: state.sidebarHiddenEnvironmentIds,
         pullRequestMergeMethod: state.pullRequestMergeMethod,
       } satisfies PersistedUiState),
     );
@@ -339,53 +342,6 @@ export function showAllSidebarProjects(state: UiState): UiState {
     : { ...state, sidebarProjectScopeKeys: [], sidebarHiddenProjectScopeKeys: [] };
 }
 
-export function setSidebarEnvironmentHidden(
-  state: UiState,
-  environmentId: string,
-  hidden: boolean,
-): UiState {
-  if (environmentId.length === 0) {
-    return state;
-  }
-  const currentlyHidden = state.sidebarHiddenEnvironmentIds.includes(environmentId);
-  if (currentlyHidden === hidden) {
-    return state;
-  }
-  return {
-    ...state,
-    sidebarHiddenEnvironmentIds: hidden
-      ? [...state.sidebarHiddenEnvironmentIds, environmentId]
-      : state.sidebarHiddenEnvironmentIds.filter((id) => id !== environmentId),
-  };
-}
-
-export function showAllSidebarEnvironments(state: UiState): UiState {
-  return state.sidebarHiddenEnvironmentIds.length === 0
-    ? state
-    : { ...state, sidebarHiddenEnvironmentIds: [] };
-}
-
-/**
- * Solo: show only `environmentId` by hiding every other catalog host. Soloing
- * the host that is already the only visible one restores all hosts, so the
- * gesture is its own undo. Ids outside the catalog are dropped from the
- * hide-list as a side effect, which is harmless: they never hid anything.
- */
-export function soloSidebarEnvironment(
-  state: UiState,
-  environmentId: string,
-  environmentIds: readonly string[],
-): UiState {
-  if (environmentId.length === 0 || !environmentIds.includes(environmentId)) {
-    return state;
-  }
-  const others = environmentIds.filter((id) => id !== environmentId);
-  const alreadySolo =
-    others.length === state.sidebarHiddenEnvironmentIds.length &&
-    others.every((id) => state.sidebarHiddenEnvironmentIds.includes(id));
-  return { ...state, sidebarHiddenEnvironmentIds: alreadySolo ? [] : others };
-}
-
 function setPullRequestMergeMethod(state: UiState, method: PullRequestMergeMethod): UiState {
   return state.pullRequestMergeMethod === method
     ? state
@@ -466,9 +422,6 @@ interface UiStateStore extends UiState {
   setSidebarProjectScopeKeys: (projectKeys: readonly string[]) => void;
   setSidebarProjectHidden: (projectKey: string, hidden: boolean) => void;
   showAllSidebarProjects: () => void;
-  setSidebarEnvironmentHidden: (environmentId: string, hidden: boolean) => void;
-  showAllSidebarEnvironments: () => void;
-  soloSidebarEnvironment: (environmentId: string, environmentIds: readonly string[]) => void;
   setPullRequestMergeMethod: (method: PullRequestMergeMethod) => void;
   setProjectExpanded: (projectIds: string | readonly string[], expanded: boolean) => void;
   reorderProjects: (groups: readonly ProjectOrderGroup[], from: number, to: number) => void;
@@ -528,11 +481,6 @@ export const useUiStateStore = create<UiStateStore>((set) => ({
   setSidebarProjectHidden: (projectKey, hidden) =>
     set((state) => setSidebarProjectHidden(state, projectKey, hidden)),
   showAllSidebarProjects: () => set((state) => showAllSidebarProjects(state)),
-  setSidebarEnvironmentHidden: (environmentId, hidden) =>
-    set((state) => setSidebarEnvironmentHidden(state, environmentId, hidden)),
-  showAllSidebarEnvironments: () => set((state) => showAllSidebarEnvironments(state)),
-  soloSidebarEnvironment: (environmentId, environmentIds) =>
-    set((state) => soloSidebarEnvironment(state, environmentId, environmentIds)),
   setPullRequestMergeMethod: (method) => set((state) => setPullRequestMergeMethod(state, method)),
   setProjectExpanded: (projectIds, expanded) =>
     set((state) => setProjectExpanded(state, projectIds, expanded)),
@@ -548,6 +496,12 @@ useUiStateStore.subscribe((state, previous) => {
   }
   if (state.projectOrder !== previous.projectOrder) {
     pendingPreferences.projectOrder = state.projectOrder;
+  }
+  if (state.sidebarExcludedEnvironmentIds !== previous.sidebarExcludedEnvironmentIds) {
+    pendingPreferences.sidebarExcludedEnvironmentIds = state.sidebarExcludedEnvironmentIds;
+  }
+  if (state.sidebarHiddenProjectScopeKeys !== previous.sidebarHiddenProjectScopeKeys) {
+    pendingPreferences.sidebarHiddenProjectScopeKeys = state.sidebarHiddenProjectScopeKeys;
   }
   if (state.sidebarProjectScopeKeys !== previous.sidebarProjectScopeKeys) {
     pendingPreferences.sidebarProjectScopeKeys = state.sidebarProjectScopeKeys;

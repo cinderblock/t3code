@@ -312,9 +312,9 @@ function listedDraftComposer(draftId: string | null): ComposerThreadDraftState |
  */
 export function useSidebarDrafts(
   scopedProjectKeys: ReadonlySet<string> | null,
-  hiddenEnvironmentIds: ReadonlySet<string>,
   routeDraftId: string | null,
   terminalLabels: ReadonlyMap<string, string>,
+  excludedEnvironmentIds?: ReadonlySet<string>,
 ): { draftIds: readonly DraftId[]; routeDraftComposer: ComposerThreadDraftState | null } {
   const [frozenRoute, setFrozenRoute] = useState<{
     routeDraftId: string | null;
@@ -330,14 +330,14 @@ export function useSidebarDrafts(
     useShallow((store) => {
       const listed: [string, DraftSessionState][] = [];
       for (const [draftKey, session] of Object.entries(store.draftThreadsByThreadKey)) {
-        if (session.promotedTo != null) continue;
+        if (session.promotedTo != null || excludedEnvironmentIds?.has(session.environmentId))
+          continue;
         if (
           scopedProjectKeys !== null &&
           !scopedProjectKeys.has(`${session.environmentId}:${session.projectId}`)
         ) {
           continue;
         }
-        if (hiddenEnvironmentIds.has(session.environmentId)) continue;
         // Composer edits stay frozen while open; terminals and pending keys come and go live.
         const isListed =
           pendingOwners.has(draftKey) ||

@@ -57,9 +57,11 @@ import { subscribeTabSplitLayout } from "./navigation/splitView.ts";
 import type { RootRoutes, TabRoutes, TabStackRoutes, UsageRoutes } from "./routes.ts";
 import { beginNewChat, restoreUnsentNewChats } from "./state/newChat.ts";
 import { preferencesAtom, preferencesLoadedAtom } from "./state/preferences.ts";
+import { installIdleThreadPages } from "./state/threads.ts";
 import { installActiveTimeTracking, noteActiveTimeInput } from "./state/activeTime.ts";
 import { appAtomRegistry } from "./state/registry.ts";
 import { workspaceConnections } from "./state/threadList.ts";
+import { installMovedThreadDrafts } from "./state/threadRun.ts";
 import { onAppStateChange } from "./platform/deviceSignals.ts";
 import { flushComposerDrafts } from "./state/composerDrafts.ts";
 import { useAppearanceTypography } from "./ui/fonts.ts";
@@ -176,8 +178,12 @@ export function App() {
     const stopSplitSync = subscribeTabSplitLayout(syncComposeTabVisibility);
     const stopAgentRowLayout = installAgentThreadRowLayout();
     const stopActiveTime = installActiveTimeTracking();
+    const stopMovedThreadDrafts = installMovedThreadDrafts();
+    const stopIdleThreadPages = installIdleThreadPages();
     return () => {
       stopActiveTime();
+      stopMovedThreadDrafts();
+      stopIdleThreadPages();
       stopDraftFlush();
       stopAgentRowLayout();
       stopShortcuts();

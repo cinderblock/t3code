@@ -50,7 +50,7 @@ import { buildMessageContext, responseContextReference } from "../../lib/compose
 import {
   collectInlineContextIds,
   formatInlineContextReference,
-} from "../../lib/composerContextReferences";
+} from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { DEFAULT_INTERACTION_MODE } from "../../types";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { readThreadShell } from "../../state/entities";
@@ -69,8 +69,11 @@ import {
 } from "../ChatView.logic";
 import { toastManager, stackedThreadToast } from "../ui/toast";
 import { strandedThreadContextWarning } from "./chatViewSend";
-import { fileAttachmentCapabilityBlockReason } from "./composerAttachmentFiles";
-import { composerLocalCommand } from "./composerSend.logic";
+import {
+  environmentFileUploadLimit,
+  fileAttachmentCapabilityBlockReason,
+} from "./composerAttachmentFiles";
+import { composerLocalCommand } from "./composerLocalCommand";
 import { pendingDraftWork } from "./pendingDraftWork";
 import {
   draftStillHoldsSnapshot,
@@ -273,13 +276,17 @@ export function useQueuedMessageComposer(input: {
     }
     const fileBlockReason = () => {
       const config = appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId) ?? null;
+      const { maxFileAttachmentBytes, indirectRoute } = environmentFileUploadLimit(
+        config,
+        readPreparedConnection(environmentId),
+      );
       return fileAttachmentCapabilityBlockReason({
         files: snapshot.files,
         environmentId,
         attachmentUploadsCapabilityKnown: config !== null,
         supportsAttachmentUploads: config?.environment.capabilities.attachmentUploads === true,
-        maxFileAttachmentBytes:
-          config?.environment.capabilities.fileAttachments?.maxUploadBytes ?? null,
+        maxFileAttachmentBytes,
+        indirectRoute,
       });
     };
     const blocked = fileBlockReason();
@@ -288,8 +295,7 @@ export function useQueuedMessageComposer(input: {
       return false;
     }
 
-    queueInFlightRef.current = true;
-    try {
+    const uploadAndQueue = async (): Promise<boolean> => {
       for (const attachment of snapshot.attachments) {
         const upload =
           readAttachmentUpload(attachment.id)?.status === "failed"
@@ -399,9 +405,11 @@ export function useQueuedMessageComposer(input: {
       // No message or run will appear to finalize this draft, which is what a send waits for.
       if (firstSend.isLocalDraftThread) finalizePromotedDraftThreadByRef(threadRef);
       return true;
-    } finally {
+    };
+    queueInFlightRef.current = true;
+    return uploadAndQueue().finally(() => {
       queueInFlightRef.current = false;
-    }
+    });
   };
 
   const downloadAttachment = async (attachment: ChatAttachment): Promise<AttachmentDownload> => {

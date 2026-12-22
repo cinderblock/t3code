@@ -24,6 +24,7 @@ function composerProps(): ChatComposerProps {
     canOperateThread: true,
     attachmentUploadsCapabilityKnown: true,
     supportsAttachmentUploads: true,
+    indirectUploadRoute: null,
     supportsQuestionAttachments: false,
     maxFileAttachmentBytes: 10 * 1024 * 1024,
     routeKind: "draft",

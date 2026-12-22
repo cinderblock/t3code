@@ -5,10 +5,10 @@ import type { ComposerThreadDraftState } from "../../composerDraftStore";
 import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
 import {
   composerDraftContentChanged,
-  composerLocalCommand,
   environmentsReadingEveryThread,
   multipleModelSendBlock,
 } from "./composerSend.logic";
+import { composerLocalCommand } from "./composerLocalCommand";
 
 const local = EnvironmentId.make("local");
 const localThread = threadContextRecord(scopeThreadRef(local, ThreadId.make("a")), "Local");
