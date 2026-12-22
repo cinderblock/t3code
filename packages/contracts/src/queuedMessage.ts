@@ -142,6 +142,8 @@ export const QueuedMessage = Schema.Struct({
   origin: Schema.Literals(["user", "cap-hit-auto", "agent"]),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
+  /** Since when usage pacing has held this message, which is due. */
+  paceHeldSince: Schema.optional(IsoDateTime),
   /** Set when status is "sent". */
   sentAt: Schema.NullOr(IsoDateTime),
   /** Set when status is "failed". */

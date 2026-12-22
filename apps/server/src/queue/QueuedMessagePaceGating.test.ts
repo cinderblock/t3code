@@ -5,6 +5,7 @@ import {
   MessageId,
   ProviderDriverKind,
   ProviderInstanceId,
+  type QueuedMessageError,
   QueuedMessageId,
   RunId,
   ThreadId,
@@ -20,6 +21,8 @@ import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
+import type * as SqlError from "effect/sql/SqlError";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../config.ts";
@@ -31,6 +34,7 @@ import * as UsageLimitRecoveryWorker from "../orchestration-v2/UsageLimitRecover
 import createQueuedMessages from "../persistence/Migrations/fork/002_QueuedMessages.ts";
 import addQueuedMessageContent from "../persistence/Migrations/fork/008_QueuedMessageContent.ts";
 import addQueuedMessageRestore from "../persistence/Migrations/fork/009_QueuedMessageRestore.ts";
+import addQueuedMessageHold from "../persistence/Migrations/fork/012_QueuedMessageHold.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ResetTriggerPacer from "../scheduling/ResetTriggerPacer.ts";
@@ -98,6 +102,11 @@ const makeHarness = (options: {
   readonly dispatches: Queue.Queue<readonly [string, number]>;
   readonly activity: Ref.Ref<UsagePacePacer.AccountRunActivity>;
   readonly priorities: Readonly<Record<string, number | null>>;
+  readonly onDispatch?: (command: OrchestrationV2ServerCommand) => Effect.Effect<void>;
+  /** Runs whenever the reactor reads usage, which is after it reads the queue. */
+  readonly onReadUsage?: Effect.Effect<void>;
+  readonly landedMessageIds?: ReadonlyArray<string>;
+  readonly seed?: Effect.Effect<unknown, SqlError.SqlError, SqlClient.SqlClient>;
 }) => {
   const threads = Layer.mock(ThreadManagement.ThreadManagementService)({
     dispatch: (command: OrchestrationV2ServerCommand) =>
@@ -119,6 +128,7 @@ const makeHarness = (options: {
             nowMs - START_MS,
           ] as const),
         ),
+        Effect.andThen(options.onDispatch?.(command) ?? Effect.void),
         Effect.as({ sequence: 1, storedEvents: [] } as never),
       ),
     getThreadShell: (threadId) =>
@@ -133,10 +143,15 @@ const makeHarness = (options: {
         providerInstanceId: INSTANCE_ID,
         modelSelection: { instanceId: INSTANCE_ID, model: "claude-sonnet-4-6" },
       } as never),
-    getThreadRecords: () => Effect.succeed({ runs: [], thread: {} } as never),
+    getThreadRecords: (_threadId, _fields, filter) =>
+      Effect.succeed({
+        runs: [],
+        thread: {},
+        messages: (filter?.messageIds ?? []).filter((id) => options.landedMessageIds?.includes(id)),
+      } as never),
   });
   const providers = Layer.mock(ProviderRegistry.ProviderRegistry)({
-    getProviders: Ref.get(options.providers),
+    getProviders: Effect.andThen(options.onReadUsage ?? Effect.void, Ref.get(options.providers)),
     streamChanges: Stream.never,
     refreshUsageLimits: () => Effect.void,
   });
@@ -160,6 +175,8 @@ const makeHarness = (options: {
           yield* createQueuedMessages;
           yield* addQueuedMessageContent;
           yield* addQueuedMessageRestore;
+          yield* addQueuedMessageHold;
+          yield* options.seed ?? Effect.void;
         }),
       ).pipe(Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" }))),
     ),
@@ -434,6 +451,7 @@ it.effect("requeues or sends a failed queued message with a clean failure detail
             yield* createQueuedMessages;
             yield* addQueuedMessageContent;
             yield* addQueuedMessageRestore;
+            yield* addQueuedMessageHold;
           }),
         ).pipe(Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" }))),
       ),
@@ -470,4 +488,220 @@ it.effect("requeues or sends a failed queued message with a clean failure detail
       assert.strictEqual((yield* Ref.get(dispatchedIds)).length, 1);
     }).pipe(Effect.provide(layer));
   }),
+);
+
+const HELD_THREAD = ThreadId.make("thread-held");
+const MINUTE_MS = 60_000;
+
+/** A low-priority thread that starts out over pace, and falls back on pace with `recover`. */
+const makeHeldThread = Effect.fnUntraced(function* (
+  overrides: Pick<
+    Parameters<typeof makeHarness>[0],
+    "onDispatch" | "onReadUsage" | "landedMessageIds" | "seed"
+  > = {},
+) {
+  yield* TestClock.setTime(START_MS);
+  const providers = yield* Ref.make<ReadonlyArray<ServerProvider>>([
+    makeProvider(makeLimits(START_MS, 40, 55)),
+  ]);
+  const sent = yield* Ref.make<
+    ReadonlyArray<Extract<OrchestrationV2ServerCommand, { type: "message.dispatch" }>>
+  >([]);
+  const layer = makeHarness({
+    ...overrides,
+    providers,
+    dispatches: yield* Queue.unbounded<readonly [string, number]>(),
+    activity: yield* Ref.make<UsagePacePacer.AccountRunActivity>({
+      activeCount: 1,
+      latestCompletedAtMs: null,
+    }),
+    priorities: { [HELD_THREAD]: -1 },
+    onDispatch: (command) =>
+      command.type === "message.dispatch"
+        ? Ref.update(sent, (all) => [...all, command]).pipe(
+            Effect.andThen(overrides.onDispatch?.(command) ?? Effect.void),
+          )
+        : Effect.void,
+  });
+  const recover = Clock.currentTimeMillis.pipe(
+    Effect.flatMap((nowMs) => Ref.set(providers, [makeProvider(makeLimits(nowMs, 10, 10))])),
+    Effect.andThen(TestClock.adjust("15 seconds")),
+  );
+  return { layer, sent, recover };
+});
+
+const enqueueTimed = Effect.fnUntraced(function* (name: string, dueMinutes: number) {
+  const queue = yield* QueuedMessageService.QueuedMessageService;
+  return yield* queue.enqueue({
+    id: QueuedMessageId.make(name),
+    threadId: HELD_THREAD,
+    messageId: MessageId.make(`msg-${name}`),
+    text: `Do ${name}`,
+    trigger: { type: "at", at: iso(START_MS + dueMinutes * MINUTE_MS) },
+    sendContext,
+    origin: "agent",
+  });
+});
+
+const statusOf = Effect.fnUntraced(function* (name: string) {
+  const queue = yield* QueuedMessageService.QueuedMessageService;
+  return (yield* queue.list({})).messages.find((message) => message.id === name)?.status;
+});
+
+it.effect("timed messages held for pace go out as one turn, in due order", () =>
+  Effect.gen(function* () {
+    const { layer, sent, recover } = yield* makeHeldThread();
+    yield* Effect.gen(function* () {
+      const queue = yield* QueuedMessageService.QueuedMessageService;
+      yield* enqueueTimed("second", 60);
+      yield* enqueueTimed("first", 1);
+      yield* enqueueTimed("future", 600);
+      yield* TestClock.adjust("90 minutes");
+
+      const held = new Map(
+        (yield* queue.list({})).messages.map((message) => [message.id as string, message]),
+      );
+      assert.strictEqual(held.get("first")?.paceHeldSince, iso(START_MS + MINUTE_MS));
+      assert.strictEqual(held.get("second")?.paceHeldSince, iso(START_MS + 60 * MINUTE_MS));
+      assert.isUndefined(held.get("future")?.paceHeldSince);
+      assert.deepStrictEqual(yield* Ref.get(sent), []);
+
+      yield* recover;
+      const commands = yield* Ref.get(sent);
+      assert.deepStrictEqual(
+        commands.map((command) => command.text),
+        [
+          [
+            "[2 scheduled messages were due for this thread, so they were sent together, oldest first.]",
+            `[1 of 2] Scheduled for ${iso(START_MS + MINUTE_MS)}, sent 1h 29m late, held for usage pace`,
+            "Do first",
+            `[2 of 2] Scheduled for ${iso(START_MS + 60 * MINUTE_MS)}, sent 30m late, held for usage pace`,
+            "Do second",
+          ].join("\n\n"),
+        ],
+      );
+      assert.strictEqual(commands[0]?.createdBy, "agent");
+      assert.strictEqual(yield* statusOf("first"), "sent");
+      assert.strictEqual(yield* statusOf("second"), "sent");
+      assert.strictEqual(yield* statusOf("future"), "pending");
+    }).pipe(Effect.provide(layer));
+  }),
+);
+
+it.effect("choosing a later time ends a message's hold", () =>
+  Effect.gen(function* () {
+    const { layer } = yield* makeHeldThread();
+    yield* Effect.gen(function* () {
+      const queue = yield* QueuedMessageService.QueuedMessageService;
+      const { id } = yield* enqueueTimed("moved", 1);
+      yield* TestClock.adjust("2 minutes");
+      const at = iso(START_MS + 60 * MINUTE_MS);
+      const moved = yield* queue.update({ id, trigger: { type: "at", at } });
+      assert.isUndefined(moved.paceHeldSince);
+    }).pipe(Effect.provide(layer));
+  }),
+);
+
+it.effect("a message cancelled or edited as its batch is claimed stays out of that turn", () =>
+  Effect.gen(function* () {
+    const race = yield* Ref.make<Effect.Effect<unknown, QueuedMessageError>>(Effect.void);
+    const { layer, sent, recover } = yield* makeHeldThread({
+      onReadUsage: Ref.getAndSet(race, Effect.void).pipe(Effect.flatten, Effect.orDie),
+    });
+    yield* Effect.gen(function* () {
+      const queue = yield* QueuedMessageService.QueuedMessageService;
+      const edited = yield* enqueueTimed("edited", 1);
+      const cancelled = yield* enqueueTimed("cancelled", 2);
+      yield* enqueueTimed("third", 3);
+      yield* enqueueTimed("fourth", 4);
+      yield* TestClock.adjust("30 minutes");
+      yield* Ref.set(
+        race,
+        Effect.andThen(
+          queue.cancel({ id: cancelled.id }),
+          queue.update({ id: edited.id, text: "Do it differently" }),
+        ),
+      );
+      yield* recover;
+      const [command, ...others] = yield* Ref.get(sent);
+      assert.deepStrictEqual(others, []);
+      assert.include(command?.text, "Do third");
+      assert.include(command?.text, "Do fourth");
+      assert.notInclude(command?.text, "Do edited");
+      assert.notInclude(command?.text, "Do cancelled");
+      assert.strictEqual(yield* statusOf("cancelled"), "cancelled");
+      assert.strictEqual(yield* statusOf("edited"), "pending");
+
+      yield* TestClock.adjust("5 minutes");
+      yield* recover;
+      assert.include((yield* Ref.get(sent))[1]?.text, "Do it differently");
+    }).pipe(Effect.provide(layer));
+  }),
+);
+
+it.effect("a combined send that fails leaves every message to retry on its own", () =>
+  Effect.gen(function* () {
+    const refuse = yield* Ref.make(true);
+    const { layer, sent, recover } = yield* makeHeldThread({
+      onDispatch: () =>
+        Ref.get(refuse).pipe(
+          Effect.flatMap((refused) => (refused ? Effect.die("refused") : Effect.void)),
+        ),
+    });
+    yield* Effect.gen(function* () {
+      const queue = yield* QueuedMessageService.QueuedMessageService;
+      const one = yield* enqueueTimed("one", 1);
+      yield* enqueueTimed("two", 2);
+      yield* TestClock.adjust("10 minutes");
+      yield* recover;
+      assert.strictEqual(yield* statusOf("one"), "failed");
+      assert.strictEqual(yield* statusOf("two"), "failed");
+
+      yield* Ref.set(refuse, false);
+      assert.strictEqual((yield* queue.sendNow({ id: one.id })).status, "sent");
+      const [combined, retried, ...others] = yield* Ref.get(sent);
+      assert.deepStrictEqual(others, []);
+      assert.strictEqual(retried?.text, "Do one");
+      assert.strictEqual(retried?.messageId, one.messageId);
+      assert.notStrictEqual(combined?.messageId, one.messageId);
+      assert.strictEqual(yield* statusOf("two"), "failed");
+    }).pipe(Effect.provide(layer));
+  }),
+);
+
+it.effect(
+  "a combined send cut off by a restart settles by whether its turn reached the thread",
+  () =>
+    Effect.gen(function* () {
+      const insert = (id: string, sentMessageId: string) =>
+        Effect.flatMap(
+          SqlClient.SqlClient,
+          (sql) => sql`
+          INSERT INTO fork_queued_messages (
+            id, thread_id, message_id, text, trigger_json, send_context_json, status, origin,
+            created_at, updated_at, sent_message_id
+          ) VALUES (
+            ${id}, ${HELD_THREAD}, ${`msg-${id}`}, ${id},
+            ${`{"type":"at","at":"${iso(START_MS)}"}`},
+            '{"runtimeMode":"full-access","interactionMode":"default"}', 'sending', 'agent',
+            ${iso(START_MS)}, ${iso(START_MS)}, ${sentMessageId}
+          )
+        `,
+        );
+      const { layer, sent, recover } = yield* makeHeldThread({
+        landedMessageIds: ["batch-landed"],
+        seed: Effect.all([
+          insert("landed-1", "batch-landed"),
+          insert("landed-2", "batch-landed"),
+          insert("lost", "batch-lost"),
+        ]),
+      });
+      yield* Effect.gen(function* () {
+        yield* recover;
+        assert.strictEqual(yield* statusOf("landed-1"), "sent");
+        assert.strictEqual(yield* statusOf("landed-2"), "sent");
+        assert.strictEqual(yield* statusOf("lost"), "failed");
+        assert.deepStrictEqual(yield* Ref.get(sent), []);
+      }).pipe(Effect.provide(layer));
+    }),
 );

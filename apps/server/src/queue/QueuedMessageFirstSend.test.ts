@@ -32,6 +32,7 @@ import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.t
 import createQueuedMessages from "../persistence/Migrations/fork/002_QueuedMessages.ts";
 import addQueuedMessageContent from "../persistence/Migrations/fork/008_QueuedMessageContent.ts";
 import addQueuedMessageRestore from "../persistence/Migrations/fork/009_QueuedMessageRestore.ts";
+import addQueuedMessageHold from "../persistence/Migrations/fork/012_QueuedMessageHold.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ResetTriggerPacer from "../scheduling/ResetTriggerPacer.ts";
@@ -126,6 +127,7 @@ const layerFor = (
         createQueuedMessages.pipe(
           Effect.andThen(addQueuedMessageContent),
           Effect.andThen(addQueuedMessageRestore),
+          Effect.andThen(addQueuedMessageHold),
         ),
       ),
     ),
@@ -174,6 +176,8 @@ const withHarness = <A, E>(
   options: Parameters<typeof layerFor>[1] = {},
 ) =>
   Effect.gen(function* () {
+    // The tests of one `it.layer` share a clock, which would make later ones' messages late.
+    yield* TestClock.setTime(0);
     const harness: Harness = {
       commands: yield* Ref.make<ReadonlyArray<OrchestrationV2ServerCommand>>([]),
       launches: yield* Ref.make<ReadonlyArray<ThreadLaunch.ThreadLaunchInput>>([]),
@@ -525,15 +529,16 @@ it.layer(Layer.empty)("a message firing on a stale session", (it) => {
     ),
   );
 
-  it.effect("compacts once for two messages firing together", () =>
+  it.effect("compacts once for two turns firing together", () =>
     Effect.gen(function* () {
       const session = yield* Ref.make<unknown>(staleSession());
       yield* withHarness(
         STARTED_THREAD,
         (harness, queue) =>
           Effect.gen(function* () {
-            yield* queue.enqueue(enqueueInput("one", claudeSendContext));
-            yield* queue.enqueue(enqueueInput("two", claudeSendContext));
+            const trigger = { type: "pace" } as const;
+            yield* queue.enqueue({ ...enqueueInput("one", claudeSendContext), trigger });
+            yield* queue.enqueue({ ...enqueueInput("two", claudeSendContext), trigger });
             yield* fire;
             assert.deepStrictEqual(dispatchedTexts(yield* Ref.get(harness.commands)), [
               "/compact",

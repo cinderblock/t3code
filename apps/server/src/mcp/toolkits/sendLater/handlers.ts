@@ -26,6 +26,9 @@ const entry = (message: QueuedMessage) => {
     trigger: message.trigger,
     status: message.status,
     failureDetail: message.failureDetail,
+    ...(message.status === "pending" && message.paceHeldSince !== undefined
+      ? { heldForUsagePaceSince: message.paceHeldSince }
+      : {}),
   };
 };
 
@@ -91,11 +94,16 @@ export const layer = McpToolAccess.toLayer(SendLaterToolkit, {
                 };
         const random = yield* SecureRandom.SecureRandom;
         const id = QueuedMessageId.make(yield* random.uuidV4().pipe(Effect.orDie));
-        return entry(
-          yield* queued
-            .enqueueForThread({ id, thread: projection.thread, text, when })
-            .pipe(Effect.mapError(invalid)),
-        );
+        const { messages } = yield* queued
+          .list({ threadId: projection.thread.id })
+          .pipe(Effect.mapError(invalid));
+        const scheduled = yield* queued
+          .enqueueForThread({ id, thread: projection.thread, text, when })
+          .pipe(Effect.mapError(invalid));
+        return {
+          ...entry(scheduled),
+          alreadyPending: messages.filter(({ status }) => status === "pending").map(entry),
+        };
       }),
     ),
   ),

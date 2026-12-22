@@ -72,6 +72,12 @@ import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
 import * as ResetTriggerPacer from "../scheduling/ResetTriggerPacer.ts";
 import * as UsagePacePacer from "../scheduling/UsagePacePacer.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import {
+  batchTimedMessages,
+  combineTimedMessages,
+  labelLateMessage,
+  type MessageBatch,
+} from "./combineTimedMessages.ts";
 
 const REACTOR_TICK = Duration.seconds(15);
 const ARCHIVED_WHEN_DUE = "The thread was archived when this message came due";
@@ -315,6 +321,9 @@ interface QueuedMessageRow {
   readonly failureDetail: string | null;
   readonly restorableUntil: string | null;
   readonly cancelledBy: string | null;
+  readonly paceHeldSince: string | null;
+  /** The combined turn's message, when this row last went out as part of one. */
+  readonly sentMessageId: string | null;
 }
 
 /**
@@ -356,6 +365,7 @@ export function decodeQueuedMessageRow(
       updatedAt: row.updatedAt,
       sentAt: row.sentAt,
       failureDetail: row.failureDetail,
+      ...(row.paceHeldSince === null ? {} : { paceHeldSince: row.paceHeldSince }),
       ...(row.restorableUntil === null ? {} : { restorableUntil: row.restorableUntil }),
       ...(row.cancelledBy === null
         ? {}
@@ -485,7 +495,9 @@ const make = Effect.gen(function* () {
         sent_at AS "sentAt",
         failure_detail AS "failureDetail",
         restorable_until AS "restorableUntil",
-        cancelled_by AS "cancelledBy"
+        cancelled_by AS "cancelledBy",
+        pace_held_since AS "paceHeldSince",
+        sent_message_id AS "sentMessageId"
   `;
   const isRestorable = sql`(status = 'cancelled' AND restorable_until IS NOT NULL)`;
 
@@ -521,6 +533,10 @@ const make = Effect.gen(function* () {
     }
     return decoded.message;
   });
+
+  /** Matches rows nobody has edited since they were read. */
+  const asRead = (messages: ReadonlyArray<QueuedMessage>) =>
+    sql.or(messages.map(({ id, updatedAt }) => sql`(id = ${id} AND updated_at = ${updatedAt})`));
 
   const publishUpsert = (message: QueuedMessage) =>
     PubSub.publish(eventsPubSub, { _tag: "upserted", message }).pipe(Effect.asVoid);
@@ -716,11 +732,18 @@ const make = Effect.gen(function* () {
     const nextTrigger =
       input.trigger === undefined ? existing.trigger : yield* withBaseline(input.trigger);
     const nextText = input.text ?? existing.text;
-    yield* sql`
+    const updated = yield* sql`
       UPDATE fork_queued_messages
       SET trigger_json = ${encodeTrigger(nextTrigger)}, text = ${nextText}, updated_at = ${now}
+        ${input.trigger === undefined ? sql`` : sql`, pace_held_since = NULL`}
       WHERE id = ${input.id} AND status = 'pending'
+      RETURNING id
     `.pipe(Effect.mapError(toQueuedError("Failed to update queued message")));
+    if (updated.length === 0) {
+      return yield* new QueuedMessageError({
+        message: `Queued message ${input.id} is no longer pending, so the edit was not saved`,
+      });
+    }
     if (input.trigger !== undefined) {
       triggeredResetIds.delete(input.id);
       if (triggeredResetIds.size === 0) {
@@ -771,21 +794,26 @@ const make = Effect.gen(function* () {
     return yield* cancelAs(id, "user");
   });
 
+  /** Whether the row's last send is in its thread, whatever became of the row afterwards. */
+  const reachedThread = Effect.fn("QueuedMessageService.reachedThread")(
+    function* (row: QueuedMessageRow) {
+      const threadId = ThreadId.make(row.threadId);
+      if ((yield* threads.getThreadShell(threadId)) === null) return false;
+      const { messages } = yield* threads.getThreadRecords(threadId, ["messages"], {
+        messageIds: [MessageId.make(row.sentMessageId ?? row.messageId)],
+      });
+      return messages.length > 0;
+    },
+    Effect.mapError(toQueuedError("Failed to read a queued message's thread")),
+  );
+
   /** A send that failed may still have gone out, and then the thread uses these same files. */
   const threadHoldsFiles = Effect.fn("QueuedMessageService.threadHoldsFiles")(function* (
+    row: QueuedMessageRow,
     message: QueuedMessage,
   ) {
     if (message.failureDetail === null || (message.attachments ?? []).length === 0) return false;
-    const held = Effect.gen(function* () {
-      if ((yield* threads.getThreadShell(message.threadId)) === null) return false;
-      const { messages } = yield* threads.getThreadRecords(message.threadId, ["messages"], {
-        messageIds: [message.messageId],
-      });
-      return messages.length > 0;
-    });
-    return yield* held.pipe(
-      Effect.mapError(toQueuedError("Failed to read a queued message's thread")),
-    );
+    return yield* reachedThread(row);
   });
 
   /** A row this build can't read has no client showing it and nothing it could safely remove. */
@@ -794,7 +822,7 @@ const make = Effect.gen(function* () {
   ) {
     const decoded = decodeQueuedMessageRow(row);
     const message = "message" in decoded ? decoded.message : null;
-    const keepFiles = message !== null && (yield* threadHoldsFiles(message));
+    const keepFiles = message !== null && (yield* threadHoldsFiles(row, message));
     const now = yield* nowIso;
     const discarded = yield* sql`
       UPDATE fork_queued_messages
@@ -832,8 +860,8 @@ const make = Effect.gen(function* () {
         message: `Queued message ${id} is ${existing.status}; only pending or failed messages can be sent now`,
       });
     }
-    const claimed = yield* claim(id, { allowFailed: true });
-    if (claimed === null) {
+    const [claimed] = yield* claim([existing], { override: true });
+    if (claimed === undefined) {
       return yield* new QueuedMessageError({
         message: `Queued message ${id} is no longer ${existing.status}`,
       });
@@ -842,7 +870,7 @@ const make = Effect.gen(function* () {
     if (triggeredResetIds.size === 0) {
       yield* resetPacer.setWaitingPriority(QUEUED_RESET_PACER_SOURCE, null);
     }
-    const sent = yield* dispatchMessage(claimed);
+    const sent = yield* dispatchMessage(claimed, [claimed]);
     if (sent) {
       const instanceId =
         claimed.sendContext.modelSelection?.instanceId ??
@@ -869,7 +897,7 @@ const make = Effect.gen(function* () {
     const updated = yield* sql`
       UPDATE fork_queued_messages
       SET status = 'pending', failure_detail = NULL, trigger_json = ${encodeTrigger(nextTrigger)},
-        updated_at = ${now}
+        pace_held_since = NULL, updated_at = ${now}
       WHERE id = ${id} AND status = 'failed'
       RETURNING id
     `.pipe(Effect.mapError(toQueuedError("Failed to requeue message")));
@@ -952,43 +980,72 @@ const make = Effect.gen(function* () {
     );
 
   /**
-   * Take ownership of a pending (or explicitly retried failed) row. Only a matching row flips,
-   * so a message can be dispatched at most once per claim no matter how the settle goes.
+   * Take ownership of pending rows that go out as one turn, and return those it got. Only a
+   * matching row flips, so a message can be dispatched at most once per claim no matter how the
+   * settle goes. A row cancelled or edited since it was read stays behind, and an edited one is
+   * read again next tick. `override` is a person's Send now, which also takes a failed row.
    */
   const claim = Effect.fn("QueuedMessageService.claim")(function* (
-    id: string,
-    options?: { readonly allowFailed?: boolean },
+    messages: MessageBatch,
+    options?: { readonly override?: boolean },
   ) {
     const now = yield* nowIso;
-    const claimed =
-      options?.allowFailed === true
-        ? yield* sql`
-            UPDATE fork_queued_messages
-            SET status = 'sending', failure_detail = NULL, updated_at = ${now}
-            WHERE id = ${id} AND status IN ('pending', 'failed')
-            RETURNING id
-          `.pipe(Effect.mapError(toQueuedError("Failed to claim queued message")))
-        : yield* sql`
-            UPDATE fork_queued_messages
-            SET status = 'sending', updated_at = ${now}
-            WHERE id = ${id} AND status = 'pending'
-            RETURNING id
-          `.pipe(Effect.mapError(toQueuedError("Failed to claim queued message")));
-    if (claimed.length === 0) return null;
-    const message = yield* loadById(id);
-    return message.status === "sending" ? message : null;
+    const ids = messages.map((message) => message.id);
+    // Fresh per attempt: retrying these one by one must not repeat a combined turn's id.
+    const sentMessageId =
+      messages.length === 1 ? null : MessageId.make(`queued-batch:${messages[0].id}:${now}`);
+    const claimable =
+      options?.override === true
+        ? sql`status IN ('pending', 'failed') AND ${sql.in("id", ids)}`
+        : sql`status = 'pending' AND ${asRead(messages)}`;
+    const rows = yield* sql<{ readonly id: string }>`
+      UPDATE fork_queued_messages
+      SET status = 'sending', failure_detail = NULL, updated_at = ${now},
+        sent_message_id = ${sentMessageId}
+      WHERE ${claimable}
+      RETURNING id
+    `.pipe(Effect.mapError(toQueuedError("Failed to claim queued message")));
+    const claimedIds = new Set(rows.map((row) => row.id));
+    const claimed: Array<QueuedMessage> = [];
+    for (const id of ids.filter((candidate) => claimedIds.has(candidate))) {
+      const message = yield* loadById(id);
+      if (message.status !== "sending") continue;
+      claimed.push(sentMessageId === null ? message : { ...message, messageId: sentMessageId });
+    }
+    return claimed;
   });
 
-  const markSent = Effect.fn("QueuedMessageService.markSent")(function* (id: string) {
+  const markSent = Effect.fn("QueuedMessageService.markSent")(function* (
+    ids: ReadonlyArray<string>,
+  ) {
     const now = yield* nowIso;
     yield* sql`
       UPDATE fork_queued_messages
       SET status = 'sent', sent_at = ${now}, updated_at = ${now},
         attachments_json = NULL, context_json = NULL
-      WHERE id = ${id} AND status = 'sending'
+      WHERE ${sql.in("id", ids)} AND status = 'sending'
     `.pipe(Effect.mapError(toQueuedError("Failed to mark queued message sent")));
-    const message = yield* loadById(id);
-    yield* publishUpsert(message);
+    for (const id of ids) {
+      yield* loadById(id).pipe(Effect.flatMap(publishUpsert));
+    }
+  });
+
+  /** Written once per hold, not per tick, so a long hold costs neither writes nor stream events. */
+  const setPaceHeld = Effect.fn("QueuedMessageService.setPaceHeld")(function* (
+    messages: MessageBatch,
+    held: boolean,
+  ) {
+    if (messages.every((message) => (message.paceHeldSince !== undefined) === held)) return;
+    const changed = yield* sql<{ readonly id: string }>`
+      UPDATE fork_queued_messages
+      SET pace_held_since = ${held ? yield* nowIso : null}
+      WHERE status = 'pending' AND ${asRead(messages)}
+        AND pace_held_since ${held ? sql`IS NULL` : sql`IS NOT NULL`}
+      RETURNING id
+    `.pipe(Effect.mapError(toQueuedError("Failed to save a queued message's hold")));
+    for (const { id } of changed) {
+      yield* loadById(id).pipe(Effect.flatMap(publishUpsert));
+    }
   });
 
   const markFailed = Effect.fn("QueuedMessageService.markFailed")(function* (
@@ -1123,12 +1180,14 @@ const make = Effect.gen(function* () {
     });
   });
 
+  /** Sends `message` and settles every row it carries. */
   const dispatchMessage = Effect.fn("QueuedMessageService.dispatchMessage")(function* (
     message: QueuedMessage,
+    carried: ReadonlyArray<QueuedMessage>,
   ) {
     const dispatched = yield* sendMessage(message).pipe(Effect.exit);
     if (Exit.isSuccess(dispatched)) {
-      yield* markSent(message.id);
+      yield* markSent(carried.map(({ id }) => id));
       return true;
     }
     const error = Option.getOrUndefined(Cause.findErrorOption(dispatched.cause));
@@ -1144,15 +1203,19 @@ const make = Effect.gen(function* () {
           : (Cause.pretty(dispatched.cause)
               .split(/\r?\n/)
               .find((line) => line.trim().length > 0) ?? String(dispatched.cause));
-    yield* markFailed(message.id, failureMessage);
+    for (const { id } of carried) {
+      yield* markFailed(id, failureMessage);
+    }
     return false;
   });
 
   const claimAndDispatch = Effect.fn("QueuedMessageService.claimAndDispatch")(function* (
-    message: QueuedMessage,
+    batch: MessageBatch,
     thread: OrchestrationV2ThreadShell,
     priority: number,
   ) {
+    // Batched messages share a model, and only timed ones batch, so the first speaks for all.
+    const [message] = batch;
     const instanceId = message.sendContext.modelSelection?.instanceId ?? thread.providerInstanceId;
     const model = message.sendContext.modelSelection?.model ?? thread.modelSelection?.model;
     const paceSlot = yield* pacePacer.tryAcquire({
@@ -1162,6 +1225,7 @@ const make = Effect.gen(function* () {
       priority,
     });
     if (!paceSlot.acquired) {
+      yield* setPaceHeld(batch, true);
       if (message.trigger.type === "window-reset") {
         triggeredResetIds.add(message.id);
       }
@@ -1183,15 +1247,21 @@ const make = Effect.gen(function* () {
       }
       resetToken = slot.token;
     }
-    const claimed = yield* claim(message.id);
-    if (claimed === null) {
+    const [first, ...rest] = yield* claim(batch);
+    if (first === undefined) {
       if (resetToken !== null) yield* resetPacer.release(resetToken);
       if (paceToken !== null) yield* pacePacer.release(paceToken);
       triggeredResetIds.delete(message.id);
       return { outcome: "skipped" as const, accountKey: null };
     }
     triggeredResetIds.delete(message.id);
-    const sent = yield* dispatchMessage(claimed);
+    const nowMs = yield* Clock.currentTimeMillis;
+    const sent = yield* dispatchMessage(
+      rest.length === 0
+        ? labelLateMessage(first, nowMs)
+        : combineTimedMessages([first, ...rest], nowMs),
+      [first, ...rest],
+    );
     if (!sent) {
       if (resetToken !== null) yield* resetPacer.release(resetToken);
       if (paceToken !== null) yield* pacePacer.release(paceToken);
@@ -1275,6 +1345,7 @@ const make = Effect.gen(function* () {
         (trigger.type === "window-reset" && triggeredResetIds.has(row.id)) ||
         isTriggerDue(trigger, nowMs, limitsByInstance, awaitedThreads);
       if (!due) {
+        yield* setPaceHeld([decoded.message], false);
         continue;
       }
       // The orchestrator refuses both states too. Reading first leaves a row unclaimed, and cancels
@@ -1299,8 +1370,18 @@ const make = Effect.gen(function* () {
     yield* resetPacer.setWaitingPriority(QUEUED_RESET_PACER_SOURCE, initialResetPriority);
     let remainingResetPriority: number | null = null;
     const remainingPacePriorities = new Map<string, number>();
-    for (const { message, thread, priority } of orderedDue) {
-      const result = yield* claimAndDispatch(message, thread, priority);
+    // A thread's timed messages all go in the place of its first, joined into as few turns as fit.
+    const batches = orderedDue.flatMap(({ message, thread, priority }) => {
+      if (message.trigger.type !== "at") return [{ batch: [message] as const, thread, priority }];
+      const timed = orderedDue
+        .map((entry) => entry.message)
+        .filter((other) => other.threadId === message.threadId && other.trigger.type === "at");
+      return timed[0] === message
+        ? batchTimedMessages(timed, nowMs).map((batch) => ({ batch, thread, priority }))
+        : [];
+    });
+    for (const { batch, thread, priority } of batches) {
+      const result = yield* claimAndDispatch(batch, thread, priority);
       if (result.outcome === "reset-deferred") {
         remainingResetPriority =
           remainingResetPriority === null ? priority : Math.max(remainingResetPriority, priority);
@@ -1328,12 +1409,21 @@ const make = Effect.gen(function* () {
     }
   });
 
-  // A row left `sending` by a crash mid-dispatch may or may not have started
-  // its turn; re-sending could double it, so it is retired with a reason.
+  // A row left `sending` by a crash went out if its thread has the message. If not, part of the
+  // send may still have happened, so it is retired with a reason, never re-sent.
   yield* Effect.gen(function* () {
     const stuck = yield* selectRows(undefined, "sending");
     for (const row of stuck) {
-      yield* markFailed(row.id, "Interrupted by a server restart while sending");
+      const reached = yield* reachedThread(row).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Failed to check an interrupted queued message", {
+            detail: String(cause),
+          }).pipe(Effect.as(false)),
+        ),
+      );
+      yield* reached
+        ? markSent([row.id])
+        : markFailed(row.id, "Interrupted by a server restart while sending");
     }
   }).pipe(
     Effect.catchCause((cause) =>

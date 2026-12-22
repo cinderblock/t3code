@@ -124,7 +124,7 @@ const make = Effect.gen(function* () {
     Result: ActivityTypedMessage,
     execute: ({ since, until, sentUntil }) => sql`
       SELECT
-        m.message_id AS "messageId",
+        COALESCE(q.message_id, m.message_id) AS "messageId",
         m.thread_id AS "threadId",
         t.project_id AS "projectId",
         COALESCE(json_extract(t.payload_json, '$.worktreePath'), p.workspace_root) AS "cwd",
@@ -139,7 +139,8 @@ const make = Effect.gen(function* () {
         AND m.created_at >= ${since}
         AND m.created_at < ${sentUntil}
       LEFT JOIN fork_queued_messages q
-        ON q.message_id = m.message_id AND q.origin = 'user'
+        ON (q.message_id = m.message_id OR q.sent_message_id = m.message_id)
+        AND q.origin = 'user'
       LEFT JOIN projection_projects p ON p.project_id = t.project_id
       LEFT JOIN orchestration_v2_projection_runs r ON r.run_id = m.run_id
       LEFT JOIN orchestration_v2_projection_provider_threads pt

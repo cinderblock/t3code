@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as DateTime from "effect/DateTime";
-import { IsoDateTime, ThreadId } from "@t3tools/contracts";
+import {
+  ComposerContextId,
+  IsoDateTime,
+  MessageId,
+  ProviderInstanceId,
+  QueuedMessageId,
+  ThreadId,
+} from "@t3tools/contracts";
 import type {
+  QueuedMessage,
   QueuedMessageTrigger,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
@@ -16,6 +24,7 @@ import {
   stampTriggerBaseline,
   type UsageLimitsByInstance,
 } from "./QueuedMessageService.ts";
+import { batchTimedMessages, labelLateMessage } from "./combineTimedMessages.ts";
 
 const NOW_MS = Date.parse("2026-07-24T12:00:00Z");
 
@@ -412,6 +421,8 @@ describe("decodeQueuedMessageRow", () => {
     failureDetail: null,
     restorableUntil: null,
     cancelledBy: null,
+    paceHeldSince: null,
+    sentMessageId: null,
   };
 
   it("decodes a well-formed row", () => {
@@ -427,5 +438,83 @@ describe("decodeQueuedMessageRow", () => {
   it("explains an unknown status", () => {
     const decoded = decodeQueuedMessageRow({ ...row, status: "vanished" });
     expect(decoded).toEqual({ error: 'Unknown status "vanished"' });
+  });
+});
+
+describe("batchTimedMessages", () => {
+  const timed = (
+    id: string,
+    dueMinutes: number,
+    overrides: Partial<QueuedMessage> = {},
+  ): QueuedMessage => ({
+    id: QueuedMessageId.make(id),
+    threadId: ThreadId.make("thread_1"),
+    messageId: MessageId.make(`msg_${id}`),
+    text: id,
+    trigger: { type: "at", at: minutesFromNow(dueMinutes) },
+    sendContext: { runtimeMode: "full-access", interactionMode: "default" },
+    status: "pending",
+    origin: "agent",
+    createdAt: minutesFromNow(-600),
+    updatedAt: minutesFromNow(-600),
+    sentAt: null,
+    failureDetail: null,
+    ...overrides,
+  });
+  const batchIds = (...messages: ReadonlyArray<QueuedMessage>) =>
+    batchTimedMessages(messages, NOW_MS).map((batch) => batch.map((message) => message.id));
+  const withModel = (model: string): Partial<QueuedMessage> => ({
+    sendContext: {
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      modelSelection: { instanceId: ProviderInstanceId.make("claude"), model },
+    },
+  });
+  const withMention = (path: string): Partial<QueuedMessage> => ({
+    context: {
+      version: 1,
+      records: [
+        {
+          version: 1,
+          kind: "mention",
+          contextId: ComposerContextId.make("mention_1"),
+          label: "file",
+          path,
+        },
+      ],
+    },
+  });
+
+  it("keeps apart what one turn can't carry, without reordering around it", () => {
+    expect(
+      batchIds(timed("c", -10), timed("a", -30), timed("user", -20, { origin: "user" })),
+    ).toEqual([["a"], ["user"], ["c"]]);
+    expect(
+      batchIds(
+        timed("a", -30, withModel("opus")),
+        timed("b", -20, withModel("opus")),
+        timed("c", -10, withModel("haiku")),
+      ),
+    ).toEqual([["a", "b"], ["c"]]);
+    expect(batchIds(timed("a", -30), timed("b", -20, { text: "/compact" }))).toEqual([
+      ["a"],
+      ["b"],
+    ]);
+    const long = { text: "x".repeat(70_000) };
+    expect(batchIds(timed("a", -30, long), timed("b", -20, long))).toEqual([["a"], ["b"]]);
+  });
+
+  it("joins messages that share a context chip, unless the chips disagree", () => {
+    const first = timed("a", -30, withMention("one.ts"));
+    expect(batchIds(first, timed("b", -20, withMention("one.ts")))).toEqual([["a", "b"]]);
+    expect(batchIds(first, timed("b", -20, withMention("two.ts")))).toEqual([["a"], ["b"]]);
+  });
+
+  it("labels a lone message only when it is late, and never a command", () => {
+    expect(labelLateMessage(timed("a", -1), NOW_MS).text).toBe("a");
+    expect(labelLateMessage(timed("a", -3000), NOW_MS).text).toBe(
+      `[Scheduled for ${minutesFromNow(-3000)}, sent 2d 2h late]\n\na`,
+    );
+    expect(labelLateMessage(timed("a", -3000, { text: "/compact" }), NOW_MS).text).toBe("/compact");
   });
 });

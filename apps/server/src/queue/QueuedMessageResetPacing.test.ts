@@ -29,6 +29,7 @@ import * as UsageLimitRecoveryWorker from "../orchestration-v2/UsageLimitRecover
 import createQueuedMessages from "../persistence/Migrations/fork/002_QueuedMessages.ts";
 import addQueuedMessageContent from "../persistence/Migrations/fork/008_QueuedMessageContent.ts";
 import addQueuedMessageRestore from "../persistence/Migrations/fork/009_QueuedMessageRestore.ts";
+import addQueuedMessageHold from "../persistence/Migrations/fork/012_QueuedMessageHold.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ResetTriggerPacer from "../scheduling/ResetTriggerPacer.ts";
@@ -113,6 +114,7 @@ const makeHarness = (options: {
         createQueuedMessages.pipe(
           Effect.andThen(addQueuedMessageContent),
           Effect.andThen(addQueuedMessageRestore),
+          Effect.andThen(addQueuedMessageHold),
         ),
       ),
     ),

@@ -25,11 +25,17 @@ const SendLaterEntry = Schema.Struct({
   trigger: QueuedMessageTrigger,
   status: QueuedMessageStatus,
   failureDetail: Schema.NullOr(Schema.String),
+  heldForUsagePaceSince: Schema.optional(IsoDateTime),
+});
+
+const ScheduledEntry = Schema.Struct({
+  ...SendLaterEntry.fields,
+  alreadyPending: Schema.optional(Schema.Array(SendLaterEntry)),
 });
 
 const SendLaterTool = Tool.make("t3_send_later", {
   description:
-    "Send one message into a thread later, once, when the user asks to send something at a time or when their usage resets, or when another thread is done. Omit `threadId` for this thread. schedule: `text`, plus `at`, `windowReset`, or `afterThread` with `until` (and `afterEnvironmentId` for a thread on a linked machine). list: messages not sent yet, and failed ones. cancel: by `id`. For repeating work use schedule_task. For follow-ups behind the current run use t3_queue.",
+    "Send one message into a thread later, once, when the user asks to send something at a time or when their usage resets, or when another thread is done. Omit `threadId` for this thread. schedule: `text`, plus `at`, `windowReset`, or `afterThread` with `until` (and `afterEnvironmentId` for a thread on a linked machine). It returns `alreadyPending`, the thread's other unsent messages: cancel any the new one replaces. list: messages not sent yet, and failed ones; `heldForUsagePaceSince` marks one that is due but held until usage is back on pace. Timed messages held together arrive as one turn. cancel: by `id`. For repeating work use schedule_task. For follow-ups behind the current run use t3_queue.",
   parameters: Schema.Struct({
     action: Schema.Literals(["schedule", "list", "cancel"]),
     threadId: Schema.optional(ThreadId),
@@ -58,7 +64,7 @@ const SendLaterTool = Tool.make("t3_send_later", {
     ),
     id: Schema.optional(QueuedMessageId),
   }),
-  success: Schema.Union([Schema.Struct({ items: Schema.Array(SendLaterEntry) }), SendLaterEntry]),
+  success: Schema.Union([Schema.Struct({ items: Schema.Array(SendLaterEntry) }), ScheduledEntry]),
   failure: OrchestratorMcpFailure,
   failureMode: "return",
   dependencies: [

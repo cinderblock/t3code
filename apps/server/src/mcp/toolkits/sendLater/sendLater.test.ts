@@ -25,6 +25,7 @@ import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementSer
 import createQueuedMessages from "../../../persistence/Migrations/fork/002_QueuedMessages.ts";
 import addQueuedMessageContent from "../../../persistence/Migrations/fork/008_QueuedMessageContent.ts";
 import addQueuedMessageRestore from "../../../persistence/Migrations/fork/009_QueuedMessageRestore.ts";
+import addQueuedMessageHold from "../../../persistence/Migrations/fork/012_QueuedMessageHold.ts";
 import * as DocumentText from "../../../provider/DocumentText.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as QueuedMessageService from "../../../queue/QueuedMessageService.ts";
@@ -86,6 +87,7 @@ const layerFor = (
         createQueuedMessages.pipe(
           Effect.andThen(addQueuedMessageContent),
           Effect.andThen(addQueuedMessageRestore),
+          Effect.andThen(addQueuedMessageHold),
         ),
       ),
     ),
@@ -272,6 +274,62 @@ it.effect("a scheduled message sends as the agent once its time comes", () =>
       ),
     );
   }),
+);
+
+it.effect("an agent sees what is already pending, and that a due message is held for pace", () =>
+  Effect.gen(function* () {
+    const first = yield* callTool({
+      action: "schedule",
+      text: "Check the build",
+      at: "1970-01-01T00:10:00.000Z",
+    });
+    assert.deepStrictEqual(first.alreadyPending, []);
+    yield* TestClock.adjust("11 minutes");
+
+    const second = yield* callTool({
+      action: "schedule",
+      text: "Check it again",
+      at: "1970-01-01T01:00:00.000Z",
+    });
+    const [held, waiting] = (yield* callTool({ action: "list" })).items;
+    assert.deepInclude(held, {
+      id: first.id,
+      heldForUsagePaceSince: "1970-01-01T00:10:00.000Z",
+    });
+    assert.deepStrictEqual(second.alreadyPending, [held]);
+    assert.strictEqual(waiting.id, second.id);
+    assert.notProperty(waiting, "heldForUsagePaceSince");
+  }).pipe(
+    Effect.provide(
+      layerFor(
+        () => Effect.die("held messages must not send"),
+        Effect.succeed([
+          {
+            instanceId: ProviderInstanceId.make("codex"),
+            driver: "codex",
+            enabled: true,
+            installed: true,
+            status: "ready",
+            auth: { status: "authenticated" },
+            usageLimits: {
+              checkedAt: "1970-01-01T00:00:00.000Z",
+              windows: [
+                {
+                  id: "seven_day",
+                  kind: "weekly",
+                  label: "Weekly",
+                  usedPercent: 90,
+                  windowDurationMins: 7 * 24 * 60,
+                  resetsAt: "1970-01-07T00:00:00.000Z",
+                },
+              ],
+            },
+          },
+        ] as unknown as ReadonlyArray<ServerProvider>),
+        true,
+      ),
+    ),
+  ),
 );
 
 it.effect("cancel takes only this thread's messages", () =>

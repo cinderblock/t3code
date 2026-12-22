@@ -38,6 +38,7 @@ import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.t
 import createQueuedMessages from "../persistence/Migrations/fork/002_QueuedMessages.ts";
 import addQueuedMessageContent from "../persistence/Migrations/fork/008_QueuedMessageContent.ts";
 import addQueuedMessageRestore from "../persistence/Migrations/fork/009_QueuedMessageRestore.ts";
+import addQueuedMessageHold from "../persistence/Migrations/fork/012_QueuedMessageHold.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ResetTriggerPacer from "../scheduling/ResetTriggerPacer.ts";
@@ -98,6 +99,7 @@ const layerFor = (
         createQueuedMessages.pipe(
           Effect.andThen(addQueuedMessageContent),
           Effect.andThen(addQueuedMessageRestore),
+          Effect.andThen(addQueuedMessageHold),
           Effect.orDie,
           Effect.andThen(options.seed ?? Effect.void),
         ),

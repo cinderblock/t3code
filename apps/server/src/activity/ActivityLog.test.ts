@@ -99,6 +99,23 @@ const seed = Effect.gen(function* () {
       '2026-12-07T23:00:00.000Z', '2026-12-08T19:00:00.000Z', '2026-12-08T19:00:00.000Z'
     )
   `;
+  // Two typed the evening before, sent as one turn.
+  yield* message(
+    "combined",
+    "2026-12-08T19:30:00.000Z",
+    '{"createdBy":"user","creationSource":"server","text":"g"}',
+  );
+  yield* sql`
+    INSERT INTO fork_queued_messages (
+      id, thread_id, message_id, text, trigger_json, send_context_json, status, origin,
+      created_at, updated_at, sent_at, sent_message_id
+    )
+    VALUES
+      ('queue-2', 'thread-1', 'combined-1', 'g', '{}', '{}', 'sent', 'user',
+       '2026-12-07T23:10:00.000Z', '2026-12-08T19:30:00.000Z', '2026-12-08T19:30:00.000Z', 'combined'),
+      ('queue-3', 'thread-1', 'combined-2', 'g', '{}', '{}', 'sent', 'user',
+       '2026-12-07T23:20:00.000Z', '2026-12-08T19:30:00.000Z', '2026-12-08T19:30:00.000Z', 'combined')
+  `;
 });
 
 it.effect("counts only what the user typed, at the time they typed it", () =>
@@ -114,6 +131,8 @@ it.effect("counts only what the user typed, at the time they typed it", () =>
         typed.map((message) => [message.messageId, message.typedAt, message.cwd]),
         [
           ["queued", "2026-12-07T23:00:00.000Z", "C:/work/client"],
+          ["combined-1", "2026-12-07T23:10:00.000Z", "C:/work/client"],
+          ["combined-2", "2026-12-07T23:20:00.000Z", "C:/work/client"],
           ["typed", "2026-12-08T18:00:00.000Z", "C:/work/client"],
           ["phone", "2026-12-08T18:05:00.000Z", "C:/work/client"],
         ],
