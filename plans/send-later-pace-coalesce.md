@@ -45,6 +45,8 @@
 
 ## Open questions
 
-1. Resolved 2026-12-22: the paid `evals/mcp-tool-use` run was approved but not done. It needs an
-   `ANTHROPIC_API_KEY`, none is set up here, and the request for one was declined. Both send-later
-   cases build with `--dry-run`; no model has been scored on the new `t3_send_later` description.
+1. The approved paid run of the two send-later cases in `evals/mcp-tool-use` (on Sonnet 5.6) is
+   blocked on a working key. The one saved for T3 Code's Claude API provider (`~/.t3/userdata/secrets/`,
+   2026-10-19) now gets `401 invalid x-api-key`, so all 4 samples errored at $0 on 2026-12-22. No model
+   has been scored on the new `t3_send_later` description. With a new key saved there, rerun:
+   `node mcp-tool-use/run.ts --model claude-sonnet-5-6 --case send-later-once-at-usage-reset,control-repeating-work-stays-scheduled-task --out runs/<name>`
