@@ -45,5 +45,6 @@
 
 ## Open questions
 
-1. `evals/mcp-tool-use` covers the `t3_send_later` description, which changed. It calls paid
-   models, so it has not run. Recommend one run of its send-later cases.
+1. Resolved 2026-12-22: the paid `evals/mcp-tool-use` run was approved but not done. It needs an
+   `ANTHROPIC_API_KEY`, none is set up here, and the request for one was declined. Both send-later
+   cases build with `--dry-run`; no model has been scored on the new `t3_send_later` description.
