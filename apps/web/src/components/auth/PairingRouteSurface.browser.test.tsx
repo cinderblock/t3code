@@ -13,6 +13,7 @@ vi.mock("../../environments/primary", () => ({
   submitServerAuthCredential: () => Promise.resolve(),
 }));
 vi.mock("../../hostedPairing", () => ({
+  isHostedStaticApp: () => true,
   readHostedPairingRequest: () => ({ host: "backend.example.com", token: "one-time", label: "" }),
 }));
 

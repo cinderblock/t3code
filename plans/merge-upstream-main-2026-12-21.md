@@ -27,15 +27,31 @@ Findings apply: lockfile, i18n scripts, Windows-only failures).
 
 - The fork's `sidebarHiddenProjectScopeKeys` was missing from upstream's new `pendingPreferences`
   merge in `uiStateStore.ts`, so a hidden project would not have been saved. Added.
+- **Import cycle that only tests caught:** upstream made `preparingComposerImages` part of the draft
+  store's graph; the fork's `composerLocalCommand` in `composerSend.logic` pulled in
+  `ChatView.logic`, then `state/threads`, then the connection runtime. Typecheck, lint, build, and
+  server boot all passed. The function now has its own file. Symptom: 49 web test files failing with
+  `Cannot read properties of undefined (reading 'atom')`.
+- The fork's partition loop still waited for a server config before trusting `settledOverride`,
+  undoing upstream #57384. Only the browser tests caught it, so run them after sidebar merges.
+- New upstream tests assume upstream defaults: telemetry on (fork: off), 4 status fetches (fork: 2),
+  no fork settings in `policy/fixtures/current.json`. Tests and fixture updated, not the behavior.
+- Migrations 162-173 took 5 s on a copy of Noook's real 8.9 GB database.
+- `vp test run` for `apps/server` in one go ran past an hour on sentinel; `--shard=i/8`, four at a
+  time, takes about 13 minutes. sentinel now has Playwright's headless shell 1248.
+- To separate merge damage from old failures, run the same files on `upstream/main` and old `master`.
 
 ## Progress
 
 - [x] Conflicts resolved, `vp i` done
-- [ ] i18n generate and check, `vp fmt`, `vp run check`, focused tests, context budget
-- [ ] Merge commit, desktop build, boot check
+- [x] i18n, format, `vp run check` clean
+- [x] Web 5124 unit and 243 browser files, contracts, client-runtime, provider-core pass. Remaining
+      failures all fail on old `master` or upstream too (ISSUES.md)
+- [x] Desktop build; built server boots on empty data; web app pairs and loads in headless Chrome
+- [x] Merge commit `a5004d57323`, plus the test-driven fixes after it
 - [ ] Fast-forward `master`, `check:changed`, push
 - [ ] Noook idle watcher; Quasar picks up the push
-- [ ] Remove the worktree and its sentinel checkout
+- [ ] Remove the worktrees and their sentinel checkouts
 
 ## Things not to do
 

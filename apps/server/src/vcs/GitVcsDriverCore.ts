@@ -667,6 +667,10 @@ function parseWorktreeBranchPaths(stdout: string) {
   return { worktreePaths, detachedPaths };
 }
 
+// Kept below upstream's 4: on Windows each status fetch is a cold SSH handshake (no
+// multiplexing), and even a handful in parallel contend enough to push past the timeout.
+export const STATUS_FETCH_CONCURRENCY = 2;
+
 /**
  * Commit records are NUL-delimited and their fields unit-separated, so a commit
  * subject containing tabs, quotes, or non-UTF8 bytes cannot desynchronise the
@@ -1782,9 +1786,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       fiber: Fiber.Fiber<void, GitCommandError>;
     }
   >();
-  // Kept below upstream's 4: on Windows each status fetch is a cold SSH handshake (no
-  // multiplexing), and even a handful in parallel contend enough to push past the timeout.
-  const statusFetchProcesses = yield* Semaphore.make(2);
+  const statusFetchProcesses = yield* Semaphore.make(STATUS_FETCH_CONCURRENCY);
   const remoteHeadRefreshedAt = new Map<string, number>();
   const fetchedObjectsRepackNotBefore = new Map<string, number>();
   const fetchedObjectsRepacks = yield* Semaphore.make(1);

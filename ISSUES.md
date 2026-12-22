@@ -395,11 +395,19 @@ expected `/compact` is missing and only the message itself is sent. Reproduce fr
 `vp test run src/queue/QueuedMessageFirstSend.test.ts`. If it isn't only the test, a message sent to a
 stale session replays the whole old context uncached, which costs usage.
 
-## Three web browser tests fail on `master` when a mock lacks newer fields
+## Server, desktop, and mobile tests that fail on the fork but pass upstream
 
-On `master` at `3d746431bc3`, every run alone: two in `Sidebar.browser.test.tsx` ("reveals loaded rows
-while another environment's page has failed", with `Cannot read properties of undefined (reading
-'capabilities')` at `Sidebar.tsx:998`, and "keeps a settled thread in Settled while its environment's
-config has not loaded") and one in `MarkdownThreadLink.browser.test.tsx` ("resolves an unloaded
-thread…", `reading 'block'`). Reproduce from `apps/web` with `vp test run <file>`. They hide real
-sidebar regressions.
+Seen 2026-12-21 on Linux (sentinel), on `master` `0fe052f778b` and on the upstream merge after it;
+plain upstream `11a46f02b56` passes them all. Reproduce with `vp test run <file>` in the package.
+
+- `apps/server`: `cloud/relayTracing.test.ts` ("reports the server's relay tracing policy"),
+  `feedback/FeedbackReport.test.ts` ("keeps every listed t3 command", on `t3 activity`),
+  `mcp/toolkits/sendLater/sendLater.test.ts` (two window-reset tests hang until the 120 s timeout),
+  `project/ManagedProjectFolders.test.ts` ("waits out timed-out Git checks"),
+  `project/ProjectService.deletion.test.ts` (10 cleanup rows, expects 8).
+- `apps/desktop`: `ipc/methods/window.test.ts` (two `installRelayTelemetryEnabled` tests),
+  `preview/Manager.test.ts` ("preserves postBody").
+- `apps/mobile`: `SettingsScheduledTasksRouteScreen.test.tsx` (`__DEV__ is not defined`).
+
+Why it matters: they hide real merge damage, and the send-later pair may be a real bug in messages
+queued for a usage window's reset.

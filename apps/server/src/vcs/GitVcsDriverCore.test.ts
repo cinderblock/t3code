@@ -51,6 +51,7 @@ import {
   defaultCheckoutWorkers,
   isNonRepositoryGitStderr,
   makeGitVcsDriverCore,
+  STATUS_FETCH_CONCURRENCY,
 } from "./GitVcsDriverCore.ts";
 import * as GitVcsDriver from "./GitVcsDriver.ts";
 import { VcsAutomaticFetchInterval } from "./VcsAutomaticFetchInterval.ts";
@@ -1459,7 +1460,7 @@ describe("pullCurrentBranch", () => {
       Effect.gen(function* () {
         const { cwd, remoteHead } = yield* cloneBehindRemote;
         const blockers: string[] = [];
-        for (let index = 0; index < 4; index++) {
+        for (let index = 0; index < STATUS_FETCH_CONCURRENCY; index++) {
           const blocker = yield* cloneBehindRemote;
           blockers.push(NodeFS.realpathSync.native(blocker.cwd));
         }
@@ -1480,7 +1481,8 @@ describe("pullCurrentBranch", () => {
             if (commandCwd === targetPath) targetFetches++;
             if (blockers.includes(commandCwd)) {
               running++;
-              if (running === 4) yield* Deferred.succeed(blockersStarted, undefined);
+              if (running === STATUS_FETCH_CONCURRENCY)
+                yield* Deferred.succeed(blockersStarted, undefined);
               yield* Deferred.await(release);
             }
             return handle;
@@ -1546,7 +1548,7 @@ describe("pullCurrentBranch", () => {
             yield* git(cwd, ["commit", "-m", "local commit"]);
           }
           const blockers: string[] = [];
-          for (let index = 0; index < 4; index++) {
+          for (let index = 0; index < STATUS_FETCH_CONCURRENCY; index++) {
             const blocker = yield* cloneBehindRemote;
             blockers.push(NodeFS.realpathSync.native(blocker.cwd));
           }
@@ -1600,7 +1602,8 @@ describe("pullCurrentBranch", () => {
               }
               if (blockers.includes(commandCwd)) {
                 running++;
-                if (running === 4) yield* Deferred.succeed(blockersStarted, undefined);
+                if (running === STATUS_FETCH_CONCURRENCY)
+                  yield* Deferred.succeed(blockersStarted, undefined);
                 yield* Deferred.await(release);
               }
               return handle;

@@ -63,6 +63,10 @@ vi.mock(import("../../state/threads"), async () => {
         return atom;
       },
     } as never,
+    threadEnvironment: {
+      block: { label: "block", run: vi.fn() },
+      unblock: { label: "unblock", run: vi.fn() },
+    } as never,
   };
 });
 vi.mock(import("../../state/entities"), () => ({
