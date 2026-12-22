@@ -68,6 +68,7 @@ const client = McpSchema.McpServerClient.of({
 const layerFor = (
   onDispatch: (command: OrchestrationV2ServerCommand) => Effect.Effect<void>,
   getProviders: Effect.Effect<ReadonlyArray<ServerProvider>> = Effect.succeed([]),
+  usagePaceGateEnabled = false,
 ) => {
   const threads = Layer.mock(ThreadManagement.ThreadManagementService)({
     getThreadShell: (id) => Effect.succeed(McpToolAccessTestkit.liveThreadShell(id)),
@@ -93,7 +94,7 @@ const layerFor = (
     Layer.provide(ResetTriggerPacer.layer),
     Layer.provide(Layer.mock(ThreadLaunch.ThreadLaunchService)({})),
     Layer.provide(Layer.mock(DocumentText.DocumentText)({})),
-    Layer.provide(ServerSettings.layerTest()),
+    Layer.provide(ServerSettings.layerTest({ usagePaceGateEnabled })),
     Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-send-later-" })),
     Layer.provide(NodeServices.layer),
     Layer.provide(NodeSqliteClient.layer({ filename: ":memory:" })),
@@ -125,6 +126,8 @@ const withSessionWindow = (
   [
     {
       instanceId: ProviderInstanceId.make("codex"),
+      enabled: true,
+      installed: true,
       usageLimits: {
         checkedAt: "1970-01-01T00:00:00.000Z",
         windows: [{ id: "five_hour", kind: "session", label: "5-hour", ...overrides }],

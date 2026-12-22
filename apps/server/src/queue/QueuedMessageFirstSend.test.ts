@@ -430,6 +430,7 @@ const staleSession = (runStatus = "completed") => ({
       userMessageId: "user-message",
       providerThreadId: "provider-thread",
       providerInstanceId: claudeInstance,
+      modelSelection: claudeSelection,
     },
   ],
   messages: [{ id: "user-message", role: "user", text: "Explain this code", attachments: [] }],
