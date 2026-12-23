@@ -69,6 +69,7 @@ import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as DueHint from "../scheduling/DueHint.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
+import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { latestRootProviderFailure } from "@t3tools/shared/orchestrationV2ThreadError";
 import {
@@ -228,6 +229,9 @@ const decodeWorkspaceStrategyJson = Schema.decodeUnknownEffect(
 const decodeModelSelectionJson = Schema.decodeUnknownEffect(
   Schema.fromJsonString(ScheduledTask.fields.modelSelection),
 );
+const encodeModelSelectionJson = Schema.encodeSync(
+  Schema.fromJsonString(ScheduledTask.fields.modelSelection),
+);
 const HeadersJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.String));
 const MissingFieldsJson = Schema.fromJsonString(Schema.Array(Schema.String));
 const decodeHeadersJson = Schema.decodeUnknownOption(HeadersJson);
@@ -325,6 +329,12 @@ export class ScheduledTaskService extends Context.Service<
       readonly threadIds: ReadonlyArray<ThreadId>;
       readonly projectId: ProjectId;
     }) => Effect.Effect<void, ScheduledTaskError>;
+    /** Changes only the saved model. False when the task is gone or no longer on `expected`. */
+    readonly setModelSelection: (input: {
+      readonly id: ScheduledTaskId;
+      readonly expected: ScheduledTask["modelSelection"];
+      readonly modelSelection: ScheduledTask["modelSelection"];
+    }) => Effect.Effect<boolean, ScheduledTaskError>;
     /** The dispatched thread, or null if dispatch failed; leaves the task's binding unchanged. */
     readonly runNow: (
       input: ScheduledTaskRunNowInput,
@@ -2461,6 +2471,35 @@ export const layer = Layer.effect(
       if (moved.length > 0) yield* notifyChanged;
     });
 
+    const setModelSelection: ScheduledTaskService["Service"]["setModelSelection"] = Effect.fn(
+      "ScheduledTaskService.setModelSelection",
+    )(function* (input) {
+      const now = yield* localNow;
+      const saved = yield* sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const task = yield* findTask(input.id, null);
+            if (task === null || !modelSelectionsEqual(task.modelSelection, input.expected)) {
+              return false;
+            }
+            yield* sql`
+              UPDATE scheduled_tasks
+              SET model_selection_json = ${encodeModelSelectionJson(input.modelSelection)},
+                  updated_at = ${iso(now)}
+              WHERE task_id = ${input.id}
+            `;
+            return true;
+          }),
+        )
+        .pipe(
+          Effect.mapError((cause) =>
+            taskError("Could not change the schedule task's model.", { taskId: input.id, cause }),
+          ),
+        );
+      if (saved) yield* notifyChanged;
+      return saved;
+    });
+
     const runNow: ScheduledTaskService["Service"]["runNow"] = Effect.fn(
       "ScheduledTaskService.runNow",
     )(function* (input: ScheduledTaskRunNowInput) {
@@ -3445,6 +3484,7 @@ export const layer = Layer.effect(
       delete: deleteTask,
       deleteForThread,
       moveThreadTasks,
+      setModelSelection,
       runNow,
       rotateWebhookToken,
       listWebhookDeliveries,

@@ -4240,6 +4240,18 @@ const OrchestrationV2InternalCommand = Schema.Union([
     threadId: ThreadId,
     unreachableSince: Schema.NullOr(IsoDateTime),
   }),
+  /**
+   * Moves a queued run to another model and changes nothing else about its message, so it also
+   * works on messages nobody may edit. Refused once the run is no longer on `expected`.
+   */
+  Schema.Struct({
+    type: Schema.Literal("queued-run.model-selection.set"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    runId: RunId,
+    expected: ModelSelection,
+    modelSelection: ModelSelection,
+  }),
   // The server issues this after checking the value against the run's declared schema.
   Schema.Struct({
     type: Schema.Literal("run.output.submit"),

@@ -858,6 +858,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "queued-run.reorder":
     case "queued-run.cancel":
     case "queued-run.edit":
+    case "queued-run.model-selection.set":
     case "runtime-request.respond":
     case "runtime-request.delivery.fail":
     case "thread.user-input.dismiss":
@@ -15061,6 +15062,48 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
   });
 
+  const dispatchQueuedRunModelSelection = Effect.fn("Orchestrator.dispatchQueuedRunModelSelection")(
+    function* (
+      command: Extract<
+        OrchestrationV2ServerCommand,
+        { readonly type: "queued-run.model-selection.set" }
+      >,
+      events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+    ) {
+      const { runs } = yield* loadProjectionForCommand(command, ["runs"], {
+        runIds: [command.runId],
+      });
+      const queuedRun = runs.find((candidate) => candidate.id === command.runId);
+      if (
+        queuedRun?.status !== "queued" ||
+        !modelSelectionsEqual(queuedRun.modelSelection, command.expected)
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: `Run ${command.runId} is no longer queued on that model.`,
+        });
+      }
+      const updatedRun = {
+        ...queuedRun,
+        modelSelection: command.modelSelection,
+        providerInstanceId: command.modelSelection.instanceId,
+      };
+      yield* emit(
+        events,
+        command,
+      )({
+        type: "run.updated",
+        threadId: command.threadId,
+        runId: queuedRun.id,
+        ...(queuedRun.rootNodeId === null ? {} : { nodeId: queuedRun.rootNodeId }),
+        providerInstanceId: updatedRun.providerInstanceId,
+        occurredAt: yield* DateTime.now,
+        payload: updatedRun,
+      });
+    },
+  );
+
   const subagentCount = (threadId: ThreadId) =>
     projectionStore
       .getSubagentCount(threadId)
@@ -19522,6 +19565,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "queued-run.edit":
         yield* dispatchQueuedRunEdit(command, events, effects);
+        break;
+      case "queued-run.model-selection.set":
+        yield* dispatchQueuedRunModelSelection(command, events);
         break;
       case "run.output.submit":
         yield* dispatchRunOutputSubmit(command, events);

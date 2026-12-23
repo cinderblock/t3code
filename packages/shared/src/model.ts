@@ -1,5 +1,7 @@
 import {
   type CustomModelSetting,
+  type ModelMigrationModel,
+  type ModelMigrationOptionChange,
   MODEL_SLUG_ALIASES_BY_PROVIDER,
   ModelCapabilities,
   type ModelSelection,
@@ -596,6 +598,86 @@ export function normalizeSelectionOptions(
   return options
     ? { ...selection, options }
     : { instanceId: selection.instanceId, model: selection.model };
+}
+
+/** Ids providers use for the reasoning control, preferred first. */
+export const REASONING_EFFORT_OPTION_IDS: ReadonlyArray<string> = [
+  "reasoningEffort",
+  "effort",
+  "reasoning",
+  "variant",
+  "reasoning_effort",
+  "thinking_level",
+  "thought_level",
+  "thinking",
+];
+
+const optionValueLabel = (descriptor: ProviderOptionDescriptor, value: string | boolean) =>
+  descriptor.type === "select"
+    ? (descriptor.options.find(({ id }) => id === value)?.label ?? String(value))
+    : value;
+
+/**
+ * `selection` moved to another model with every choice the new model offers. A reasoning level that
+ * was never chosen is saved when the two models' defaults differ, so the move never changes it.
+ */
+export function carryModelSelection(input: {
+  readonly selection: ModelSelection;
+  readonly to: ModelMigrationModel;
+  /** The provider kind of `to`. */
+  readonly driver: string | undefined;
+  readonly fromCapabilities: ModelCapabilities | null | undefined;
+  readonly toCapabilities: ModelCapabilities | null | undefined;
+}): {
+  readonly selection: ModelSelection;
+  readonly changes: ReadonlyArray<ModelMigrationOptionChange>;
+} {
+  const { selection, to, driver, fromCapabilities, toCapabilities } = input;
+  const chosen = selection.options ?? [];
+  const kept: Array<ProviderOptionSelection> = [];
+  const changes: Array<ModelMigrationOptionChange> = [];
+  for (const descriptor of fromCapabilities?.optionDescriptors ?? []) {
+    if (
+      descriptor.type !== "select" ||
+      (descriptor.role !== "reasoning" && !REASONING_EFFORT_OPTION_IDS.includes(descriptor.id)) ||
+      chosen.some(({ id }) => id === descriptor.id)
+    ) {
+      continue;
+    }
+    const next = toCapabilities?.optionDescriptors?.find(({ id }) => id === descriptor.id);
+    const value = getProviderOptionCurrentValue(descriptor);
+    if (
+      next?.type !== "select" ||
+      typeof value !== "string" ||
+      value === getProviderOptionCurrentValue(next) ||
+      !next.options.some(({ id }) => id === value)
+    ) {
+      continue;
+    }
+    kept.push({ id: descriptor.id, value });
+    const label = optionValueLabel(next, value);
+    changes.push({ id: descriptor.id, label: next.label, change: "kept", from: label, to: label });
+  }
+  const moved = normalizeSelectionOptions(
+    createModelSelection(to.instanceId, to.model, [...chosen, ...kept]),
+    driver,
+    toCapabilities,
+  );
+  for (const { id, value } of chosen) {
+    const now = getRawSelectionValueById(moved.options, id);
+    // Losing an option that was off changes nothing.
+    if (now === value || (now === undefined && value === false)) continue;
+    const old = fromCapabilities?.optionDescriptors?.find((descriptor) => descriptor.id === id);
+    const next = toCapabilities?.optionDescriptors?.find((descriptor) => descriptor.id === id);
+    changes.push({
+      id,
+      label: next?.label ?? old?.label ?? id,
+      change: now === undefined ? "dropped" : "changed",
+      from: old === undefined ? value : optionValueLabel(old, value),
+      to: now === undefined ? null : next === undefined ? now : optionValueLabel(next, now),
+    });
+  }
+  return { selection: moved, changes };
 }
 
 /** A model picker's pick: re-picking the current model keeps its options, another model starts without any. */

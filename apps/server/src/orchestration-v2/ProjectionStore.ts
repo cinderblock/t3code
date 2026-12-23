@@ -75,6 +75,7 @@ import {
   idleCompactionOf,
   isProviderNativeSubagentThread,
   isQueuedProviderThreadPlaceholder,
+  ModelSelection,
   OrchestrationV2AppThreadJson as OrchestrationV2AppThreadJsonSchema,
   OrchestrationV2CheckpointJson as OrchestrationV2CheckpointJsonSchema,
   OrchestrationV2CheckpointScopeJson as OrchestrationV2CheckpointScopeJsonSchema,
@@ -114,6 +115,7 @@ import {
   derivePendingBackgroundWork,
   deriveRunningSubagentCount,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -826,6 +828,18 @@ export interface ProjectionUsagePaceHeldRun {
   readonly requestedAt: string;
 }
 
+/** A thread, or a queued run in one, with the model it is saved on. */
+export interface ProjectionModelUse {
+  readonly threadId: ThreadId;
+  /** Null for the thread itself. */
+  readonly runId: RunId | null;
+  readonly title: string;
+  readonly modelSelection: ModelSelection;
+  readonly state: "running" | "settled" | "snoozed" | "archived" | undefined;
+  /** Why this one keeps its model: it is only history here. */
+  readonly leftOut: "provider_subagent" | "moved_away" | "deleted" | undefined;
+}
+
 export interface ProjectionStoreV2Shape {
   readonly searchThreadStream: (
     input: OrchestrationV2SearchThreadInput,
@@ -1279,6 +1293,11 @@ export interface ProjectionStoreV2Shape {
   ) => Effect.Effect<ReadonlyArray<OrchestrationV2Run>, ProjectionStoreV2Error>;
   readonly getUsagePaceHeldRuns: () => Effect.Effect<
     ReadonlyArray<ProjectionUsagePaceHeldRun>,
+    ProjectionStoreV2Error
+  >;
+  /** Every thread, then every queued run that keeps a model of its own. */
+  readonly listModelUses: () => Effect.Effect<
+    ReadonlyArray<ProjectionModelUse>,
     ProjectionStoreV2Error
   >;
   readonly getRecoveryThreadIds: (
@@ -1991,6 +2010,7 @@ const encodeForkRunIds = Schema.encodeEffect(forkRunIdsJson);
 const decodeThreadPayload = Schema.decodeUnknownEffect(
   Schema.fromJsonString(OrchestrationV2AppThreadJsonSchema),
 );
+const decodeModelSelectionJson = Schema.decodeUnknownEffect(Schema.fromJsonString(ModelSelection));
 const decodeRunPayload = Schema.decodeUnknownEffect(
   Schema.fromJsonString(OrchestrationV2RunJsonSchema),
 );
@@ -9637,6 +9657,95 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
       );
 
+    const listModelUses = Effect.fn("ProjectionStore.listModelUses")(
+      function* () {
+        // Reads the few fields it needs in SQL: decoding every thread's payload takes seconds.
+        const rows = yield* sql<{
+          readonly thread_id: string;
+          readonly run_id: string | null;
+          readonly title: string;
+          readonly model_selection: string;
+          readonly running: number;
+          readonly archived: number;
+          readonly settled: number;
+          readonly snoozed_until: string | null;
+          readonly deleted: number;
+          readonly moved_away: number;
+          readonly provider_subagent: number;
+        }>`
+          WITH threads AS (
+            SELECT
+              thread_id,
+              title,
+              json_extract(payload_json, '$.modelSelection') AS model_selection,
+              archived_at IS NOT NULL AS archived,
+              json_extract(payload_json, '$.settledOverride') IS 'settled' AS settled,
+              json_extract(payload_json, '$.snoozedUntil') AS snoozed_until,
+              deleted_at IS NOT NULL AS deleted,
+              json_extract(payload_json, '$.handoff.state') IS 'departed' AS moved_away,
+              (json_extract(payload_json, '$.lineage.relationshipToParent') IS 'subagent'
+                AND json_extract(payload_json, '$.creationSource') IS 'provider') AS provider_subagent
+            FROM orchestration_v2_projection_threads
+          )
+          SELECT
+            thread_id, NULL AS run_id, title, model_selection, archived, settled, snoozed_until,
+            deleted, moved_away, provider_subagent,
+            EXISTS (
+              SELECT 1 FROM orchestration_v2_projection_runs active
+                INDEXED BY orchestration_v2_projection_runs_thread_status_idx
+              WHERE active.thread_id = threads.thread_id
+                AND active.status IN ('preparing', 'starting', 'running', 'waiting')
+            ) AS running
+          FROM threads
+          WHERE model_selection IS NOT NULL
+          UNION ALL
+          SELECT
+            threads.thread_id, r.run_id, title,
+            json_extract(r.payload_json, '$.modelSelection'), archived, settled, snoozed_until,
+            deleted, moved_away, provider_subagent, 0
+          FROM threads
+          CROSS JOIN orchestration_v2_projection_runs r
+            INDEXED BY orchestration_v2_projection_runs_thread_status_idx
+            ON r.thread_id = threads.thread_id AND r.status = 'queued'
+          LEFT JOIN orchestration_v2_projection_messages m
+            ON m.message_id = json_extract(r.payload_json, '$.userMessageId')
+          WHERE deleted = 0
+            AND json_extract(r.payload_json, '$.modelSelection') IS NOT NULL
+            -- These run on whatever model the thread has by then.
+            AND json_extract(m.payload_json, '$.followsThreadSelection') IS NOT 1
+            AND json_extract(m.payload_json, '$.delegatedCompletion') IS NULL
+        `;
+        const nowMs = yield* Clock.currentTimeMillis;
+        return yield* Effect.forEach(rows, (row) =>
+          decodeModelSelectionJson(row.model_selection).pipe(
+            Effect.map((modelSelection): ProjectionModelUse => ({
+              threadId: ThreadId.make(row.thread_id),
+              runId: row.run_id === null ? null : RunId.make(row.run_id),
+              title: row.title,
+              modelSelection,
+              state: row.archived
+                ? "archived"
+                : row.running
+                  ? "running"
+                  : row.settled
+                    ? "settled"
+                    : row.snoozed_until !== null && Date.parse(row.snoozed_until) > nowMs
+                      ? "snoozed"
+                      : undefined,
+              leftOut: row.deleted
+                ? "deleted"
+                : row.moved_away
+                  ? "moved_away"
+                  : row.provider_subagent
+                    ? "provider_subagent"
+                    : undefined,
+            })),
+          ),
+        );
+      },
+      Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
+    );
+
     const getMessageCount: ProjectionStoreV2Shape["getMessageCount"] = (threadId) =>
       sql<{
         count: number;
@@ -14416,6 +14525,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       canStartQueuedRun: readOnReader(canStartQueuedRun),
       getHeldQueuedRuns: readOnReader(getHeldQueuedRuns),
       getUsagePaceHeldRuns: readOnReader(getUsagePaceHeldRuns),
+      listModelUses: readOnReader(listModelUses),
       getPendingNativeRequests: readOnReader(getPendingNativeRequests),
       hasUnpairedRunInterruptRequest: readOnReader(hasUnpairedRunInterruptRequest),
       hasRunInterruptRequest: readOnReader(hasRunInterruptRequest),

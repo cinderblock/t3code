@@ -552,6 +552,15 @@ import {
   UsageHistoryResult,
 } from "./quota.ts";
 import {
+  ModelMigrationApplyInput,
+  ModelMigrationError,
+  ModelMigrationOverviewResult,
+  ModelMigrationPreviewInput,
+  ModelMigrationPreviewResult,
+  ModelMigrationResult,
+  ModelMigrationUndoInput,
+} from "./modelMigration.ts";
+import {
   QueuedMessage,
   QueuedMessageCancelInput,
   QueuedMessageDiscardInput,
@@ -743,6 +752,11 @@ export const WS_METHODS = {
   workflowsGetDefinition: "workflows.getDefinition",
   workflowsSaveDefinition: "workflows.saveDefinition",
   workflowsDeleteDefinition: "workflows.deleteDefinition",
+
+  modelMigrationOverview: "modelMigration.overview",
+  modelMigrationPreview: "modelMigration.preview",
+  modelMigrationApply: "modelMigration.apply",
+  modelMigrationUndo: "modelMigration.undo",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   homeWidgetsSubscribe: "homeWidgets.subscribe",
@@ -2718,6 +2732,30 @@ const WsWorkflowsDeleteDefinitionRpc = Rpc.make(WS_METHODS.workflowsDeleteDefini
   error: EnvironmentAuthorizationError,
 });
 
+const WsModelMigrationOverviewRpc = Rpc.make(WS_METHODS.modelMigrationOverview, {
+  payload: Schema.Struct({}),
+  success: ModelMigrationOverviewResult,
+  error: Schema.Union([ModelMigrationError, EnvironmentAuthorizationError]),
+});
+
+const WsModelMigrationPreviewRpc = Rpc.make(WS_METHODS.modelMigrationPreview, {
+  payload: ModelMigrationPreviewInput,
+  success: ModelMigrationPreviewResult,
+  error: Schema.Union([ModelMigrationError, EnvironmentAuthorizationError]),
+});
+
+const WsModelMigrationApplyRpc = Rpc.make(WS_METHODS.modelMigrationApply, {
+  payload: ModelMigrationApplyInput,
+  success: ModelMigrationResult,
+  error: Schema.Union([ModelMigrationError, EnvironmentAuthorizationError]),
+});
+
+const WsModelMigrationUndoRpc = Rpc.make(WS_METHODS.modelMigrationUndo, {
+  payload: ModelMigrationUndoInput,
+  success: ModelMigrationResult,
+  error: Schema.Union([ModelMigrationError, EnvironmentAuthorizationError]),
+});
+
 const WsScheduledTasksSubscribeRpc = Rpc.make(WS_METHODS.scheduledTasksSubscribe, {
   payload: ScheduledTaskListInput,
   success: ScheduledTaskListResult,
@@ -3013,6 +3051,10 @@ export const UpstreamWsRpcGroup = RpcGroup.make(
   WsHomeWidgetsSubscribeRpc,
   WsHomeWidgetsDeleteRpc,
   WsHomeWidgetsApplyEditsRpc,
+  WsModelMigrationOverviewRpc,
+  WsModelMigrationPreviewRpc,
+  WsModelMigrationApplyRpc,
+  WsModelMigrationUndoRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

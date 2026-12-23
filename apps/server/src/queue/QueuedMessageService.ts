@@ -34,6 +34,7 @@ import {
   ThreadId,
   threadBlockReleased,
   type ThreadBlockUntil,
+  type ModelSelection,
   type QueuedMessage,
   type QueuedMessageCancelInput,
   type QueuedMessageDiscardInput,
@@ -54,6 +55,7 @@ import {
   ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
   remapComposerContextAttachments,
 } from "@t3tools/shared/composerContextReferences";
+import { modelSelectionsEqual } from "@t3tools/shared/model";
 
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
@@ -393,6 +395,15 @@ export class QueuedMessageService extends Context.Service<
     readonly update: (
       input: QueuedMessageUpdateInput,
     ) => Effect.Effect<QueuedMessage, QueuedMessageError>;
+    /**
+     * Changes only the model a pending or failed message sends with. False when it is no longer
+     * waiting, or no longer on `expected`.
+     */
+    readonly setModelSelection: (input: {
+      readonly id: QueuedMessageId;
+      readonly expected: ModelSelection;
+      readonly modelSelection: ModelSelection;
+    }) => Effect.Effect<boolean, QueuedMessageError>;
     /**
      * Cancels a pending or failed message, keeping its content for `RESTORE_WINDOW` so that losing
      * this response can't lose the message. Fails when the message is past that, so a success
@@ -753,6 +764,33 @@ const make = Effect.gen(function* () {
     const message = yield* loadById(input.id);
     yield* publishUpsert(message);
     return message;
+  });
+
+  const setModelSelection: QueuedMessageService["Service"]["setModelSelection"] = Effect.fn(
+    "QueuedMessageService.setModelSelection",
+  )(function* ({ id, expected, modelSelection }) {
+    const row = yield* loadRow(id);
+    const decoded = decodeQueuedMessageRow(row);
+    if (!("message" in decoded)) return false;
+    const { sendContext } = decoded.message;
+    if (
+      sendContext.modelSelection === undefined ||
+      !modelSelectionsEqual(sendContext.modelSelection, expected)
+    ) {
+      return false;
+    }
+    // Matching what was read keeps an edit or a send that landed in between.
+    const updated = yield* sql`
+      UPDATE fork_queued_messages
+      SET send_context_json = ${encodeSendContext({ ...sendContext, modelSelection })},
+          updated_at = ${yield* nowIso}
+      WHERE id = ${id} AND status IN ('pending', 'failed')
+        AND send_context_json = ${row.sendContextJson}
+      RETURNING id
+    `.pipe(Effect.mapError(toQueuedError("Failed to change the queued message's model")));
+    if (updated.length === 0) return false;
+    yield* publishUpsert(yield* loadById(id));
+    return true;
   });
 
   const cancelAs = Effect.fn("QueuedMessageService.cancelAs")(function* (
@@ -1471,6 +1509,7 @@ const make = Effect.gen(function* () {
     enqueue,
     enqueueForThread,
     update,
+    setModelSelection,
     cancel,
     cancelForThread,
     discard,
