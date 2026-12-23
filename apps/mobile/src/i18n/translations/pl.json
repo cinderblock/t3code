@@ -4262,6 +4262,10 @@
   "490557ab1227b83b": "Użyć kredytu resetu?",
   "29178d667d6088bb": "Użyj kredytu",
   "b7a969be583e9bde": "To połączenie nie może zarządzać kontami dostawców.",
+  "147d9219a145344d": ["Tempo liczone od: ", ["time"]],
+  "8e01099914c82c4d": "Rozłóż pozostały limit równomiernie do resetu, aby zadania w kolejce mogły ruszyć teraz",
+  "1500a8c9f6d09ee5": "Tempo od teraz",
+  "17166020000a40c4": "Cofnij",
   "f4371ee0a9c00c07": "To konto nie zgłasza już limitów w wybranych środowiskach.",
   "48ccf4190b671dc7": ["Reset o ", ["time"]],
   "5b31351313f09d8a": ["Even pace: ", ["evenPace"], "% left by now"],
@@ -14713,6 +14717,14 @@
   "79846f578813afa9": "Ukryj etykietę konta",
   "405bf172f0f71621": "Odkryj etykietę konta",
   "fd121a8a212b5242": "To połączenie nie może zarządzać kontami dostawców.",
+  "bd749027c331d88e": [
+    "Tempo liczone od: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d964c45f1c835282": "Rozłóż pozostały limit równomiernie do resetu, aby zadania w kolejce mogły ruszyć teraz",
   "808c9b0a602e6e89": "Ostatnie 24 godziny",
   "dffc5fdf9ef947ab": "Ostatnie 7 dni",
   "64b1023f84cd0e93": "Ostatnie 30 dni",

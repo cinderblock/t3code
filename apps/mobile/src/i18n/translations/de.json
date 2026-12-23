@@ -4116,6 +4116,10 @@
   "490557ab1227b83b": "Ein Reset-Guthaben verwenden?",
   "29178d667d6088bb": "Guthaben verwenden",
   "b7a969be583e9bde": "Diese Verbindung kann keine Anbieterkonten verwalten.",
+  "147d9219a145344d": ["Tempo neu gestartet: ", ["time"]],
+  "8e01099914c82c4d": "Den Rest gleichmäßig bis zum Reset verteilen, damit wartende Aufgaben jetzt starten können",
+  "1500a8c9f6d09ee5": "Tempo ab hier",
+  "17166020000a40c4": "Rückgängig",
   "f4371ee0a9c00c07": "Dieses Konto meldet in den ausgewählten Umgebungen keine Limits mehr.",
   "48ccf4190b671dc7": ["Zurücksetzung ", ["time"]],
   "5b31351313f09d8a": ["Gleichmäßiges Tempo: jetzt ", ["evenPace"], " % übrig"],
@@ -13680,6 +13684,14 @@
   "79846f578813afa9": "Kontobezeichnung ausblenden",
   "405bf172f0f71621": "Kontobezeichnung anzeigen",
   "fd121a8a212b5242": "Diese Verbindung kann keine Anbieterkonten verwalten.",
+  "bd749027c331d88e": [
+    "Tempo neu gestartet: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d964c45f1c835282": "Den Rest gleichmäßig bis zum Reset verteilen, damit wartende Aufgaben jetzt starten können",
   "808c9b0a602e6e89": "Letzte 24 Stunden",
   "dffc5fdf9ef947ab": "Letzte 7 Tage",
   "64b1023f84cd0e93": "Letzte 30 Tage",

@@ -3,6 +3,7 @@ import type {
   ServerProvider,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
+  UsagePaceStart,
 } from "@t3tools/contracts";
 import { planUsageWindows } from "@t3tools/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
@@ -171,9 +172,14 @@ function sameReset(a: ServerProviderUsageWindow, b: ServerProviderUsageWindow): 
   return Math.abs(Date.parse(a.resetsAt) - Date.parse(b.resetsAt)) <= SAME_RESET_TOLERANCE_MS;
 }
 
+/** Below this, a same-reset drop is two sources rounding differently, not usage coming back. */
+const ROUNDING_DIP_MAX = 2;
+
 /**
  * Marks windows a reset credit restarted early: usage fell to near zero while the reset time
- * stayed put. The mark carries until the window rolls over. Returns `next` when nothing changed.
+ * stayed put. The mark carries until the window rolls over. So does the user's own pace start,
+ * unless usage falls below it (a reset credit, or another account signed in). Returns `next`
+ * when nothing changed.
  */
 export function carryUsageRestarts(
   previous: ServerProviderUsageLimits | undefined,
@@ -190,15 +196,33 @@ export function carryUsageRestarts(
       prior.usedPercent - window.usedPercent >= RESTART_MIN_DROP
         ? next.checkedAt
         : (window.restartedAt ?? prior.restartedAt);
-    if (restartedAt === undefined || restartedAt === window.restartedAt) return window;
+    const carriedStart = window.paceStart ?? prior.paceStart;
+    const paceStart =
+      carriedStart !== undefined && carriedStart.usedPercent - window.usedPercent < ROUNDING_DIP_MAX
+        ? carriedStart
+        : undefined;
+    if (restartedAt === window.restartedAt && paceStart === window.paceStart) return window;
     changed = true;
-    return retrackWindow(window, { ...window, restartedAt });
+    return retrackWindow(window, { ...window, restartedAt, paceStart });
   });
   return changed ? retrackLimits(next, windows) : next;
 }
 
-/** Below this, a same-reset drop is two sources rounding differently, not usage coming back. */
-const ROUNDING_DIP_MAX = 2;
+/** Sets each window's pace start from `starts` by id, clearing it from the rest of `kind`. */
+export function withUsagePaceStarts(
+  limits: ServerProviderUsageLimits,
+  kind: ServerProviderUsageWindow["kind"],
+  starts: ReadonlyMap<string, UsagePaceStart>,
+): ServerProviderUsageLimits {
+  let changed = false;
+  const windows = limits.windows.map((window) => {
+    const paceStart = starts.get(window.id);
+    if (window.kind !== kind || window.paceStart === paceStart) return window;
+    changed = true;
+    return retrackWindow(window, { ...window, paceStart });
+  });
+  return changed ? retrackLimits(limits, windows) : limits;
+}
 
 /**
  * Keeps the higher reading when a window dips slightly under the same reset. Claude's stream

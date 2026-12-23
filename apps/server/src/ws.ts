@@ -3367,6 +3367,7 @@ const layerForkWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
   ServerForkWsRpcGroup.toLayer(
     Effect.gen(function* () {
       const usageHistory = yield* UsageHistoryRecorder.UsageHistoryRecorder;
+      const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
       const activity = yield* ActivityLog.ActivityLog;
       const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
       const threadUsage = yield* ThreadUsage.ThreadUsage;
@@ -3389,6 +3390,8 @@ const layerForkWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
             ),
           ),
         [WS_METHODS.usageGetHistory]: (input) => usageHistory.getHistory(input),
+        [WS_METHODS.usageSetPaceStart]: (input) =>
+          providerRegistry.setUsagePaceStart(input).pipe(Effect.map((changed) => ({ changed }))),
         [WS_METHODS.usageGetThreadUsage]: (input) => threadUsage.getThreadUsage(input),
         [WS_METHODS.queueEnqueueMessage]: (input) => queuedMessages.enqueue(input),
         [WS_METHODS.queueUpdateMessage]: (input) => queuedMessages.update(input),

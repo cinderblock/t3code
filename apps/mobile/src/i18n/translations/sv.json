@@ -4100,6 +4100,10 @@
   "490557ab1227b83b": "Använda en återställningskredit?",
   "29178d667d6088bb": "Använd kredit",
   "b7a969be583e9bde": "Den här anslutningen kan inte hantera leverantörskonton.",
+  "147d9219a145344d": ["Takten startades om: ", ["time"]],
+  "8e01099914c82c4d": "Fördela det som är kvar jämnt fram till återställningen, så att köat arbete kan starta nu",
+  "1500a8c9f6d09ee5": "Takt härifrån",
+  "17166020000a40c4": "Ångra",
   "f4371ee0a9c00c07": "Kontot rapporterar inte längre gränser i de valda miljöerna.",
   "48ccf4190b671dc7": ["Återställs ", ["time"]],
   "5b31351313f09d8a": ["Jämn takt: ", ["evenPace"], " % kvar vid det här laget"],
@@ -13513,6 +13517,14 @@
   "79846f578813afa9": "Dölj kontoetikett",
   "405bf172f0f71621": "Visa kontoetikett",
   "fd121a8a212b5242": "Den här anslutningen kan inte hantera leverantörskonton.",
+  "bd749027c331d88e": [
+    "Takten startades om: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d964c45f1c835282": "Fördela det som är kvar jämnt fram till återställningen, så att köat arbete kan starta nu",
   "808c9b0a602e6e89": "Senaste 24 timmarna",
   "dffc5fdf9ef947ab": "Senaste 7 dagarna",
   "64b1023f84cd0e93": "Senaste 30 dagarna",

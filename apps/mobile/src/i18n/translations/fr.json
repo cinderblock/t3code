@@ -4157,6 +4157,10 @@
   "490557ab1227b83b": "Utiliser un crédit de réinitialisation ?",
   "29178d667d6088bb": "Utiliser le crédit",
   "b7a969be583e9bde": "Cette connexion ne peut pas gérer les comptes des fournisseurs.",
+  "147d9219a145344d": ["Rythme relancé : ", ["time"]],
+  "8e01099914c82c4d": "Répartir ce qui reste uniformément jusqu’à la réinitialisation, pour que le travail en attente puisse démarrer maintenant",
+  "1500a8c9f6d09ee5": "Rythme à partir d’ici",
+  "17166020000a40c4": "Annuler",
   "f4371ee0a9c00c07": "Ce compte ne signale plus de limites dans les environnements sélectionnés.",
   "48ccf4190b671dc7": ["Réinitialisation ", ["time"]],
   "5b31351313f09d8a": ["Rythme régulier : ", ["evenPace"], " % restants à ce stade"],
@@ -13687,6 +13691,14 @@
   "79846f578813afa9": "Masquer le libellé du compte",
   "405bf172f0f71621": "Afficher le libellé du compte",
   "fd121a8a212b5242": "Cette connexion ne peut pas gérer les comptes des fournisseurs.",
+  "bd749027c331d88e": [
+    "Rythme relancé : ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d964c45f1c835282": "Répartir ce qui reste uniformément jusqu’à la réinitialisation, pour que le travail en attente puisse démarrer maintenant",
   "808c9b0a602e6e89": "Dernières 24 heures",
   "dffc5fdf9ef947ab": "7 derniers jours",
   "64b1023f84cd0e93": "30 derniers jours",

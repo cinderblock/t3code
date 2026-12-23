@@ -12112,6 +12112,16 @@
     },
     " output"
   ],
+  "bd749027c331d88e": [
+    "Tempo liczone od: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "def8ec73b031edd2": "Cofnij",
+  "83f896b022cfdd0d": "Tempo od teraz",
+  "d964c45f1c835282": "Rozłóż pozostały limit równomiernie do resetu, aby zadania w kolejce mogły ruszyć teraz",
   "3b1f86c54b4726ed": [
     "Updated ",
     {

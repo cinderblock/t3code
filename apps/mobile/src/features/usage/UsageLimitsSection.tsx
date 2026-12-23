@@ -5,6 +5,7 @@ import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react"
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
   AuthProvidersManageScope,
+  AuthSettingsWriteScope,
   type EnvironmentId,
   type ProviderConsumeResetCreditOutcome,
   type ProviderConsumeResetCreditInput,
@@ -13,9 +14,11 @@ import {
   type ServerProviderUsageWindow,
 } from "@t3tools/contracts";
 import {
+  type limitAccountSignIns,
   type ResetCreditChoice,
   paceOf,
   paceRemainingPercent,
+  paceRestartFor,
   remainingPercent,
   usageLimitDisplayPercent,
   resetCountdown,
@@ -331,6 +334,72 @@ export function ResetCredits(props: {
         </Text>
       ) : null}
       {status ? <Text className="text-sm text-foreground">{status}</Text> : null}
+    </View>
+  );
+}
+
+/** Starts even pace again from current usage, on every environment signed in to the account. */
+export function PaceRestartControls(props: {
+  readonly signIns: ReturnType<typeof limitAccountSignIns>;
+  readonly window: ServerProviderUsageWindow;
+  readonly now: number;
+}) {
+  const setPaceStart = useAtomCommand(serverEnvironment.setUsagePaceStart);
+  const [busy, setBusy] = useState(false);
+  const gt = useGT();
+  const restart = paceRestartFor([props.window], props.now);
+  if (restart === null || props.signIns.length === 0) return null;
+  const { kind, canStart, startedAt } = restart;
+  const set = async (fromHere: boolean) => {
+    setBusy(true);
+    await Promise.all(
+      props.signIns
+        .filter(({ environmentId }) => readEnvironmentScope(environmentId, AuthSettingsWriteScope))
+        .map(({ environmentId, instanceId }) =>
+          setPaceStart({ environmentId, input: { instanceId, kind, fromHere } }),
+        ),
+    );
+    setBusy(false);
+  };
+  const button = (label: string, fromHere: boolean) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: busy }}
+      disabled={busy}
+      onPress={() => void set(fromHere)}
+      className="min-h-[44px] justify-center rounded-full bg-subtle-strong px-3 py-1.5 disabled:opacity-[0.45]"
+    >
+      <Text className="text-sm font-t3-medium text-foreground">{label}</Text>
+    </Pressable>
+  );
+  return (
+    <View className="gap-2">
+      {startedAt !== null ? (
+        <Text className="text-sm text-foreground-muted">
+          <T>
+            Pace restarted{" "}
+            <Var>
+              {new Date(startedAt).toLocaleString(undefined, {
+                dateStyle: "medium",
+                timeStyle: "short",
+              })}
+            </Var>
+          </T>
+        </Text>
+      ) : null}
+      {canStart ? (
+        <Text className="text-sm text-foreground-muted">
+          <T>Spread what’s left evenly until the reset, so queued work can start now</T>
+        </Text>
+      ) : null}
+      <View className="flex-row flex-wrap gap-2">
+        {canStart
+          ? button(gt({ context: "restart the usage pace at current usage" })`Pace from here`, true)
+          : null}
+        {startedAt !== null
+          ? button(gt({ context: "undo restarting the usage pace" })`Undo`, false)
+          : null}
+      </View>
     </View>
   );
 }

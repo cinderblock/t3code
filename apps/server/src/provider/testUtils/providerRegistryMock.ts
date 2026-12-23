@@ -23,6 +23,7 @@ const makeProviderRegistryMock = (
   invalidateModelCaches: () => Effect.void,
   refreshModelCatalog: Effect.void,
   refreshUsageLimits: () => Effect.void,
+  setUsagePaceStart: () => Effect.succeed(false),
   getProviderMaintenanceCapabilitiesForInstance: (_instanceId, provider) =>
     Effect.succeed(makeManualOnlyProviderMaintenanceCapabilities({ provider, packageName: null })),
   setProviderMaintenanceActionState: () => Effect.succeed(providers),

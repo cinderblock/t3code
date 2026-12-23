@@ -191,17 +191,49 @@ describe("usagePaceGate", () => {
         settings: { ...DEFAULT_SETTINGS, usagePaceDrainMinutes: 120 },
       });
 
-    // A day out, even pace plus 2 h is 86.9%; normal may spend 15% of the 13.1% left.
+    // A day out, pace is 144 h into the 166 h it has to reach 100%; normal may spend 15% of the rest.
     const dayOut = decide(weekly(89, DAY), null);
     expect(dayOut.status).toBe("hold");
     if (dayOut.status === "hold" && dayOut.reason === "over-pace") {
-      expect(dayOut.blockingWindow.expectedPercent).toBeCloseTo((146 / 168) * 100);
-      expect(dayOut.blockingWindow.allowedPercent).toBeCloseTo(88.87, 1);
+      expect(dayOut.blockingWindow.expectedPercent).toBeCloseTo((144 / 166) * 100);
+      expect(dayOut.blockingWindow.allowedPercent).toBeCloseTo(88.73, 1);
     }
 
     // Two hours out, everything left may be spent, even at low priority.
     expect(decide(weekly(95, 2 * HOUR), -1)).toMatchObject({ status: "allow" });
     expect(decide(weekly(100, 2 * HOUR), -1)).toMatchObject({ status: "hold" });
+  });
+
+  it("paces from the user's restart to the drain lead", () => {
+    const restarted = (usedPercent: number, nowMs: number) =>
+      evaluateUsagePaceGate({
+        providers: [
+          makeProvider({
+            usageLimits: {
+              checkedAt: iso(nowMs),
+              windows: [
+                makeWindow({
+                  id: "seven_day",
+                  kind: "weekly",
+                  usedPercent,
+                  resetsAt: iso(NOW + 52 * HOUR),
+                  paceStart: { at: iso(NOW), usedPercent: 80 },
+                }),
+              ],
+            },
+          }),
+        ],
+        instanceId: "claude-main",
+        priority: -1,
+        nowMs,
+        settings: { ...DEFAULT_SETTINGS, usagePaceDrainMinutes: 120 },
+      });
+    expect(restarted(80, NOW)).toMatchObject({ status: "allow" });
+    expect(restarted(81, NOW)).toMatchObject({ status: "hold" });
+    // Halfway through the 50 h left, half of the remaining 20% is on pace.
+    expect(restarted(89, NOW + 25 * HOUR)).toMatchObject({ status: "allow" });
+    expect(restarted(91, NOW + 25 * HOUR)).toMatchObject({ status: "hold" });
+    expect(restarted(99, NOW + 50 * HOUR)).toMatchObject({ status: "allow" });
   });
 
   it("paces Antigravity Gemini and Claude/GPT models against their own pools", () => {

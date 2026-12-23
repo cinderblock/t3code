@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthProvidersManageScope,
+  AuthSettingsWriteScope,
   type EnvironmentId,
   type ProviderInstanceId,
   type ThreadId,
@@ -16,9 +17,11 @@ import {
   type PaceOptions,
   paceOf,
   paceRemainingPercent,
+  paceRestartFor,
   remainingPercent,
   usageLimitDisplayPercent,
 } from "@t3tools/shared/usageLimits";
+import { paceDrainMs } from "@t3tools/shared/usagePaceGate";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import { formatTokens, formatUsd } from "@t3tools/shared/usageFormat";
 import { formatDuration, formatResetsIn, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
@@ -32,17 +35,22 @@ import { ChevronDownIcon, TrendingUpIcon } from "lucide-react";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
-import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
+import {
+  useClientSettings,
+  useEnvironmentSettings,
+  usePrimarySettings,
+} from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
+import { useAtomCommand } from "../../state/use-atom-command";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { cn } from "../../lib/utils";
 import { usageEnvironment, type UsageAccountView } from "../../state/quota";
-import { formatUpcomingTimestamp } from "../../timestampFormat";
+import { formatDayAwareTimestamp, formatUpcomingTimestamp } from "../../timestampFormat";
 import { SeriesSwatch, UsageHistoryChart } from "../quota/UsageHistoryChart";
 import {
   type LimitGroup,
@@ -816,6 +824,9 @@ function LimitChart({
   const gt = useGT();
   const m = useMessages();
   const color = normalizeProviderAccentColor(account.accentColor) ?? barColor(account.driver);
+  const drainMs = useEnvironmentSettings(environmentId, (settings) =>
+    paceDrainMs(windows[0]!.kind, settings),
+  );
   return (
     <div className="flex min-w-0 flex-col gap-1 px-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -860,9 +871,77 @@ function LimitChart({
         environmentId={environmentId}
         instanceId={account.instanceId}
         windows={windows}
+        drainMs={drainMs}
         nowMs={now}
         color={color}
       />
+      <PaceRestartControls
+        environmentId={environmentId}
+        instanceId={account.instanceId}
+        windows={windows}
+        now={now}
+        paceOptions={paceOptions}
+      />
+    </div>
+  );
+}
+
+/** Starts even pace again from current usage, so queued work stops waiting for pace to catch up. */
+function PaceRestartControls({
+  environmentId,
+  instanceId,
+  windows,
+  now,
+  paceOptions,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly instanceId: ProviderInstanceId;
+  readonly windows: ReadonlyArray<ServerProviderUsageWindow>;
+  readonly now: number;
+  readonly paceOptions: PaceOptions;
+}) {
+  const m = useMessages();
+  const canChange = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const setPaceStart = useAtomCommand(serverEnvironment.setUsagePaceStart);
+  const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
+  const restart = paceRestartFor(windows, now, paceOptions);
+  if (restart === null || (!canChange && restart.startedAt === null)) return null;
+  const { kind, canStart, startedAt } = restart;
+  const set = (fromHere: boolean) =>
+    void setPaceStart({ environmentId, input: { instanceId, kind, fromHere } });
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      {startedAt !== null ? (
+        <span className="text-3xs text-muted-foreground">
+          <T>
+            Pace restarted{" "}
+            <Var>{formatDayAwareTimestamp(startedAt, timestampFormat, now, undefined, m)}</Var>
+          </T>
+        </span>
+      ) : null}
+      {canChange ? (
+        <span className="ms-auto flex gap-1">
+          {startedAt !== null ? (
+            <Button size="micro" variant="ghost" onClick={() => set(false)}>
+              <T context="undo restarting the usage pace">Undo</T>
+            </Button>
+          ) : null}
+          {canStart ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button size="micro" variant="outline" onClick={() => set(true)}>
+                    <T context="restart the usage pace at current usage">Pace from here</T>
+                  </Button>
+                }
+              />
+              <TooltipPopup side="left">
+                <T>Spread what’s left evenly until the reset, so queued work can start now</T>
+              </TooltipPopup>
+            </Tooltip>
+          ) : null}
+        </span>
+      ) : null}
     </div>
   );
 }

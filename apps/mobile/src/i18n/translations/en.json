@@ -4072,6 +4072,10 @@
   "490557ab1227b83b": "Use a reset credit?",
   "29178d667d6088bb": "Use credit",
   "b7a969be583e9bde": "This connection cannot manage provider accounts.",
+  "147d9219a145344d": ["Pace restarted ", ["time"]],
+  "8e01099914c82c4d": "Spread what’s left evenly until the reset, so queued work can start now",
+  "1500a8c9f6d09ee5": "Pace from here",
+  "17166020000a40c4": "Undo",
   "f4371ee0a9c00c07": "This account is no longer reporting limits on the selected environments.",
   "48ccf4190b671dc7": ["Resets ", ["time"]],
   "5b31351313f09d8a": ["Even pace: ", ["evenPace"], "% left by now"],
@@ -13415,6 +13419,15 @@
   "79846f578813afa9": "Hide account label",
   "405bf172f0f71621": "Reveal account label",
   "fd121a8a212b5242": "This connection cannot manage provider accounts.",
+  "bd749027c331d88e": [
+    "Pace restarted",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d964c45f1c835282": "Spread what’s left evenly until the reset, so queued work can start now",
   "808c9b0a602e6e89": "Past 24 hours",
   "dffc5fdf9ef947ab": "Past 7 days",
   "64b1023f84cd0e93": "Past 30 days",

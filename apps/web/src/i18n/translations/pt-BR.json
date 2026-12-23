@@ -11128,6 +11128,16 @@
     },
     " output"
   ],
+  "bd749027c331d88e": [
+    "Ritmo reiniciado: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "def8ec73b031edd2": "Desfazer",
+  "83f896b022cfdd0d": "Ritmo a partir daqui",
+  "d964c45f1c835282": "Distribuir o que resta de forma uniforme até a redefinição, para que o trabalho na fila possa começar agora",
   "3b1f86c54b4726ed": [
     "Updated ",
     {

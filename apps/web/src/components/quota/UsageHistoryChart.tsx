@@ -149,8 +149,9 @@ function SeriesLine(props: {
 }
 
 /**
- * Even-pace reference: 0% at window start → 100% at reset. When a reset credit zeroed the window
- * early, the line restarts from 0% there, so the chart reads as a sawtooth.
+ * The pace queued work follows: 0% at window start → 100% at `drainMs` before the reset. It starts
+ * again from 0% where a reset credit zeroed the window, and from current usage where the user
+ * restarted pace.
  */
 function PaceLine(props: {
   environmentId: EnvironmentId;
@@ -159,8 +160,9 @@ function PaceLine(props: {
   since: string;
   domain: ChartDomain;
   resetMs: number;
+  drainMs: number;
 }) {
-  const { environmentId, instanceId, window, since, domain, resetMs } = props;
+  const { environmentId, instanceId, window, since, domain, resetMs, drainMs } = props;
   const restartsOnReset = useClientSettings((settings) => settings.usagePaceRestartsOnReset);
   // Same key as the window's SeriesLine, so this shares its cached read.
   const history = useAtomValue(
@@ -170,10 +172,18 @@ function PaceLine(props: {
     }),
   );
   const samples = Option.getOrNull(AsyncResult.value(history))?.samples ?? [];
-  const restarts = restartsOnReset
-    ? earlyRestartTimes(samples, resetMs, resetMs - domain.startMs)
-    : [];
-  const points = evenPacePoints(domain.startMs, resetMs, restarts)
+  const paceStart = window.paceStart;
+  const paceStartMs = paceStart ? Date.parse(paceStart.at) : Number.POSITIVE_INFINITY;
+  const restarts = (
+    restartsOnReset ? earlyRestartTimes(samples, resetMs, resetMs - domain.startMs) : []
+  )
+    .filter((atMs) => atMs < paceStartMs)
+    .map((atMs) => ({ atMs, percent: 0 }));
+  if (paceStart) restarts.push({ atMs: paceStartMs, percent: paceStart.usedPercent });
+  const points = [
+    ...evenPacePoints(domain.startMs, resetMs - drainMs, restarts),
+    [resetMs, 100] as const,
+  ]
     .map(
       ([timeMs, percent]) =>
         `${timeToX(timeMs, domain).toFixed(1)},${percentToY(percent).toFixed(1)}`,
@@ -217,11 +227,13 @@ export function UsageHistoryChart(props: {
   environmentId: EnvironmentId;
   instanceId: ProviderInstanceId;
   windows: ReadonlyArray<ServerProviderUsageWindow>;
+  /** How long before the reset queued work may have spent everything. */
+  drainMs: number;
   /** The strip's clock, so the chart's "now" ticks with the meters. */
   nowMs: number;
   color: string;
 }) {
-  const { environmentId, instanceId, windows, nowMs, color } = props;
+  const { environmentId, instanceId, windows, drainMs, nowMs, color } = props;
   const gt = useGT();
   const messages = useMessages();
   const [hoverX, setHoverX] = useState<number | null>(null);
@@ -300,6 +312,7 @@ export function UsageHistoryChart(props: {
           since={since}
           domain={domain}
           resetMs={resetMs}
+          drainMs={drainMs}
         />
       ) : (
         <line

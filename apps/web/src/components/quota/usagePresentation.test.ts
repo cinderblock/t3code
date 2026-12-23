@@ -245,18 +245,23 @@ describe("reset-credit pace restarts", () => {
     ]);
   });
 
-  it("draws a sawtooth that drops to zero at each restart", () => {
+  it("jumps to each restart's own starting point", () => {
     const start = resetMs - 100;
     expect(evenPacePoints(start, resetMs, [])).toEqual([
       [start, 0],
       [resetMs, 100],
     ]);
-    expect(evenPacePoints(start, resetMs, [start + 50, start + 75])).toEqual([
+    expect(
+      evenPacePoints(start, resetMs, [
+        { atMs: start + 50, percent: 0 },
+        { atMs: start + 75, percent: 80 },
+      ]),
+    ).toEqual([
       [start, 0],
       [start + 50, 50],
       [start + 50, 0],
       [start + 75, 50],
-      [start + 75, 0],
+      [start + 75, 80],
       [resetMs, 100],
     ]);
   });

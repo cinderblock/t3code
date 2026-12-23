@@ -11089,6 +11089,16 @@
     },
     " output"
   ],
+  "bd749027c331d88e": [
+    "Ritmo reiniciado: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "def8ec73b031edd2": "Deshacer",
+  "83f896b022cfdd0d": "Ritmo desde aquí",
+  "d964c45f1c835282": "Repartir lo que queda de forma uniforme hasta el reinicio, para que el trabajo en cola pueda empezar ya",
   "3b1f86c54b4726ed": [
     "Updated ",
     {

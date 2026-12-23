@@ -84,21 +84,31 @@ export function earlyRestartTimes(
   return restarts;
 }
 
+/** Where the even-pace line jumps to a new start: 0% after a reset credit, current usage after the user's own restart. */
+export interface PaceLineRestart {
+  readonly atMs: number;
+  readonly percent: number;
+}
+
 /**
  * Even-pace reference as `[timeMs, percent]` vertices: 0% at `startMs` rising to 100% at
- * `endMs`, dropping back to 0% at each restart and rising again from there — a sawtooth.
+ * `endMs`, jumping to each restart's own percent and rising to 100% again from there.
  */
 export function evenPacePoints(
   startMs: number,
   endMs: number,
-  restarts: ReadonlyArray<number>,
+  restarts: ReadonlyArray<PaceLineRestart>,
 ): Array<readonly [number, number]> {
   const points: Array<readonly [number, number]> = [[startMs, 0]];
-  let segmentStart = startMs;
+  let from: PaceLineRestart = { atMs: startMs, percent: 0 };
   for (const restart of restarts) {
-    if (restart <= segmentStart || restart >= endMs) continue;
-    points.push([restart, ((restart - segmentStart) / (endMs - segmentStart)) * 100], [restart, 0]);
-    segmentStart = restart;
+    if (restart.atMs <= from.atMs || restart.atMs >= endMs) continue;
+    const progress = (restart.atMs - from.atMs) / (endMs - from.atMs);
+    points.push(
+      [restart.atMs, from.percent + progress * (100 - from.percent)],
+      [restart.atMs, restart.percent],
+    );
+    from = restart;
   }
   points.push([endMs, 100]);
   return points;

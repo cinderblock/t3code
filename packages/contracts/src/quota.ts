@@ -40,6 +40,24 @@ export class UsageHistoryError extends Schema.TaggedError<UsageHistoryError>()(
 ) {}
 
 /**
+ * Restarts even pace at current usage for an account's limits of one length, or puts the
+ * original pace back. Applies to every instance signed in to the same account.
+ */
+export const UsageSetPaceStartInput = Schema.Struct({
+  instanceId: ProviderInstanceId,
+  kind: Schema.Literals(["session", "weekly", "monthly"]),
+  /** True starts from here; false undoes it. */
+  fromHere: Schema.Boolean,
+});
+export type UsageSetPaceStartInput = typeof UsageSetPaceStartInput.Type;
+
+export const UsageSetPaceStartResult = Schema.Struct({
+  /** False when no limit was ahead of pace, or there was nothing to undo. */
+  changed: Schema.Boolean,
+});
+export type UsageSetPaceStartResult = typeof UsageSetPaceStartResult.Type;
+
+/**
  * Thread usage — what one thread's provider turns spent, summed from the
  * per-turn token usage the adapters record and priced like the Usage page.
  */

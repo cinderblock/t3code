@@ -4133,6 +4133,10 @@
   "490557ab1227b83b": "Usar um crédito de redefinição?",
   "29178d667d6088bb": "Usar crédito",
   "b7a969be583e9bde": "Esta conexão não pode gerenciar contas de provedores.",
+  "147d9219a145344d": ["Ritmo reiniciado: ", ["time"]],
+  "8e01099914c82c4d": "Distribuir o que resta de forma uniforme até a redefinição, para que o trabalho na fila possa começar agora",
+  "1500a8c9f6d09ee5": "Ritmo a partir daqui",
+  "17166020000a40c4": "Desfazer",
   "f4371ee0a9c00c07": "Esta conta não está mais informando limites nos ambientes selecionados.",
   "48ccf4190b671dc7": ["Renova ", ["time"]],
   "5b31351313f09d8a": ["Ritmo constante: ", ["evenPace"], "% restante até agora"],
@@ -13638,6 +13642,14 @@
   "79846f578813afa9": "Ocultar rótulo da conta",
   "405bf172f0f71621": "Mostrar rótulo da conta",
   "fd121a8a212b5242": "Esta conexão não pode gerenciar contas de provedores.",
+  "bd749027c331d88e": [
+    "Ritmo reiniciado: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d964c45f1c835282": "Distribuir o que resta de forma uniforme até a redefinição, para que o trabalho na fila possa começar agora",
   "808c9b0a602e6e89": "Últimas 24 horas",
   "dffc5fdf9ef947ab": "Últimos 7 dias",
   "64b1023f84cd0e93": "Últimos 30 dias",

@@ -9,6 +9,13 @@ import {
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 
+/** Where the user restarted even pace: from this usage at this time, up to 100% at the reset. */
+export const UsagePaceStart = Schema.Struct({
+  at: IsoDateTime,
+  usedPercent: Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 100 })),
+});
+export type UsagePaceStart = typeof UsagePaceStart.Type;
+
 /** Stable per-provider ids let sparse updates merge with full probes. */
 export const ServerProviderUsageWindow = Schema.Struct({
   id: TrimmedNonEmptyString,
@@ -22,6 +29,7 @@ export const ServerProviderUsageWindow = Schema.Struct({
   windowDurationMins: Schema.optional(NonNegativeInt),
   /** A reset credit zeroed this window early at this time; even pace counts from here. */
   restartedAt: Schema.optional(IsoDateTime),
+  paceStart: Schema.optional(UsagePaceStart),
 });
 export type ServerProviderUsageWindow = typeof ServerProviderUsageWindow.Type;
 

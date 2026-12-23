@@ -9,6 +9,8 @@ import {
   type ServerProvider,
   type ServerProviderUpdateState,
   type ServerProviderUsageLimits,
+  type UsagePaceStart,
+  type UsageSetPaceStartInput,
 } from "@t3tools/contracts";
 import type { ProviderDriverError } from "./Errors.ts";
 import * as Cause from "effect/Cause";
@@ -32,12 +34,15 @@ import * as Stream from "effect/Stream";
 import * as Semaphore from "effect/Semaphore";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { canStartPaceHere } from "@t3tools/shared/usageLimits";
+import { resolvePaceAccount } from "@t3tools/shared/usagePaceGate";
 
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import {
   carryUsageRestarts,
   holdUsageRoundingDips,
   usageProbeTime,
+  withUsagePaceStarts,
 } from "@t3tools/provider-core/server/usageLimits";
 import * as ModelManifest from "./ModelManifest.ts";
 import { applyProviderCompatibility } from "./providerCompatibility.ts";
@@ -159,6 +164,12 @@ export class ProviderRegistry extends Context.Service<
       instanceId?: ProviderInstanceId,
       options?: { readonly fresh?: boolean },
     ) => Effect.Effect<void>;
+
+    /**
+     * Restarts even pace at current usage for the account's limits of one kind that are ahead of
+     * pace, or removes those restarts. Resolves to whether anything changed.
+     */
+    readonly setUsagePaceStart: (input: UsageSetPaceStartInput) => Effect.Effect<boolean>;
 
     readonly getProviderMaintenanceCapabilitiesForInstance: (
       instanceId: ProviderInstanceId,
@@ -1775,6 +1786,43 @@ export const layer = Layer.effect(
       if (instance) yield* refreshOneUsage(instance, fresh);
     });
 
+    const setUsagePaceStart = Effect.fn("ProviderRegistry.setUsagePaceStart")(function* (
+      input: UsageSetPaceStartInput,
+    ) {
+      const now = yield* DateTime.now;
+      const nowMs = DateTime.toEpochMillis(now);
+      const at = DateTime.formatIso(now);
+      const changed = yield* Ref.modify(providersRef, (current) => {
+        const account = resolvePaceAccount(current, input.instanceId);
+        const starts = new Map<string, UsagePaceStart>();
+        for (const window of input.fromHere ? (account?.limits?.windows ?? []) : []) {
+          if (window.kind !== input.kind) continue;
+          if (canStartPaceHere(window, nowMs)) {
+            starts.set(window.id, { at, usedPercent: window.usedPercent });
+          } else if (window.paceStart !== undefined) {
+            starts.set(window.id, window.paceStart);
+          }
+        }
+        const members = new Set(account?.instanceIds ?? []);
+        const changed: Array<ServerProvider> = [];
+        const next = current.map((provider) => {
+          if (!members.has(provider.instanceId) || provider.usageLimits === undefined) {
+            return provider;
+          }
+          const usageLimits = withUsagePaceStarts(provider.usageLimits, input.kind, starts);
+          if (usageLimits === provider.usageLimits) return provider;
+          const updated = { ...provider, usageLimits };
+          changed.push(updated);
+          return updated;
+        });
+        return [changed, next] as const;
+      });
+      if (changed.length === 0) return false;
+      yield* Effect.forEach(changed, persistProvider, { concurrency: "unbounded", discard: true });
+      yield* PubSub.publish(changesPubSub, yield* Ref.get(providersRef));
+      return true;
+    });
+
     return {
       getProviders: Ref.get(providersRef),
       refresh: (provider?: ProviderDriverKind) =>
@@ -1805,6 +1853,7 @@ export const layer = Layer.effect(
           Effect.catchCause(recoverRefreshFailure),
           Effect.asVoid,
         ),
+      setUsagePaceStart,
       getProviderMaintenanceCapabilitiesForInstance,
       setProviderMaintenanceActionState,
       get streamChanges() {
@@ -1838,6 +1887,7 @@ export const layerEmpty: Layer.Layer<ProviderRegistry> = Layer.succeed(
     invalidateModelCaches: Effect.fn("ProviderRegistry.invalidateModelCaches")(() => Effect.void),
     refreshModelCatalog: Effect.void,
     refreshUsageLimits: Effect.fn("ProviderRegistry.refreshUsageLimits")(() => Effect.void),
+    setUsagePaceStart: Effect.fn("ProviderRegistry.setUsagePaceStart")(() => Effect.succeed(false)),
     getProviderMaintenanceCapabilitiesForInstance: Effect.fn(
       "ProviderRegistry.getProviderMaintenanceCapabilitiesForInstance",
     )(() => Effect.die("ProviderRegistry.layerEmpty: maintenance capabilities unavailable")),

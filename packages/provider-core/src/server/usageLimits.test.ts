@@ -4,6 +4,7 @@ import {
   applyUsageLimitsUpdate,
   carryUsageRestarts,
   holdUsageRoundingDips,
+  withUsagePaceStarts,
   resolveUsageLimitsAfterProbe,
 } from "./usageLimits.ts";
 
@@ -161,6 +162,29 @@ describe("carryUsageRestarts", () => {
   it("ignores a partial drop, such as another account's read", () => {
     const next = limits("2026-11-14T04:05:00.000Z", 40);
     expect(carryUsageRestarts(limits("2026-11-14T04:00:00.000Z", 80), next)).toBe(next);
+  });
+
+  it("carries the user's pace start until rollover, or until usage falls below it", () => {
+    const paceStart = { at: "2026-11-17T00:00:00.000Z", usedPercent: 79 };
+    const started = withUsagePaceStarts(
+      limits("2026-11-17T00:00:00.000Z", 79),
+      "weekly",
+      new Map([[weekly.id, paceStart]]),
+    );
+    const carried = carryUsageRestarts(started, limits("2026-11-17T01:00:00.000Z", 81));
+    expect(carried.windows[0]?.paceStart).toEqual(paceStart);
+
+    for (const next of [
+      limits("2026-11-17T02:00:00.000Z", 0),
+      limits("2026-11-17T02:00:00.000Z", 40),
+      limits("2026-11-20T10:05:00.000Z", 85, "2026-11-27T10:00:00.000Z"),
+    ]) {
+      expect(carryUsageRestarts(carried, next).windows[0]?.paceStart).toBeUndefined();
+    }
+
+    const undone = withUsagePaceStarts(carried, "weekly", new Map());
+    const after = carryUsageRestarts(undone, limits("2026-11-17T03:00:00.000Z", 82));
+    expect(after.windows[0]?.paceStart).toBeUndefined();
   });
 });
 

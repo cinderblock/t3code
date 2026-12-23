@@ -4,15 +4,19 @@ import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { resetCreditFailureText } from "@t3tools/client-runtime/state/usage";
 import {
   AuthProvidersManageScope,
+  AuthSettingsWriteScope,
   EnvironmentId,
   type ProviderConsumeResetCreditInput,
   type ProviderConsumeResetCreditOutcome,
   type ServerProviderResetCredits,
+  type ServerProviderUsageWindow,
 } from "@t3tools/contracts";
 import {
   collectLimitAccounts,
   collectLimitPools,
+  limitAccountSignIns,
   paceRemainingPercent,
+  paceRestartFor,
   remainingPercent,
   usageLimitDisplayPercent,
   type ResetCreditChoice,
@@ -169,6 +173,71 @@ export function ResetCredits(props: {
   );
 }
 
+/** Starts even pace again from current usage, on every environment signed in to the account. */
+function PaceRestartControls(props: {
+  readonly signIns: ReturnType<typeof limitAccountSignIns>;
+  readonly window: ServerProviderUsageWindow;
+  readonly now: number;
+}) {
+  const theme = useTheme();
+  const m = useMessages();
+  const [busy, setBusy] = useState(false);
+  const restart = paceRestartFor([props.window], props.now);
+  if (restart === null || props.signIns.length === 0) return null;
+  const { kind, canStart, startedAt } = restart;
+  const set = async (fromHere: boolean) => {
+    setBusy(true);
+    await Promise.all(
+      props.signIns
+        .filter(({ environmentId }) => readEnvironmentScope(environmentId, AuthSettingsWriteScope))
+        .map(({ environmentId, instanceId }) =>
+          runAtomCommand(appAtomRegistry, serverEnvironment.setUsagePaceStart, {
+            environmentId,
+            input: { instanceId, kind, fromHere },
+          }),
+        ),
+    );
+    setBusy(false);
+  };
+  return (
+    <View layout={{ gap: 8 }}>
+      {startedAt === null ? null : (
+        <Text fontSize={14} color={theme.secondary} numberOfLines={0}>
+          {m(
+            msg`Pace restarted ${{
+              time: new Date(startedAt).toLocaleString(undefined, {
+                dateStyle: "medium",
+                timeStyle: "short",
+              }),
+            }}`,
+          )}
+        </Text>
+      )}
+      {canStart ? (
+        <Text fontSize={14} color={theme.secondary} numberOfLines={0}>
+          {m(msg("Spread what’s left evenly until the reset, so queued work can start now"))}
+        </Text>
+      ) : null}
+      <View layout={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {canStart ? (
+          <PillButton
+            label={m(msg({ context: "restart the usage pace at current usage" })`Pace from here`)}
+            disabled={busy}
+            onPress={() => void set(true)}
+          />
+        ) : null}
+        {startedAt === null ? null : (
+          <PillButton
+            label={m(msg({ context: "undo restarting the usage pace" })`Undo`)}
+            disabled={busy}
+            onPress={() => void set(false)}
+          />
+        )}
+      </View>
+    </View>
+  );
+}
+
 export function UsageAccountScreen() {
   const showUsed = useAtomValue(preferencesAtom, (preferences) => preferences.usageLimitsShowUsed);
   const theme = useTheme();
@@ -262,6 +331,11 @@ export function UsageAccountScreen() {
                 {m(msg`Restores ${{ percent: reset.restoresPercent }}% of the pool`)}
               </Text>
             ) : null}
+            <PaceRestartControls
+              signIns={limitAccountSignIns(selected, account)}
+              window={window}
+              now={now}
+            />
           </Card>
           <Card gap={8}>
             <Text fontSize={14} fontWeight="medium" color={theme.foreground}>

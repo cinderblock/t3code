@@ -202,6 +202,16 @@ function selectPaceGateWindows(
   return [...cycle, ...session];
 }
 
+/** How long before `kind`'s reset queued work may have spent everything; 0 with gating off. */
+export function paceDrainMs(
+  kind: ServerProviderUsageWindow["kind"],
+  settings: UsagePaceSettings | null | undefined,
+): number {
+  if (settings?.usagePaceGateEnabled === false) return 0;
+  if (kind !== "weekly" && kind !== "monthly") return 0;
+  return (settings?.usagePaceDrainMinutes ?? DEFAULT_USAGE_PACE_DRAIN_MINUTES) * 60_000;
+}
+
 const WINDOW_TIE_RANK: Readonly<Record<ServerProviderUsageWindow["kind"], number>> = {
   monthly: 3,
   weekly: 2,
@@ -273,8 +283,6 @@ export function evaluateUsagePaceGate(input: {
     return { status: "hold", reason: "usage-stale", capPercent };
   }
 
-  const drainMs =
-    (input.settings?.usagePaceDrainMinutes ?? DEFAULT_USAGE_PACE_DRAIN_MINUTES) * 60_000;
   let worst: { readonly window: UsagePaceBlockingWindow; readonly excess: number } | null = null;
   let headroomPercent = 100;
   for (const window of windows) {
@@ -286,11 +294,10 @@ export function evaluateUsagePaceGate(input: {
     if (window.usedPercent === 0 && window.resetsAt === undefined) {
       continue;
     }
-    const elapsed = elapsedShare(
-      window,
-      window.kind === "session" ? input.nowMs : input.nowMs + drainMs,
-      input.pace,
-    );
+    const elapsed = elapsedShare(window, input.nowMs, {
+      ...input.pace,
+      drainMs: paceDrainMs(window.kind, input.settings),
+    });
     const expectedPercent = elapsed === null ? 100 : elapsed * 100;
     const allowedPercent = allowedPercentForCap(expectedPercent, capPercent);
     const exceeded = window.usedPercent >= 100 || window.usedPercent > allowedPercent;

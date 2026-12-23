@@ -20,6 +20,7 @@ import {
   exhaustedUsageWindow,
   paceOf,
   paceRemainingPercent,
+  paceRestartFor,
   usageLimitDisplayPercent,
   resolveNewThreadModelSelection,
   unshownFailedHubAccounts,
@@ -242,6 +243,18 @@ describe("pace", () => {
     expect(elapsedShare(restarted, now)).toBeCloseTo(1 / 3);
     expect(paceRemainingPercent(restarted, now)).toBe(67);
     expect(elapsedShare(restarted, now, { restartsOnReset: false })).toBeCloseTo(0.6);
+  });
+
+  it("offers a pace restart only for a limit that is ahead, and an undo afterwards", () => {
+    const spent = { ...window, usedPercent: 80 };
+    const idle = { ...window, id: "scoped", usedPercent: 0 };
+    expect(paceRestartFor([idle], now)).toBeNull();
+    expect(paceRestartFor([spent, idle], now)).toMatchObject({ canStart: true, startedAt: null });
+
+    const at = "2026-09-03T12:00:00.000Z";
+    const started = { ...spent, paceStart: { at, usedPercent: 80 } };
+    expect(paceRemainingPercent(started, now)).toBe(20);
+    expect(paceRestartFor([started, idle], now)).toMatchObject({ canStart: false, startedAt: at });
   });
 });
 

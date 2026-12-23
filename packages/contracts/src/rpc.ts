@@ -547,6 +547,8 @@ import {
   ThreadUsageResult,
   UsageHistoryError,
   UsageHistoryInput,
+  UsageSetPaceStartInput,
+  UsageSetPaceStartResult,
   UsageHistoryResult,
 } from "./quota.ts";
 import {
@@ -831,6 +833,7 @@ export const WS_METHODS = {
   subscribeProjectClones: "subscribeProjectClones",
 
   usageGetHistory: "usage.getHistory",
+  usageSetPaceStart: "usage.setPaceStart",
   activityRecord: "activity.record",
   usageGetThreadUsage: "usage.getThreadUsage",
 
@@ -2833,6 +2836,12 @@ const WsUsageGetHistoryRpc = Rpc.make(WS_METHODS.usageGetHistory, {
   error: Schema.Union([UsageHistoryError, EnvironmentAuthorizationError]),
 });
 
+const WsUsageSetPaceStartRpc = Rpc.make(WS_METHODS.usageSetPaceStart, {
+  payload: UsageSetPaceStartInput,
+  success: UsageSetPaceStartResult,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsUsageGetThreadUsageRpc = Rpc.make(WS_METHODS.usageGetThreadUsage, {
   payload: ThreadUsageInput,
   success: ThreadUsageResult,
@@ -3192,6 +3201,7 @@ export const UpstreamWsRpcGroup = RpcGroup.make(
 export const ForkWsRpcGroup = RpcGroup.make(
   WsActivityRecordRpc,
   WsUsageGetHistoryRpc,
+  WsUsageSetPaceStartRpc,
   WsUsageGetThreadUsageRpc,
   WsQueueEnqueueMessageRpc,
   WsQueueUpdateMessageRpc,

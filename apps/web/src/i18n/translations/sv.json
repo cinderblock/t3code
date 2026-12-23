@@ -11047,6 +11047,16 @@
     },
     " output"
   ],
+  "bd749027c331d88e": [
+    "Takten startades om: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "def8ec73b031edd2": "Ångra",
+  "83f896b022cfdd0d": "Takt härifrån",
+  "d964c45f1c835282": "Fördela det som är kvar jämnt fram till återställningen, så att köat arbete kan starta nu",
   "3b1f86c54b4726ed": [
     "Updated ",
     {
