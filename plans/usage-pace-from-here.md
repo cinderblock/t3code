@@ -26,8 +26,11 @@ spread evenly to the reset and queued work can start now, slower than usual.
 - `usage.setPaceStart` -> `ProviderRegistry.setUsagePaceStart`: for every instance on the account,
   marks each limit of that length that is ahead of pace. One behind pace (Fable at 0%) is left
   alone, since starting it from here would tighten it.
-- Each environment has its own queue, so the web card sets only the environment it shows. Mobile's
-  account screen sets every environment signed in to the account.
+- Each environment has its own queue and its own start. The button and Undo set every connected
+  environment signed in to the account, on web and mobile alike (user, 2026-12-23; the web card
+  first set only the environment it showed). An offline environment keeps its old pace.
+- Clients must not pre-check the scope with `readEnvironmentScope`: another host's session may not
+  have loaded, which reads as "no" and skips it silently. The command itself waits for the session.
 - No MCP tool: it would let an agent loosen its own pacing.
 
 ## Progress
@@ -38,4 +41,5 @@ spread evenly to the reset and queued work can start now, slower than usual.
 - [x] Dev server on real usage (81% used): set, undo, and set again work, the send button goes from
       held to sendable, Fable stays unmarked, and the start survives a server restart. The mobile
       screens are type-checked only, not run on a device.
-- [x] Commit, push; relaunch watcher started
+- [x] Commit, push; relaunch watchers started on Noook and Quasar
+- [x] Web card sets every connected environment (unit-tested; not tried with two live hosts)

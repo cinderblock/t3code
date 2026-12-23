@@ -14,6 +14,7 @@ import {
   type LimitPace,
   type LimitPoolMember,
   type LimitPoolWindow,
+  limitAccountSignIns,
   type PaceOptions,
   paceOf,
   paceRemainingPercent,
@@ -41,7 +42,9 @@ import {
   usePrimarySettings,
 } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
+import { environmentPresentations } from "../../state/presentation";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
@@ -886,7 +889,7 @@ function LimitChart({
   );
 }
 
-/** Starts even pace again from current usage, so queued work stops waiting for pace to catch up. */
+/** Starts even pace again from current usage, on every connected environment signed in to the account. */
 function PaceRestartControls({
   environmentId,
   instanceId,
@@ -907,8 +910,18 @@ function PaceRestartControls({
   const restart = paceRestartFor(windows, now, paceOptions);
   if (restart === null || (!canChange && restart.startedAt === null)) return null;
   const { kind, canStart, startedAt } = restart;
-  const set = (fromHere: boolean) =>
-    void setPaceStart({ environmentId, input: { instanceId, kind, fromHere } });
+  const set = (fromHere: boolean) => {
+    const signIns = limitAccountSignIns(
+      appAtomRegistry.get(environmentPresentations.presentationsWithProvidersAtom),
+      { key: `${environmentId}:${instanceId}` },
+    );
+    for (const signIn of signIns) {
+      void setPaceStart({
+        environmentId: signIn.environmentId,
+        input: { instanceId: signIn.instanceId, kind, fromHere },
+      });
+    }
+  };
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       {startedAt !== null ? (

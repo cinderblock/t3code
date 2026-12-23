@@ -4,7 +4,6 @@ import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { resetCreditFailureText } from "@t3tools/client-runtime/state/usage";
 import {
   AuthProvidersManageScope,
-  AuthSettingsWriteScope,
   EnvironmentId,
   type ProviderConsumeResetCreditInput,
   type ProviderConsumeResetCreditOutcome,
@@ -173,7 +172,7 @@ export function ResetCredits(props: {
   );
 }
 
-/** Starts even pace again from current usage, on every environment signed in to the account. */
+/** Starts even pace again from current usage, on every connected environment signed in to the account. */
 function PaceRestartControls(props: {
   readonly signIns: ReturnType<typeof limitAccountSignIns>;
   readonly window: ServerProviderUsageWindow;
@@ -188,14 +187,12 @@ function PaceRestartControls(props: {
   const set = async (fromHere: boolean) => {
     setBusy(true);
     await Promise.all(
-      props.signIns
-        .filter(({ environmentId }) => readEnvironmentScope(environmentId, AuthSettingsWriteScope))
-        .map(({ environmentId, instanceId }) =>
-          runAtomCommand(appAtomRegistry, serverEnvironment.setUsagePaceStart, {
-            environmentId,
-            input: { instanceId, kind, fromHere },
-          }),
-        ),
+      props.signIns.map(({ environmentId, instanceId }) =>
+        runAtomCommand(appAtomRegistry, serverEnvironment.setUsagePaceStart, {
+          environmentId,
+          input: { instanceId, kind, fromHere },
+        }),
+      ),
     );
     setBusy(false);
   };

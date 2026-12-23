@@ -16,6 +16,7 @@ import {
   collectHttpQuotaSources,
   collectLimitAccounts,
   collectLimitPools,
+  limitAccountSignIns,
   elapsedShare,
   exhaustedUsageWindow,
   paceOf,
@@ -401,6 +402,37 @@ describe("pools", () => {
       },
     });
     expect(collectLimitAccounts(input)).toHaveLength(1);
+  });
+
+  it("lists an account's sign-ins on connected environments only", () => {
+    const host = (name: string, email: string, phase: string) =>
+      [
+        EnvironmentId.make(name),
+        {
+          entry: { target: { label: name } },
+          connection: { phase },
+          serverConfig: {
+            providers: [
+              provider({
+                driver: claude,
+                instanceId: ProviderInstanceId.make("claude"),
+                auth: { status: "authenticated", email },
+                usageLimits: { checkedAt, windows: [window] },
+              }),
+            ],
+          },
+        },
+      ] as const;
+    const signIns = limitAccountSignIns(
+      new Map([
+        host("shown", "same@example.com", "connected"),
+        host("other", "same@example.com", "connected"),
+        host("asleep", "same@example.com", "offline"),
+        host("stranger", "else@example.com", "connected"),
+      ]),
+      { key: "other:claude" },
+    );
+    expect(signIns.map(({ environmentId }) => environmentId)).toEqual(["shown", "other"]);
   });
 
   it("takes windows from a fresher hub read but credits and redeem from the native instance", () => {

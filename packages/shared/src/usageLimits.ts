@@ -251,16 +251,15 @@ export function providersWithLimits(
   );
 }
 
-export type LimitPresentations = ReadonlyMap<
-  EnvironmentId,
-  {
-    readonly entry: { readonly target: { readonly label: string } };
-    readonly serverConfig: {
-      readonly providers: readonly ServerProvider[];
-      readonly usageLimitSources?: UsageLimitSourceSnapshots | undefined;
-    } | null;
-  }
->;
+interface LimitPresentation {
+  readonly entry: { readonly target: { readonly label: string } };
+  readonly serverConfig: {
+    readonly providers: readonly ServerProvider[];
+    readonly usageLimitSources?: UsageLimitSourceSnapshots | undefined;
+  } | null;
+}
+
+export type LimitPresentations = ReadonlyMap<EnvironmentId, LimitPresentation>;
 
 export function collectExternalUsageLinks(
   presentations: LimitPresentations,
@@ -571,9 +570,12 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
   return [...accounts.values()];
 }
 
-/** The provider instances signed in to a limits row's account; empty for a hub-only account. */
+/** The connected provider instances signed in to a limits row's account; empty for a hub-only account. */
 export function limitAccountSignIns(
-  presentations: LimitPresentations,
+  presentations: ReadonlyMap<
+    EnvironmentId,
+    LimitPresentation & { readonly connection: { readonly phase: string } }
+  >,
   account: Pick<LimitAccount, "key">,
 ): ReadonlyArray<{
   readonly environmentId: EnvironmentId;
@@ -594,7 +596,9 @@ export function limitAccountSignIns(
     ({ environmentId, instanceId }) => `${environmentId}:${instanceId}` === account.key,
   )?.rowKey;
   return signIns.flatMap(({ environmentId, instanceId, rowKey }) =>
-    rowKey === row ? [{ environmentId, instanceId }] : [],
+    rowKey === row && presentations.get(environmentId)?.connection.phase === "connected"
+      ? [{ environmentId, instanceId }]
+      : [],
   );
 }
 

@@ -5,7 +5,6 @@ import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react"
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
   AuthProvidersManageScope,
-  AuthSettingsWriteScope,
   type EnvironmentId,
   type ProviderConsumeResetCreditOutcome,
   type ProviderConsumeResetCreditInput,
@@ -338,7 +337,7 @@ export function ResetCredits(props: {
   );
 }
 
-/** Starts even pace again from current usage, on every environment signed in to the account. */
+/** Starts even pace again from current usage, on every connected environment signed in to the account. */
 export function PaceRestartControls(props: {
   readonly signIns: ReturnType<typeof limitAccountSignIns>;
   readonly window: ServerProviderUsageWindow;
@@ -353,11 +352,9 @@ export function PaceRestartControls(props: {
   const set = async (fromHere: boolean) => {
     setBusy(true);
     await Promise.all(
-      props.signIns
-        .filter(({ environmentId }) => readEnvironmentScope(environmentId, AuthSettingsWriteScope))
-        .map(({ environmentId, instanceId }) =>
-          setPaceStart({ environmentId, input: { instanceId, kind, fromHere } }),
-        ),
+      props.signIns.map(({ environmentId, instanceId }) =>
+        setPaceStart({ environmentId, input: { instanceId, kind, fromHere } }),
+      ),
     );
     setBusy(false);
   };
