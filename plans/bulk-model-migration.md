@@ -1,6 +1,6 @@
 # Move everything from one model to another
 
-Status: **approved 2026-12-23 ("yes yes yes. sounds good. do it"). Built; being checked. Not merged.**
+Status: **approved 2026-12-23 ("yes yes yes. sounds good. do it"). Merged to `master` 2026-12-23. Evals not run.**
 
 ## Goal
 
@@ -168,11 +168,9 @@ a slug that doesn't parse gets no prompt.
 5. [x] MCP tool and the two gaps (`9beb26bc58a`)
 6. [x] Dialog, its entry points, and the new-model prompt
 7. [x] Translations, user docs, Gemini copy review, and a run in the real app against isolated data
-8. [ ] `vp run check:changed`, merge to `master`, restart when idle
+8. [x] `vp run check:changed`, merge to `master`. The idle restart picks it up; other machines need
+       the update too before the dialog can move anything on them
 9. [ ] Evals (see the open question)
-
-sentinel is reserved for benchmarks 2026-12-23 3:40 AM PST until the "Orchestrate threads on
-sentinel" thread says so (noon at the latest), and again after 9:30 PM PST. Run no checks there then.
 
 ## Open questions
 
