@@ -10445,16 +10445,6 @@
     },
     " output"
   ],
-  "bd749027c331d88e": [
-    "페이스 다시 시작: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "def8ec73b031edd2": "실행 취소",
-  "83f896b022cfdd0d": "여기부터 페이스 조절",
-  "d964c45f1c835282": "남은 사용량을 초기화 시점까지 고르게 나눠 대기 중인 작업을 지금 시작할 수 있게 합니다",
   "3b1f86c54b4726ed": [
     "Updated ",
     {
@@ -18899,6 +18889,7 @@
   "4fa838f00afd5f86": "Hold messages over usage pace",
   "6869b07da5d9e3a4": "Usage pace allowances",
   "7591f1e2e4aeca51": "초기화 전에 남은 사용량 소진",
+  "52544f20dfde0f27": "사용량을 다시 고르게 나누는 간격",
   "d5110e041bd41b25": "다시 알림 옵션",
   "ce4c1599719b5fd0": "자동 줄 바꿈",
   "50ae4184e50fc9f0": "입력창 컨텍스트",
@@ -19061,6 +19052,8 @@
   ],
   "2aaed55f16fe2392": ["Reset ", ["label"], " pace allowance to default"],
   "4005782d882c193a": ["Usage pace allowance for ", ["label"]],
+  "da4f8215a20db52b": "주간 또는 월간 한도가 페이스를 앞서면 그 시점부터 남은 사용량을 고르게 나눕니다. 최대 이 간격마다 실행됩니다. 대기 중인 스레드가 며칠이 아니라 몇 시간만 기다리게 됩니다.",
+  "a196220503a75685": "사용량을 다시 나누는 간격을 기본값으로 재설정",
   "b761ad2e4937e176": "주간 또는 월간 한도가 초기화되기 전에 대기 중인 스레드가 남은 사용량을 쓰게 합니다. 속도는 이 시간만큼 일찍 초기화에 도달합니다.",
   "baa940ef4bb48b08": "남은 사용량 소진을 기본값으로 재설정",
   "71e072d233a66a6a": "끔",
@@ -21061,6 +21054,7 @@
   "1d2084ee77ca4012": "usage pace quota priority normal cap allowance",
   "49fbea5a183c3395": "Low-priority pace allowance",
   "72c86b90058ffbac": "usage pace quota priority low cap allowance",
+  "f4758c43236ae3a8": "사용량 페이스 한도 재시작 분배 초과 간격 시간 주간",
   "41a7b9fee3855ff5": "사용량 속도 할당량 소진 남은 주간 월간 초기화 끝",
   "cac7d70a0cd22347": "숨기기 접기 실행 중 모니터링 스레드 인박스 사이드바 선반 작업 중",
   "0d0e463ae7aa21b8": "queued scheduled send later message waiting shelf sidebar idle reset 대기열 예약 나중에 보내기 메시지 대기 사이드바 유휴 초기화",

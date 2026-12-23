@@ -11167,16 +11167,6 @@
     },
     " output"
   ],
-  "bd749027c331d88e": [
-    "Rythme relancé : ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "def8ec73b031edd2": "Annuler",
-  "83f896b022cfdd0d": "Rythme à partir d’ici",
-  "d964c45f1c835282": "Répartir ce qui reste uniformément jusqu’à la réinitialisation, pour que le travail en attente puisse démarrer maintenant",
   "3b1f86c54b4726ed": [
     "Updated ",
     {
@@ -20070,6 +20060,7 @@
   "4fa838f00afd5f86": "Hold messages over usage pace",
   "6869b07da5d9e3a4": "Usage pace allowances",
   "7591f1e2e4aeca51": "Dépenser l’utilisation restante avant la réinitialisation",
+  "52544f20dfde0f27": "Rééquilibrer l’utilisation toutes les",
   "d5110e041bd41b25": "Options de report",
   "ce4c1599719b5fd0": "Retour à la ligne",
   "50ae4184e50fc9f0": "Contexte de la zone de saisie",
@@ -20233,6 +20224,8 @@
   ],
   "2aaed55f16fe2392": ["Reset ", ["label"], " pace allowance to default"],
   "4005782d882c193a": ["Usage pace allowance for ", ["label"]],
+  "da4f8215a20db52b": "Quand une limite hebdomadaire ou mensuelle est en avance sur le rythme, répartit ce qui reste uniformément à partir de là, au plus à cette fréquence. Les fils en attente patientent alors des heures plutôt que des jours.",
+  "a196220503a75685": "Réinitialiser la fréquence de rééquilibrage de l’utilisation",
   "b761ad2e4937e176": "Avant la réinitialisation d’une limite hebdomadaire ou mensuelle, les fils en file peuvent dépenser ce qui reste. Le rythme compte jusqu’à la réinitialisation avec cette avance.",
   "baa940ef4bb48b08": "Rétablir la dépense de l’utilisation restante par défaut",
   "71e072d233a66a6a": "Désactivé",
@@ -22292,6 +22285,7 @@
   "1d2084ee77ca4012": "usage pace quota priority normal cap allowance",
   "49fbea5a183c3395": "Low-priority pace allowance",
   "72c86b90058ffbac": "usage pace quota priority low cap allowance",
+  "f4758c43236ae3a8": "utilisation rythme quota relancer répartir avance intervalle heures hebdomadaire",
   "41a7b9fee3855ff5": "utilisation rythme quota dépenser restant reste hebdomadaire mensuel réinitialisation fin",
   "cac7d70a0cd22347": "masquer regrouper en cours surveillance fils boîte de réception barre latérale étagère",
   "0d0e463ae7aa21b8": "file d’attente planifié envoyer plus tard message en attente étagère barre latérale inactif réinitialisation",

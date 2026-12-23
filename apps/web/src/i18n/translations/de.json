@@ -11216,16 +11216,6 @@
     },
     " output"
   ],
-  "bd749027c331d88e": [
-    "Tempo neu gestartet: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "def8ec73b031edd2": "Rückgängig",
-  "83f896b022cfdd0d": "Tempo ab hier",
-  "d964c45f1c835282": "Den Rest gleichmäßig bis zum Reset verteilen, damit wartende Aufgaben jetzt starten können",
   "3b1f86c54b4726ed": [
     "Updated ",
     {
@@ -20040,6 +20030,7 @@
   "4fa838f00afd5f86": "Hold messages over usage pace",
   "6869b07da5d9e3a4": "Usage pace allowances",
   "7591f1e2e4aeca51": "Restliche Nutzung vor dem Zurücksetzen aufbrauchen",
+  "52544f20dfde0f27": "Verbrauch neu verteilen alle",
   "d5110e041bd41b25": "Optionen zum Zurückstellen",
   "ce4c1599719b5fd0": "Zeilenumbruch",
   "50ae4184e50fc9f0": "Kontext im Eingabefeld",
@@ -20207,6 +20198,8 @@
   ],
   "2aaed55f16fe2392": ["Reset ", ["label"], " pace allowance to default"],
   "4005782d882c193a": ["Usage pace allowance for ", ["label"]],
+  "da4f8215a20db52b": "Wenn ein Wochen- oder Monatslimit dem Tempo voraus ist, wird der Rest ab da gleichmäßig verteilt, höchstens so oft. Wartende Threads warten dann Stunden statt Tage.",
+  "a196220503a75685": "Intervall für die Neuverteilung des Verbrauchs auf Standard zurücksetzen",
   "b761ad2e4937e176": "Vor dem Zurücksetzen eines Wochen- oder Monatslimits dürfen wartende Threads den Rest aufbrauchen. Das Tempo rechnet um diese Zeit früher mit dem Zurücksetzen.",
   "baa940ef4bb48b08": "Aufbrauchen restlicher Nutzung auf Standard zurücksetzen",
   "71e072d233a66a6a": "Aus",
@@ -22259,6 +22252,7 @@
   "1d2084ee77ca4012": "usage pace quota priority normal cap allowance",
   "49fbea5a183c3395": "Low-priority pace allowance",
   "72c86b90058ffbac": "usage pace quota priority low cap allowance",
+  "f4758c43236ae3a8": "nutzung verbrauch tempo limit neustart verteilen voraus intervall stunden wöchentlich",
   "41a7b9fee3855ff5": "nutzung tempo kontingent aufbrauchen rest übrig woche monat zurücksetzen ende",
   "cac7d70a0cd22347": "ausblenden einklappen laufende überwachende threads posteingang seitenleiste in arbeit ablage",
   "0d0e463ae7aa21b8": "eingereiht geplant später senden nachricht wartend ablage seitenleiste inaktiv reset",

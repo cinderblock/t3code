@@ -1,7 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthProvidersManageScope,
-  AuthSettingsWriteScope,
   type EnvironmentId,
   type ProviderInstanceId,
   type ThreadId,
@@ -14,11 +13,9 @@ import {
   type LimitPace,
   type LimitPoolMember,
   type LimitPoolWindow,
-  limitAccountSignIns,
   type PaceOptions,
   paceOf,
   paceRemainingPercent,
-  paceRestartFor,
   remainingPercent,
   usageLimitDisplayPercent,
 } from "@t3tools/shared/usageLimits";
@@ -42,18 +39,15 @@ import {
   usePrimarySettings,
 } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
-import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
-import { environmentPresentations } from "../../state/presentation";
 import { useEnvironmentScope } from "../../state/session";
-import { useAtomCommand } from "../../state/use-atom-command";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { cn } from "../../lib/utils";
 import { usageEnvironment, type UsageAccountView } from "../../state/quota";
-import { formatDayAwareTimestamp, formatUpcomingTimestamp } from "../../timestampFormat";
+import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { SeriesSwatch, UsageHistoryChart } from "../quota/UsageHistoryChart";
 import {
   type LimitGroup,
@@ -878,83 +872,6 @@ function LimitChart({
         nowMs={now}
         color={color}
       />
-      <PaceRestartControls
-        environmentId={environmentId}
-        instanceId={account.instanceId}
-        windows={windows}
-        now={now}
-        paceOptions={paceOptions}
-      />
-    </div>
-  );
-}
-
-/** Starts even pace again from current usage, on every connected environment signed in to the account. */
-function PaceRestartControls({
-  environmentId,
-  instanceId,
-  windows,
-  now,
-  paceOptions,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly instanceId: ProviderInstanceId;
-  readonly windows: ReadonlyArray<ServerProviderUsageWindow>;
-  readonly now: number;
-  readonly paceOptions: PaceOptions;
-}) {
-  const m = useMessages();
-  const canChange = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  const setPaceStart = useAtomCommand(serverEnvironment.setUsagePaceStart);
-  const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
-  const restart = paceRestartFor(windows, now, paceOptions);
-  if (restart === null || (!canChange && restart.startedAt === null)) return null;
-  const { kind, canStart, startedAt } = restart;
-  const set = (fromHere: boolean) => {
-    const signIns = limitAccountSignIns(
-      appAtomRegistry.get(environmentPresentations.presentationsWithProvidersAtom),
-      { key: `${environmentId}:${instanceId}` },
-    );
-    for (const signIn of signIns) {
-      void setPaceStart({
-        environmentId: signIn.environmentId,
-        input: { instanceId: signIn.instanceId, kind, fromHere },
-      });
-    }
-  };
-  return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      {startedAt !== null ? (
-        <span className="text-3xs text-muted-foreground">
-          <T>
-            Pace restarted{" "}
-            <Var>{formatDayAwareTimestamp(startedAt, timestampFormat, now, undefined, m)}</Var>
-          </T>
-        </span>
-      ) : null}
-      {canChange ? (
-        <span className="ms-auto flex gap-1">
-          {startedAt !== null ? (
-            <Button size="micro" variant="ghost" onClick={() => set(false)}>
-              <T context="undo restarting the usage pace">Undo</T>
-            </Button>
-          ) : null}
-          {canStart ? (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button size="micro" variant="outline" onClick={() => set(true)}>
-                    <T context="restart the usage pace at current usage">Pace from here</T>
-                  </Button>
-                }
-              />
-              <TooltipPopup side="left">
-                <T>Spread what’s left evenly until the reset, so queued work can start now</T>
-              </TooltipPopup>
-            </Tooltip>
-          ) : null}
-        </span>
-      ) : null}
     </div>
   );
 }

@@ -133,6 +133,11 @@ export const UsagePaceDrainMinutes = Schema.Int.check(
 );
 export const DEFAULT_USAGE_PACE_DRAIN_MINUTES = 120;
 
+/** How often even pace may start again from current usage when a weekly or monthly limit is ahead. */
+export const UsagePaceRestartHours = Schema.Literals([3, 6, 12, 24]);
+export type UsagePaceRestartHours = typeof UsagePaceRestartHours.Type;
+export const DEFAULT_USAGE_PACE_RESTART_HOURS: UsagePaceRestartHours = 6;
+
 export const UsagePaceCapsPatch = Schema.Struct({
   high: Schema.optionalKey(Schema.NullOr(UsagePaceCapPercent)),
   normal: Schema.optionalKey(Schema.NullOr(UsagePaceCapPercent)),
@@ -1677,6 +1682,9 @@ export const ServerSettings = Schema.Struct({
   usagePaceDrainMinutes: UsagePaceDrainMinutes.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_USAGE_PACE_DRAIN_MINUTES)),
   ),
+  usagePaceRestartHours: UsagePaceRestartHours.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_USAGE_PACE_RESTART_HOURS)),
+  ),
   snoozePresets: SnoozePresetSettings.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SNOOZE_PRESETS)),
   ),
@@ -2493,6 +2501,7 @@ export const ServerSettingsPatch = Schema.Struct({
   usagePaceGateEnabled: Schema.optionalKey(Schema.Boolean),
   usagePaceCaps: Schema.optionalKey(UsagePaceCapsPatch),
   usagePaceDrainMinutes: Schema.optionalKey(UsagePaceDrainMinutes),
+  usagePaceRestartHours: Schema.optionalKey(UsagePaceRestartHours),
   snoozePresets: Schema.optionalKey(SnoozePresetSettings),
   hiddenThreadTags: Schema.optionalKey(Schema.Array(Schema.String)),
   hideTaggedThreads: Schema.optionalKey(Schema.Boolean),

@@ -10927,17 +10927,6 @@
     },
     " output"
   ],
-  "bd749027c331d88e": [
-    "Pace restarted",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "def8ec73b031edd2": "Undo",
-  "83f896b022cfdd0d": "Pace from here",
-  "d964c45f1c835282": "Spread what’s left evenly until the reset, so queued work can start now",
   "3b1f86c54b4726ed": [
     "Updated ",
     {
@@ -19710,6 +19699,7 @@
   "4fa838f00afd5f86": "Hold messages over usage pace",
   "6869b07da5d9e3a4": "Usage pace allowances",
   "7591f1e2e4aeca51": "Spend leftover usage before reset",
+  "52544f20dfde0f27": "Even out usage every",
   "d5110e041bd41b25": "Snooze options",
   "ce4c1599719b5fd0": "Word wrap",
   "50ae4184e50fc9f0": "Composer context",
@@ -19873,6 +19863,8 @@
   ],
   "2aaed55f16fe2392": ["Reset ", ["label"], " pace allowance to default"],
   "4005782d882c193a": ["Usage pace allowance for ", ["label"]],
+  "da4f8215a20db52b": "When a weekly or monthly limit is ahead of pace, spread what is left evenly from there, at most this often. Queued threads then wait hours instead of days.",
+  "a196220503a75685": "Reset how often usage is evened out to default",
   "b761ad2e4937e176": "Before a weekly or monthly limit resets, let queued threads spend what is left. Pace counts toward the reset this much early.",
   "baa940ef4bb48b08": "Reset leftover usage spending to default",
   "71e072d233a66a6a": "Off",
@@ -21876,6 +21868,7 @@
   "1d2084ee77ca4012": "usage pace quota priority normal cap allowance",
   "49fbea5a183c3395": "Low-priority pace allowance",
   "72c86b90058ffbac": "usage pace quota priority low cap allowance",
+  "f4758c43236ae3a8": "usage pace quota restart reset spread burst ahead interval hours weekly",
   "41a7b9fee3855ff5": "usage pace quota drain leftover remaining weekly monthly reset end",
   "cac7d70a0cd22347": "hide fold running monitoring threads inbox sidebar shelf",
   "0d0e463ae7aa21b8": "queued scheduled send later message waiting shelf sidebar idle reset",

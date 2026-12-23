@@ -4100,10 +4100,6 @@
   "490557ab1227b83b": "Använda en återställningskredit?",
   "29178d667d6088bb": "Använd kredit",
   "b7a969be583e9bde": "Den här anslutningen kan inte hantera leverantörskonton.",
-  "147d9219a145344d": ["Takten startades om: ", ["time"]],
-  "8e01099914c82c4d": "Fördela det som är kvar jämnt fram till återställningen, så att köat arbete kan starta nu",
-  "1500a8c9f6d09ee5": "Takt härifrån",
-  "17166020000a40c4": "Ångra",
   "f4371ee0a9c00c07": "Kontot rapporterar inte längre gränser i de valda miljöerna.",
   "48ccf4190b671dc7": ["Återställs ", ["time"]],
   "5b31351313f09d8a": ["Jämn takt: ", ["evenPace"], " % kvar vid det här laget"],
@@ -12426,6 +12422,7 @@
   "219407d1e778c4e0": "Äldsta väntande först",
   "4fa838f00afd5f86": "Hold messages over usage pace",
   "fd605569f0af4372": "Queue sends and auto-resumes when usage exceeds a thread priority's pace cap.",
+  "b6ea58668f6f63ae": [["hours"], " h"],
   "a8e24318dd72281c": "Meddelanden att skicka senare räknas som aktiva",
   "66b8c9cb99214783": "Trådar med ett meddelande som väntar på att skickas senare stannar i Arbetar. De skjuter aldrig upp en omstart eller uppdatering.",
   "447652c61fb90267": ["Vanliga http-länkar från ", ["machine"]],
@@ -12442,6 +12439,8 @@
     ],
     " beyond private networks. A link's credentials would cross the internet unencrypted."
   ],
+  "bcc4273175d5d105": "Jämna ut användningen var",
+  "8e8a1b968d74c269": "När en vecko- eller månadsgräns ligger före takten fördelas det som är kvar jämnt därifrån, högst så här ofta. Köade trådar väntar då timmar i stället för dagar.",
   "c8c52fccfab3ed12": "Inaktiva dagar",
   "bd1801b4c1402c9f": "Standardvärdena för automatisk markering som klar skiljer sig åt",
   "b807021af9679164": "Samla arbetande och övervakande trådar i ett avsnitt Arbetar. De återvänder högst upp i listan när de behöver dig. När detta är på ordnas aktiva trådar efter prioritet och sedan tid, och de kan inte flyttas.",
@@ -13517,14 +13516,6 @@
   "79846f578813afa9": "Dölj kontoetikett",
   "405bf172f0f71621": "Visa kontoetikett",
   "fd121a8a212b5242": "Den här anslutningen kan inte hantera leverantörskonton.",
-  "bd749027c331d88e": [
-    "Takten startades om: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "d964c45f1c835282": "Fördela det som är kvar jämnt fram till återställningen, så att köat arbete kan starta nu",
   "808c9b0a602e6e89": "Senaste 24 timmarna",
   "dffc5fdf9ef947ab": "Senaste 7 dagarna",
   "64b1023f84cd0e93": "Senaste 30 dagarna",

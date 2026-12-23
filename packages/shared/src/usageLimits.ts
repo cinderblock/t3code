@@ -16,7 +16,7 @@ import {
   type UsageLimitSourceAccount,
   type UsageLimitSourceSnapshot,
   type UsageLimitSourceSnapshots,
-  type UsageSetPaceStartInput,
+  type UsagePaceStart,
 } from "@t3tools/contracts";
 
 import * as DateTime from "effect/DateTime";
@@ -570,38 +570,6 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
   return [...accounts.values()];
 }
 
-/** The connected provider instances signed in to a limits row's account; empty for a hub-only account. */
-export function limitAccountSignIns(
-  presentations: ReadonlyMap<
-    EnvironmentId,
-    LimitPresentation & { readonly connection: { readonly phase: string } }
-  >,
-  account: Pick<LimitAccount, "key">,
-): ReadonlyArray<{
-  readonly environmentId: EnvironmentId;
-  readonly instanceId: ProviderInstanceId;
-}> {
-  const resolveKey = limitAccountKeyResolver(presentations);
-  const signIns = [...presentations].flatMap(([environmentId, presentation]) =>
-    providersWithLimits(presentation.serverConfig?.providers ?? [])
-      .filter((provider) => provider.usageLimits && limitsNotice(provider.usageLimits) === null)
-      .map((provider) => ({
-        environmentId,
-        instanceId: provider.instanceId,
-        rowKey: nativeRowKey(resolveKey, environmentId, provider),
-      })),
-  );
-  // A merged row is keyed by its first report, so any of its sign-ins can carry the key.
-  const row = signIns.find(
-    ({ environmentId, instanceId }) => `${environmentId}:${instanceId}` === account.key,
-  )?.rowKey;
-  return signIns.flatMap(({ environmentId, instanceId, rowKey }) =>
-    rowKey === row && presentations.get(environmentId)?.connection.phase === "connected"
-      ? [{ environmentId, instanceId }]
-      : [],
-  );
-}
-
 /** Hub accounts whose read failed and that no other report shows as a row, with their names. */
 export function unshownFailedHubAccounts(
   presentations: LimitPresentations,
@@ -1005,7 +973,7 @@ export interface PaceOptions {
   readonly drainMs?: number;
 }
 
-/** Where even pace starts: the window's start, a reset-credit restart, or the user's restart. */
+/** Where even pace starts: the window's start, a reset-credit restart, or where it last started again. */
 function paceLineStart(
   window: ServerProviderUsageWindow,
   windowStartsAt: number,
@@ -1041,39 +1009,30 @@ export function elapsedShare(
   return start.share + (1 - start.share) * progress;
 }
 
-/** Below this lead a restart would change nothing worth a button. */
-const PACE_START_MIN_LEAD = 1;
+/** Providers report whole points, so a smaller lead is rounding. */
+const PACE_RESTART_MIN_LEAD = 1;
 
-/** Whether usage is far enough ahead that restarting even pace here would loosen it. */
-export function canStartPaceHere(
+/**
+ * Where even pace should start again: from current usage, once per `everyMs` counted from the
+ * window's start, and only when usage is ahead. Behind pace, the unspent share stays available.
+ */
+export function duePaceStart(
   window: ServerProviderUsageWindow,
-  now: number,
-  pace?: PaceOptions,
-): boolean {
-  if (window.kind === "other" || window.usedPercent >= 100) return false;
-  const elapsed = elapsedShare(window, now, pace);
-  return elapsed !== null && window.usedPercent - elapsed * 100 >= PACE_START_MIN_LEAD;
-}
-
-export interface PaceRestart {
-  readonly kind: UsageSetPaceStartInput["kind"];
-  /** Usage is ahead, so starting even pace from here would loosen it. */
-  readonly canStart: boolean;
-  /** When the user last restarted pace in this period, which they can undo. */
-  readonly startedAt: string | null;
-}
-
-/** What a client offers for restarting pace on limits of one length, or null for nothing. */
-export function paceRestartFor(
-  windows: ReadonlyArray<ServerProviderUsageWindow>,
-  now: number,
-  pace?: PaceOptions,
-): PaceRestart | null {
-  const kind = windows[0]?.kind;
-  if (kind === undefined || kind === "other") return null;
-  const canStart = windows.some((window) => canStartPaceHere(window, now, pace));
-  const startedAt = windows.find((window) => window.paceStart !== undefined)?.paceStart?.at ?? null;
-  return canStart || startedAt !== null ? { kind, canStart, startedAt } : null;
+  at: string,
+  everyMs: number,
+  drainMs: number,
+): UsagePaceStart | null {
+  const now = Date.parse(at);
+  const resetsAt = resetMillis(window);
+  const elapsed = elapsedShare(window, now, { drainMs });
+  if (resetsAt === null || elapsed === null || elapsed >= 1 || window.usedPercent >= 100) {
+    return null;
+  }
+  if (window.usedPercent - elapsed * 100 < PACE_RESTART_MIN_LEAD) return null;
+  const windowStartsAt = resetsAt - (window.windowDurationMins ?? 0) * MINUTE;
+  const periodStartsAt = windowStartsAt + Math.floor((now - windowStartsAt) / everyMs) * everyMs;
+  const startedAt = paceLineStart(window, windowStartsAt, resetsAt, undefined).at;
+  return startedAt < periodStartsAt ? { at, usedPercent: window.usedPercent } : null;
 }
 
 // The remaining view places even pace at time remaining.

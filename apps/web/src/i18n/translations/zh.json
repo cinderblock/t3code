@@ -10225,16 +10225,6 @@
     },
     " output"
   ],
-  "bd749027c331d88e": [
-    "节奏重新开始于 ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "def8ec73b031edd2": "撤销",
-  "83f896b022cfdd0d": "从此处重新计算节奏",
-  "d964c45f1c835282": "将剩余用量平均分配到重置前，让排队的工作现在就能开始",
   "3b1f86c54b4726ed": [
     "Updated ",
     {
@@ -18555,6 +18545,7 @@
   "4fa838f00afd5f86": "Hold messages over usage pace",
   "6869b07da5d9e3a4": "Usage pace allowances",
   "7591f1e2e4aeca51": "重置前用完剩余用量",
+  "52544f20dfde0f27": "重新均分用量的间隔",
   "d5110e041bd41b25": "稍后处理选项",
   "ce4c1599719b5fd0": "自动换行",
   "50ae4184e50fc9f0": "输入框上下文",
@@ -18717,6 +18708,8 @@
   ],
   "2aaed55f16fe2392": ["Reset ", ["label"], " pace allowance to default"],
   "4005782d882c193a": ["Usage pace allowance for ", ["label"]],
+  "da4f8215a20db52b": "当每周或每月限额的用量超前于节奏时，从该处起将剩余用量平均分配，最多按此间隔进行一次。排队的线程只需等待几小时，而不是几天。",
+  "a196220503a75685": "将重新均分用量的间隔恢复为默认值",
   "b761ad2e4937e176": "在每周或每月限额重置前，允许排队的线程用完剩余用量。进度会提前这么久到达重置点。",
   "baa940ef4bb48b08": "将用完剩余用量恢复为默认值",
   "71e072d233a66a6a": "关闭",
@@ -20684,6 +20677,7 @@
   "1d2084ee77ca4012": "usage pace quota priority normal cap allowance",
   "49fbea5a183c3395": "Low-priority pace allowance",
   "72c86b90058ffbac": "usage pace quota priority low cap allowance",
+  "f4758c43236ae3a8": "用量 节奏 配额 重新开始 分配 超前 间隔 小时 每周",
   "41a7b9fee3855ff5": "用量 进度 配额 用完 剩余 每周 每月 重置 结束",
   "cac7d70a0cd22347": "隐藏 折叠 收起 工作中 运行中 监控中 会话 收件箱 侧边栏 分组",
   "0d0e463ae7aa21b8": "queued scheduled send later message waiting shelf sidebar idle reset 排队 计划 稍后发送 消息 等待 侧边栏 空闲 重置",

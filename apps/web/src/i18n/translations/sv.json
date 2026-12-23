@@ -11049,16 +11049,6 @@
     },
     " output"
   ],
-  "bd749027c331d88e": [
-    "Takten startades om: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "def8ec73b031edd2": "Ångra",
-  "83f896b022cfdd0d": "Takt härifrån",
-  "d964c45f1c835282": "Fördela det som är kvar jämnt fram till återställningen, så att köat arbete kan starta nu",
   "3b1f86c54b4726ed": [
     "Updated ",
     {
@@ -19854,6 +19844,7 @@
   "4fa838f00afd5f86": "Hold messages over usage pace",
   "6869b07da5d9e3a4": "Usage pace allowances",
   "7591f1e2e4aeca51": "Förbruka återstående användning före återställning",
+  "52544f20dfde0f27": "Jämna ut användningen var",
   "d5110e041bd41b25": "Snooze-alternativ",
   "ce4c1599719b5fd0": "Radbrytning",
   "50ae4184e50fc9f0": "Kontext i inmatningsfältet",
@@ -20017,6 +20008,8 @@
   ],
   "2aaed55f16fe2392": ["Reset ", ["label"], " pace allowance to default"],
   "4005782d882c193a": ["Usage pace allowance for ", ["label"]],
+  "da4f8215a20db52b": "När en vecko- eller månadsgräns ligger före takten fördelas det som är kvar jämnt därifrån, högst så här ofta. Köade trådar väntar då timmar i stället för dagar.",
+  "a196220503a75685": "Återställ hur ofta användningen jämnas ut till standard",
   "b761ad2e4937e176": "Innan en vecko- eller månadsgräns återställs får köade trådar förbruka det som är kvar. Takten räknar mot återställningen så här mycket tidigare.",
   "baa940ef4bb48b08": "Återställ förbrukning av återstående användning till standard",
   "71e072d233a66a6a": "Av",
@@ -22056,6 +22049,7 @@
   "1d2084ee77ca4012": "usage pace quota priority normal cap allowance",
   "49fbea5a183c3395": "Low-priority pace allowance",
   "72c86b90058ffbac": "usage pace quota priority low cap allowance",
+  "f4758c43236ae3a8": "användning takt kvot omstart fördela före intervall timmar vecka",
   "41a7b9fee3855ff5": "användning takt kvot förbruka kvar återstående vecka månad återställning slut",
   "cac7d70a0cd22347": "dölj fäll ihop pågående bevakning trådar inkorg sidofält hylla",
   "0d0e463ae7aa21b8": "köad schemalagd skicka senare meddelande väntar hylla sidofält inaktiv återställ",

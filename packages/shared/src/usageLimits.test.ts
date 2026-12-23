@@ -16,12 +16,11 @@ import {
   collectHttpQuotaSources,
   collectLimitAccounts,
   collectLimitPools,
-  limitAccountSignIns,
   elapsedShare,
   exhaustedUsageWindow,
   paceOf,
   paceRemainingPercent,
-  paceRestartFor,
+  duePaceStart,
   usageLimitDisplayPercent,
   resolveNewThreadModelSelection,
   unshownFailedHubAccounts,
@@ -246,16 +245,30 @@ describe("pace", () => {
     expect(elapsedShare(restarted, now, { restartsOnReset: false })).toBeCloseTo(0.6);
   });
 
-  it("offers a pace restart only for a limit that is ahead, and an undo afterwards", () => {
-    const spent = { ...window, usedPercent: 80 };
-    const idle = { ...window, id: "scoped", usedPercent: 0 };
-    expect(paceRestartFor([idle], now)).toBeNull();
-    expect(paceRestartFor([spent, idle], now)).toMatchObject({ canStart: true, startedAt: null });
+  it("starts pace again once per period, and only when usage is ahead", () => {
+    const hour = 60 * 60_000;
+    const weekly = {
+      id: "seven_day",
+      kind: "weekly",
+      label: "Weekly",
+      usedPercent: 50,
+      windowDurationMins: 7 * 24 * 60,
+      resetsAt: "2026-09-08T00:00:00.000Z",
+    } as const;
+    const due = (at: string, overrides: object = {}) =>
+      duePaceStart({ ...weekly, ...overrides }, at, 6 * hour, 2 * hour);
+    // The window started at 00:00 on the 1st, so its first period has no restart.
+    expect(due("2026-09-01T05:00:00.000Z")).toBeNull();
+    const at = "2026-09-01T07:00:00.000Z";
+    expect(due(at)).toEqual({ at, usedPercent: 50 });
+    expect(due(at, { usedPercent: 2 })).toBeNull();
+    expect(due(at, { usedPercent: 100 })).toBeNull();
 
-    const at = "2026-09-03T12:00:00.000Z";
-    const started = { ...spent, paceStart: { at, usedPercent: 80 } };
-    expect(paceRemainingPercent(started, now)).toBe(20);
-    expect(paceRestartFor([started, idle], now)).toMatchObject({ canStart: false, startedAt: at });
+    const paceStart = { at, usedPercent: 50 };
+    expect(due("2026-09-01T11:59:00.000Z", { usedPercent: 60, paceStart })).toBeNull();
+    const next = "2026-09-01T12:01:00.000Z";
+    expect(due(next, { usedPercent: 60, paceStart })).toEqual({ at: next, usedPercent: 60 });
+    expect(due("2026-09-07T22:30:00.000Z", { usedPercent: 99 })).toBeNull();
   });
 });
 
@@ -402,37 +415,6 @@ describe("pools", () => {
       },
     });
     expect(collectLimitAccounts(input)).toHaveLength(1);
-  });
-
-  it("lists an account's sign-ins on connected environments only", () => {
-    const host = (name: string, email: string, phase: string) =>
-      [
-        EnvironmentId.make(name),
-        {
-          entry: { target: { label: name } },
-          connection: { phase },
-          serverConfig: {
-            providers: [
-              provider({
-                driver: claude,
-                instanceId: ProviderInstanceId.make("claude"),
-                auth: { status: "authenticated", email },
-                usageLimits: { checkedAt, windows: [window] },
-              }),
-            ],
-          },
-        },
-      ] as const;
-    const signIns = limitAccountSignIns(
-      new Map([
-        host("shown", "same@example.com", "connected"),
-        host("other", "same@example.com", "connected"),
-        host("asleep", "same@example.com", "offline"),
-        host("stranger", "else@example.com", "connected"),
-      ]),
-      { key: "other:claude" },
-    );
-    expect(signIns.map(({ environmentId }) => environmentId)).toEqual(["shown", "other"]);
   });
 
   it("takes windows from a fresher hub read but credits and redeem from the native instance", () => {

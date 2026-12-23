@@ -11091,16 +11091,6 @@
     },
     " output"
   ],
-  "bd749027c331d88e": [
-    "Ritmo reiniciado: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "def8ec73b031edd2": "Deshacer",
-  "83f896b022cfdd0d": "Ritmo desde aquí",
-  "d964c45f1c835282": "Repartir lo que queda de forma uniforme hasta el reinicio, para que el trabajo en cola pueda empezar ya",
   "3b1f86c54b4726ed": [
     "Updated ",
     {
@@ -19974,6 +19964,7 @@
   "4fa838f00afd5f86": "Hold messages over usage pace",
   "6869b07da5d9e3a4": "Usage pace allowances",
   "7591f1e2e4aeca51": "Gastar el uso restante antes del reinicio",
+  "52544f20dfde0f27": "Repartir el uso cada",
   "d5110e041bd41b25": "Opciones de posponer",
   "ce4c1599719b5fd0": "Ajuste de línea",
   "50ae4184e50fc9f0": "Contexto del cuadro de mensaje",
@@ -20141,6 +20132,8 @@
   ],
   "2aaed55f16fe2392": ["Reset ", ["label"], " pace allowance to default"],
   "4005782d882c193a": ["Usage pace allowance for ", ["label"]],
+  "da4f8215a20db52b": "Cuando un límite semanal o mensual va por delante del ritmo, reparte lo que queda de forma uniforme desde ahí, como máximo con esta frecuencia. Así los hilos en cola esperan horas en vez de días.",
+  "a196220503a75685": "Restablecer la frecuencia de reparto del uso",
   "b761ad2e4937e176": "Antes de que se reinicie un límite semanal o mensual, los hilos en cola pueden gastar lo que queda. El ritmo cuenta hasta el reinicio con este margen de antelación.",
   "baa940ef4bb48b08": "Restablecer el gasto del uso restante al valor predeterminado",
   "71e072d233a66a6a": "Desactivado",
@@ -22170,6 +22163,7 @@
   "1d2084ee77ca4012": "usage pace quota priority normal cap allowance",
   "49fbea5a183c3395": "Low-priority pace allowance",
   "72c86b90058ffbac": "usage pace quota priority low cap allowance",
+  "f4758c43236ae3a8": "uso ritmo cuota reinicio repartir adelantado intervalo horas semanal",
   "41a7b9fee3855ff5": "uso ritmo cuota gastar restante sobrante semanal mensual reinicio final",
   "cac7d70a0cd22347": "ocultar agrupar en ejecución seguimiento hilos bandeja de entrada barra lateral estante en curso",
   "0d0e463ae7aa21b8": "en cola programado enviar más tarde mensaje esperando estante barra lateral inactivo reinicio",

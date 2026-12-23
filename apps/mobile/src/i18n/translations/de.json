@@ -4116,10 +4116,6 @@
   "490557ab1227b83b": "Ein Reset-Guthaben verwenden?",
   "29178d667d6088bb": "Guthaben verwenden",
   "b7a969be583e9bde": "Diese Verbindung kann keine Anbieterkonten verwalten.",
-  "147d9219a145344d": ["Tempo neu gestartet: ", ["time"]],
-  "8e01099914c82c4d": "Den Rest gleichmäßig bis zum Reset verteilen, damit wartende Aufgaben jetzt starten können",
-  "1500a8c9f6d09ee5": "Tempo ab hier",
-  "17166020000a40c4": "Rückgängig",
   "f4371ee0a9c00c07": "Dieses Konto meldet in den ausgewählten Umgebungen keine Limits mehr.",
   "48ccf4190b671dc7": ["Zurücksetzung ", ["time"]],
   "5b31351313f09d8a": ["Gleichmäßiges Tempo: jetzt ", ["evenPace"], " % übrig"],
@@ -12562,6 +12558,7 @@
   "219407d1e778c4e0": "Am längsten wartende zuerst",
   "4fa838f00afd5f86": "Hold messages over usage pace",
   "fd605569f0af4372": "Queue sends and auto-resumes when usage exceeds a thread priority's pace cap.",
+  "b6ea58668f6f63ae": [["hours"], " h"],
   "a8e24318dd72281c": "Später-senden-Nachrichten zählen als in Arbeit",
   "66b8c9cb99214783": "Threads mit einer Nachricht, die später gesendet werden soll, bleiben in „In Arbeit“. Sie halten nie einen Neustart oder ein Update auf.",
   "447652c61fb90267": ["Einfache http-Links von ", ["machine"]],
@@ -12578,6 +12575,8 @@
     ],
     " beyond private networks. A link's credentials would cross the internet unencrypted."
   ],
+  "bcc4273175d5d105": "Verbrauch neu verteilen alle",
+  "8e8a1b968d74c269": "Wenn ein Wochen- oder Monatslimit dem Tempo voraus ist, wird der Rest ab da gleichmäßig verteilt, höchstens so oft. Wartende Threads warten dann Stunden statt Tage.",
   "c8c52fccfab3ed12": "Inaktive Tage",
   "bd1801b4c1402c9f": "Standards für automatisches Erledigen unterscheiden sich",
   "b807021af9679164": "Arbeitende und überwachende Threads in einem Bereich „In Arbeit“ zusammenfassen. Sie kehren an den Anfang der Liste zurück, wenn sie dich brauchen. Solange dies aktiv ist, werden aktive Threads nach Priorität und dann nach Zeit sortiert und können nicht verschoben werden.",
@@ -13684,14 +13683,6 @@
   "79846f578813afa9": "Kontobezeichnung ausblenden",
   "405bf172f0f71621": "Kontobezeichnung anzeigen",
   "fd121a8a212b5242": "Diese Verbindung kann keine Anbieterkonten verwalten.",
-  "bd749027c331d88e": [
-    "Tempo neu gestartet: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "d964c45f1c835282": "Den Rest gleichmäßig bis zum Reset verteilen, damit wartende Aufgaben jetzt starten können",
   "808c9b0a602e6e89": "Letzte 24 Stunden",
   "dffc5fdf9ef947ab": "Letzte 7 Tage",
   "64b1023f84cd0e93": "Letzte 30 Tage",

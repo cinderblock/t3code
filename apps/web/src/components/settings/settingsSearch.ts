@@ -579,6 +579,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("usage pace quota priority low cap allowance")],
   },
   {
+    id: "usage-pace-restart",
+    title: msg("Even out usage every"),
+    to: "/settings/threads",
+    searchTerms: [msg("usage pace quota restart reset spread burst ahead interval hours weekly")],
+  },
+  {
     id: "usage-pace-drain",
     title: msg("Spend leftover usage before reset"),
     to: "/settings/threads",

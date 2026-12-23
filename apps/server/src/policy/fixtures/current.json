@@ -148,6 +148,7 @@
     "usagePaceCaps": { "value": { "high": null, "low": 0, "normal": 15 }, "locked": true },
     "usagePaceDrainMinutes": { "value": 120, "locked": true },
     "usagePaceGateEnabled": { "value": true, "locked": true },
+    "usagePaceRestartHours": { "value": 6, "locked": true },
     "usagePriceOverrides": { "value": {}, "locked": true },
     "workflowSkippedRunsKept": { "value": 500, "locked": true },
     "workflowsEnabled": { "value": false, "locked": true },

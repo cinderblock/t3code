@@ -9,7 +9,7 @@ import {
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 
-/** Where the user restarted even pace: from this usage at this time, up to 100% at the reset. */
+/** Where even pace last started again after usage ran ahead: from this usage at this time. */
 export const UsagePaceStart = Schema.Struct({
   at: IsoDateTime,
   usedPercent: Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 100 })),

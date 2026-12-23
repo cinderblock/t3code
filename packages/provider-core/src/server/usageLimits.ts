@@ -3,9 +3,9 @@ import type {
   ServerProvider,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
-  UsagePaceStart,
 } from "@t3tools/contracts";
-import { planUsageWindows } from "@t3tools/shared/usageLimits";
+import { duePaceStart, planUsageWindows } from "@t3tools/shared/usageLimits";
+import { paceDrainMs, paceRestartMs, type UsagePaceSettings } from "@t3tools/shared/usagePaceGate";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
@@ -177,7 +177,7 @@ const ROUNDING_DIP_MAX = 2;
 
 /**
  * Marks windows a reset credit restarted early: usage fell to near zero while the reset time
- * stayed put. The mark carries until the window rolls over. So does the user's own pace start,
+ * stayed put. The mark carries until the window rolls over. So does where pace last started again,
  * unless usage falls below it (a reset credit, or another account signed in). Returns `next`
  * when nothing changed.
  */
@@ -208,16 +208,20 @@ export function carryUsageRestarts(
   return changed ? retrackLimits(next, windows) : next;
 }
 
-/** Sets each window's pace start from `starts` by id, clearing it from the rest of `kind`. */
-export function withUsagePaceStarts(
+/** Starts even pace again on windows where that is due, and drops earlier starts with gating off. */
+export function restartUsagePace(
   limits: ServerProviderUsageLimits,
-  kind: ServerProviderUsageWindow["kind"],
-  starts: ReadonlyMap<string, UsagePaceStart>,
+  settings: UsagePaceSettings | null,
 ): ServerProviderUsageLimits {
   let changed = false;
   const windows = limits.windows.map((window) => {
-    const paceStart = starts.get(window.id);
-    if (window.kind !== kind || window.paceStart === paceStart) return window;
+    const everyMs = paceRestartMs(window.kind, settings);
+    const paceStart =
+      everyMs === null
+        ? undefined
+        : (duePaceStart(window, limits.checkedAt, everyMs, paceDrainMs(window.kind, settings)) ??
+          window.paceStart);
+    if (paceStart === window.paceStart) return window;
     changed = true;
     return retrackWindow(window, { ...window, paceStart });
   });

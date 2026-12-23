@@ -5,6 +5,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import {
   AuthSettingsWriteScope,
   isManagedSettingPath,
+  UsagePaceRestartHours,
   type ServerSettingsPatch,
 } from "@t3tools/contracts";
 import { useEnvironmentsWithScope } from "../../state/session";
@@ -24,6 +25,7 @@ import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { useEnvironments } from "../../state/environments";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "./components/SettingsSection";
@@ -219,6 +221,7 @@ export function AutoSettleSettingsRows(props: {
       autoResumeLimitedThreads?: boolean;
       snoozeLimitedThreads?: boolean;
       usagePaceGateEnabled?: boolean;
+      usagePaceRestartHours?: UsagePaceRestartHours;
     },
   ) => props.write(patch);
 
@@ -269,6 +272,35 @@ export function AutoSettleSettingsRows(props: {
             disabled={disabledFor("usagePaceGateEnabled")}
             onValueChange={(value) => writeToAll({ usagePaceGateEnabled: value })}
           />
+          {uniformMobileSetting(displayTargets, "usagePaceGateEnabled") === false ? null : (
+            <View className="gap-3 px-4 py-4">
+              <View className="gap-1">
+                <Text className="text-foreground text-lg android:text-base">
+                  <T>Even out usage every</T>
+                </Text>
+                <Text className="text-sm text-foreground-muted">
+                  <T>
+                    When a weekly or monthly limit is ahead of pace, spread what is left evenly from
+                    there, at most this often. Queued threads then wait hours instead of days.
+                  </T>
+                </Text>
+              </View>
+              <View
+                pointerEvents={disabledFor("usagePaceRestartHours") ? "none" : "auto"}
+                className={disabledFor("usagePaceRestartHours") ? "opacity-[0.45]" : undefined}
+              >
+                <SegmentedControl
+                  variant="card"
+                  options={UsagePaceRestartHours.literals.map((hours) => ({
+                    value: hours,
+                    label: gt`${{ hours }} h`,
+                  }))}
+                  selected={referenceSettings.usagePaceRestartHours}
+                  onSelect={(hours) => writeToAll({ usagePaceRestartHours: hours })}
+                />
+              </View>
+            </View>
+          )}
         </SettingsSection>
       ) : null}
       <SettingsSection title={gt`Auto-settle`}>

@@ -236,6 +236,37 @@ describe("usagePaceGate", () => {
     expect(restarted(99, NOW + 50 * HOUR)).toMatchObject({ status: "allow" });
   });
 
+  it("does not renew a priority's lead when pace starts again", () => {
+    const decide = (usedPercent: number, paceStart?: { at: string; usedPercent: number }) =>
+      evaluateUsagePaceGate({
+        providers: [
+          makeProvider({
+            usageLimits: {
+              checkedAt: iso(NOW),
+              windows: [
+                makeWindow({
+                  id: "seven_day",
+                  kind: "weekly",
+                  usedPercent,
+                  resetsAt: iso(NOW + 5 * DAY),
+                  ...(paceStart === undefined ? {} : { paceStart }),
+                }),
+              ],
+            },
+          }),
+        ],
+        instanceId: "claude-main",
+        priority: 0,
+        nowMs: NOW,
+        settings: DEFAULT_SETTINGS,
+      });
+    // Even pace is 28.6% here and the normal lead reaches 39.3%.
+    expect(decide(39)).toMatchObject({ status: "allow" });
+    expect(decide(39, { at: iso(NOW), usedPercent: 35 })).toMatchObject({ status: "allow" });
+    expect(decide(50, { at: iso(NOW), usedPercent: 50 })).toMatchObject({ status: "allow" });
+    expect(decide(51, { at: iso(NOW), usedPercent: 50 })).toMatchObject({ status: "hold" });
+  });
+
   it("paces Antigravity Gemini and Claude/GPT models against their own pools", () => {
     const provider = {
       ...makeProvider({

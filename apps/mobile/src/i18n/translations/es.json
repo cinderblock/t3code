@@ -4139,10 +4139,6 @@
   "490557ab1227b83b": "¿Usar un crédito de restablecimiento?",
   "29178d667d6088bb": "Usar crédito",
   "b7a969be583e9bde": "Esta conexión no puede gestionar las cuentas de proveedores.",
-  "147d9219a145344d": ["Ritmo reiniciado: ", ["time"]],
-  "8e01099914c82c4d": "Repartir lo que queda de forma uniforme hasta el reinicio, para que el trabajo en cola pueda empezar ya",
-  "1500a8c9f6d09ee5": "Ritmo desde aquí",
-  "17166020000a40c4": "Deshacer",
   "f4371ee0a9c00c07": "Esta cuenta ya no informa de límites en los entornos seleccionados.",
   "48ccf4190b671dc7": ["Se restablece ", ["time"]],
   "5b31351313f09d8a": ["Ritmo uniforme: ", ["evenPace"], "% restante a estas alturas"],
@@ -12542,6 +12538,7 @@
   "219407d1e778c4e0": "Los que más esperan primero",
   "4fa838f00afd5f86": "Hold messages over usage pace",
   "fd605569f0af4372": "Queue sends and auto-resumes when usage exceeds a thread priority's pace cap.",
+  "b6ea58668f6f63ae": [["hours"], " h"],
   "a8e24318dd72281c": "Los mensajes para enviar más tarde cuentan como en curso",
   "66b8c9cb99214783": "Los hilos con un mensaje pendiente de enviar más tarde se quedan en En curso. Nunca retrasan un reinicio o una actualización.",
   "447652c61fb90267": ["Enlaces http simples desde ", ["machine"]],
@@ -12558,6 +12555,8 @@
     ],
     " beyond private networks. A link's credentials would cross the internet unencrypted."
   ],
+  "bcc4273175d5d105": "Repartir el uso cada",
+  "8e8a1b968d74c269": "Cuando un límite semanal o mensual va por delante del ritmo, reparte lo que queda de forma uniforme desde ahí, como máximo con esta frecuencia. Así los hilos en cola esperan horas en vez de días.",
   "c8c52fccfab3ed12": "Días de inactividad",
   "bd1801b4c1402c9f": "Los valores predeterminados de resolución automática difieren",
   "b807021af9679164": "Agrupa los hilos que están trabajando o supervisando en una sección En curso. Vuelven al principio de la lista cuando te necesitan. Mientras esto esté activado, los hilos activos se ordenan por prioridad y luego por hora, y no se pueden mover.",
@@ -13650,14 +13649,6 @@
   "79846f578813afa9": "Ocultar la etiqueta de la cuenta",
   "405bf172f0f71621": "Mostrar la etiqueta de la cuenta",
   "fd121a8a212b5242": "Esta conexión no puede gestionar las cuentas de proveedores.",
-  "bd749027c331d88e": [
-    "Ritmo reiniciado: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "d964c45f1c835282": "Repartir lo que queda de forma uniforme hasta el reinicio, para que el trabajo en cola pueda empezar ya",
   "808c9b0a602e6e89": "Últimas 24 horas",
   "dffc5fdf9ef947ab": "Últimos 7 días",
   "64b1023f84cd0e93": "Últimos 30 días",

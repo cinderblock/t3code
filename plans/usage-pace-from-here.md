@@ -1,45 +1,42 @@
-# Restart usage pace from here
+# Even pace starts again by itself
 
 ## Goal
 
-After a burst early in the week, queued work waits for even pace to catch up, then starts late.
-A **Pace from here** button starts the pace line at current usage and time, so what is left is
-spread evenly to the reset and queued work can start now, slower than usual.
+After a burst early in the week, queued work waited days for even pace to catch up, then started
+late. Even pace now starts again from current usage every few hours when usage is ahead, so what is
+left is spread evenly to the reset and queued work waits hours. The file name is from the first
+version, a **Pace from here** button.
 
 ## Decisions already made (don't re-ask)
 
-- User, 2026-12-22: build the button (sets x0, y0), saved on the server per account and limit,
-  cleared at the reset, with an undo. y1 stays at 100%. x1 is the existing
-  "Spend leftover usage before reset" setting. It stays manual: a line that always re-anchored
-  would never hold anything.
-- The chart's dashed line shows the pace the queue follows, so it ends at that setting's lead
-  (2 h by default) before the reset.
+- User, 2026-12-23: automatic restarts replace the **Pace from here** and **Undo** buttons.
+  Setting "Even out usage every": 3 h, 6 h, 12 h, or 24 h; default 6 h.
+- Restart only when ahead. Behind pace, the unspent share stays available, so a quiet night is not
+  spread thin over the rest of the week.
+- Not continuous: a line that always restarted would never hold anything. Not under 3 h: an even
+  week is about 0.6% an hour and Claude reports whole percents.
+- 5-hour limits never restart. 100% is still reached at the "Spend leftover usage before reset" lead.
 
 ## How it holds together
 
-- `paceStart: { at, usedPercent }` on `ServerProviderUsageWindow`, carried next to `restartedAt` in
-  `carryUsageRestarts`. It ends at rollover, on a reset credit, or when usage falls 2 or more points
-  below it (another account signed in). It is saved with the provider status cache.
-- `elapsedShare` is the one pace line for the gate, meters, and icons. The line is now straight
-  from its start to 100% at (reset - lead). Before, the whole line was shifted 2 h early, so it
-  began a week at 1.2%. The gate differs from before by at most 1.2 points, early in a week.
-- `usage.setPaceStart` -> `ProviderRegistry.setUsagePaceStart`: for every instance on the account,
-  marks each limit of that length that is ahead of pace. One behind pace (Fable at 0%) is left
-  alone, since starting it from here would tighten it.
-- Each environment has its own queue and its own start. The button and Undo set every connected
-  environment signed in to the account, on web and mobile alike (user, 2026-12-23; the web card
-  first set only the environment it showed). An offline environment keeps its old pace.
-- Clients must not pre-check the scope with `readEnvironmentScope`: another host's session may not
-  have loaded, which reads as "no" and skips it silently. The command itself waits for the session.
-- No MCP tool: it would let an agent loosen its own pacing.
+- `duePaceStart` (shared) decides: at most once per period, periods counted from the window's start,
+  so every host restarts at about the same time without talking to the others. It needs no memory
+  beyond `paceStart`, so a server that was off catches up on its first reading.
+- `restartUsagePace` (provider-core) applies it to every reading in `ProviderRegistry`. `paceStart`
+  is carried, saved, and dropped at rollover in `carryUsageRestarts`, as before.
+- The priority lead (Normal +15%) counts from the window's own pace, not from the restart. If it
+  renewed at each restart, the queue could spend 15% of what is left every period and use up the
+  limit early. A restarted limit allows whichever is higher: that lead, or the restarted line.
+- mobile-nitro has no pace gate settings at all, so it does not get this one either.
 
 ## Progress
 
-- [x] Contract, pace math, registry, RPC
-- [x] Web card, mobile and mobile-nitro account screens, translations, user docs
-- [x] Tests and checks
-- [x] Dev server on real usage (81% used): set, undo, and set again work, the send button goes from
-      held to sendable, Fable stays unmarked, and the start survives a server restart. The mobile
-      screens are type-checked only, not run on a device.
-- [x] Commit, push; relaunch watchers started on Noook and Quasar
-- [x] Web card sets every connected environment (unit-tested; not tried with two live hosts)
+- [x] Button version (571f1d8a726, 3ac1dc35467), now removed
+- [x] Automatic restarts, setting on web and mobile, translations, user docs
+- [x] Tests and checks pass. In an isolated app on real usage (89%), pace restarted by itself, Fable
+      at 0% was left alone, and the setting saved, survived a reload, and reset.
+- [x] Replay of 7 recorded weeks, Normal priority: longest hold 52 to 150 h before (one light week
+      had none), 6.7 h or less at 6 h. A queue that is always busy still lasts until the reset at
+      every interval. The mobile setting is type-checked only, not run on a device.
+- [x] Commit, push
+- [ ] Quasar updated, relaunch watchers on both

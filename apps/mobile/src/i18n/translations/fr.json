@@ -4157,10 +4157,6 @@
   "490557ab1227b83b": "Utiliser un crédit de réinitialisation ?",
   "29178d667d6088bb": "Utiliser le crédit",
   "b7a969be583e9bde": "Cette connexion ne peut pas gérer les comptes des fournisseurs.",
-  "147d9219a145344d": ["Rythme relancé : ", ["time"]],
-  "8e01099914c82c4d": "Répartir ce qui reste uniformément jusqu’à la réinitialisation, pour que le travail en attente puisse démarrer maintenant",
-  "1500a8c9f6d09ee5": "Rythme à partir d’ici",
-  "17166020000a40c4": "Annuler",
   "f4371ee0a9c00c07": "Ce compte ne signale plus de limites dans les environnements sélectionnés.",
   "48ccf4190b671dc7": ["Réinitialisation ", ["time"]],
   "5b31351313f09d8a": ["Rythme régulier : ", ["evenPace"], " % restants à ce stade"],
@@ -12592,6 +12588,7 @@
   "219407d1e778c4e0": "Attente la plus longue d’abord",
   "4fa838f00afd5f86": "Hold messages over usage pace",
   "fd605569f0af4372": "Queue sends and auto-resumes when usage exceeds a thread priority's pace cap.",
+  "b6ea58668f6f63ae": [["hours"], " h"],
   "a8e24318dd72281c": "Les messages à envoyer plus tard comptent comme en cours",
   "66b8c9cb99214783": "Les fils avec un message à envoyer plus tard restent dans En cours. Ils ne retardent jamais un redémarrage ou une mise à jour.",
   "447652c61fb90267": ["Liens en http simple depuis ", ["machine"]],
@@ -12608,6 +12605,8 @@
     ],
     " beyond private networks. A link's credentials would cross the internet unencrypted."
   ],
+  "bcc4273175d5d105": "Rééquilibrer l’utilisation toutes les",
+  "8e8a1b968d74c269": "Quand une limite hebdomadaire ou mensuelle est en avance sur le rythme, répartit ce qui reste uniformément à partir de là, au plus à cette fréquence. Les fils en attente patientent alors des heures plutôt que des jours.",
   "c8c52fccfab3ed12": "Jours d’inactivité",
   "bd1801b4c1402c9f": "Les valeurs par défaut de clôture automatique diffèrent",
   "b807021af9679164": "Regrouper les fils en cours et en surveillance dans une section En cours. Ils reviennent en haut de la liste lorsqu’ils ont besoin de vous. Tant que cette option est activée, les fils actifs sont triés par priorité, puis par date, et ne peuvent pas être déplacés.",
@@ -13691,14 +13690,6 @@
   "79846f578813afa9": "Masquer le libellé du compte",
   "405bf172f0f71621": "Afficher le libellé du compte",
   "fd121a8a212b5242": "Cette connexion ne peut pas gérer les comptes des fournisseurs.",
-  "bd749027c331d88e": [
-    "Rythme relancé : ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "d964c45f1c835282": "Répartir ce qui reste uniformément jusqu’à la réinitialisation, pour que le travail en attente puisse démarrer maintenant",
   "808c9b0a602e6e89": "Dernières 24 heures",
   "dffc5fdf9ef947ab": "7 derniers jours",
   "64b1023f84cd0e93": "30 derniers jours",

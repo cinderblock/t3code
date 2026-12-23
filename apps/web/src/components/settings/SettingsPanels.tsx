@@ -22,6 +22,7 @@ import {
   ProviderDriverKind,
   type ProviderInstanceId,
   type SidebarProjectGroupingMode,
+  UsagePaceRestartHours,
 } from "@t3tools/contracts";
 import {
   DEFAULT_UNIFIED_SETTINGS,
@@ -172,6 +173,7 @@ const SIDEBAR_INBOX_SORT_DIRECTION_LABELS: Record<SidebarInboxSortDirection, str
   newest_first: msg("Newest first"),
 };
 const isSidebarInboxSortDirection = Schema.is(SidebarInboxSortDirection);
+const USAGE_PACE_RESTART_OPTIONS = UsagePaceRestartHours.literals;
 const USAGE_PACE_DRAIN_OPTIONS: ReadonlyArray<number> = [0, 60, 120, 240, 480];
 
 const INBOX_ORDER_GROUPS = [
@@ -602,6 +604,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.usagePaceDrainMinutes !== DEFAULT_UNIFIED_SETTINGS.usagePaceDrainMinutes
       ? [gt`Spend leftover usage before reset`]
       : []),
+    ...(settings.usagePaceRestartHours !== DEFAULT_UNIFIED_SETTINGS.usagePaceRestartHours
+      ? [gt`Even out usage every`]
+      : []),
     ...(!sameSnoozePresets(settings.snoozePresets, DEFAULT_UNIFIED_SETTINGS.snoozePresets)
       ? [gt`Snooze options`]
       : []),
@@ -814,6 +819,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       snoozeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads,
       usagePaceGateEnabled: DEFAULT_UNIFIED_SETTINGS.usagePaceGateEnabled,
       usagePaceCaps: DEFAULT_UNIFIED_SETTINGS.usagePaceCaps,
+      usagePaceRestartHours: DEFAULT_UNIFIED_SETTINGS.usagePaceRestartHours,
       usagePaceDrainMinutes: DEFAULT_UNIFIED_SETTINGS.usagePaceDrainMinutes,
       snoozePresets: DEFAULT_UNIFIED_SETTINGS.snoozePresets,
       responseStreamingMode: DEFAULT_UNIFIED_SETTINGS.responseStreamingMode,
@@ -2589,6 +2595,44 @@ export function ThreadsSettingsPanel() {
               );
             })
           : null}
+        {settings.usagePaceGateEnabled ? (
+          <SettingsRow
+            serverScoped
+            {...setting("usage-pace-restart")}
+            description={gt`When a weekly or monthly limit is ahead of pace, spread what is left evenly from there, at most this often. Queued threads then wait hours instead of days.`}
+            settingKeys={["usagePaceRestartHours"]}
+            resetAction={
+              settings.usagePaceRestartHours !== DEFAULT_UNIFIED_SETTINGS.usagePaceRestartHours ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset how often usage is evened out to default`}
+                  onClick={() =>
+                    updateSettings({
+                      usagePaceRestartHours: DEFAULT_UNIFIED_SETTINGS.usagePaceRestartHours,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <ToggleGroup
+                aria-label={gt`Even out usage every`}
+                value={[String(settings.usagePaceRestartHours)]}
+                onValueChange={(next) => {
+                  const hours = USAGE_PACE_RESTART_OPTIONS.find(
+                    (option) => String(option) === next[0],
+                  );
+                  if (hours !== undefined) updateSettings({ usagePaceRestartHours: hours });
+                }}
+              >
+                {USAGE_PACE_RESTART_OPTIONS.map((hours) => (
+                  <Toggle key={hours} value={String(hours)}>
+                    {gt`${{ hours }} h`}
+                  </Toggle>
+                ))}
+              </ToggleGroup>
+            }
+          />
+        ) : null}
         {settings.usagePaceGateEnabled ? (
           <SettingsRow
             serverScoped

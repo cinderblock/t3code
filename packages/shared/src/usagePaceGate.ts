@@ -1,6 +1,7 @@
 import {
   DEFAULT_USAGE_PACE_CAPS,
   DEFAULT_USAGE_PACE_DRAIN_MINUTES,
+  DEFAULT_USAGE_PACE_RESTART_HOURS,
   type ProviderDriverKind,
   type ProviderInstanceId,
   type ServerProvider,
@@ -30,6 +31,7 @@ export interface UsagePaceSettings {
   readonly usagePaceGateEnabled?: boolean | undefined;
   readonly usagePaceCaps?: UsagePaceCaps | undefined;
   readonly usagePaceDrainMinutes?: number | undefined;
+  readonly usagePaceRestartHours?: number | undefined;
 }
 
 export interface UsagePaceBlockingWindow {
@@ -212,6 +214,16 @@ export function paceDrainMs(
   return (settings?.usagePaceDrainMinutes ?? DEFAULT_USAGE_PACE_DRAIN_MINUTES) * 60_000;
 }
 
+/** How often even pace may start again for `kind`, or null when it never does. */
+export function paceRestartMs(
+  kind: ServerProviderUsageWindow["kind"],
+  settings: UsagePaceSettings | null | undefined,
+): number | null {
+  if (settings?.usagePaceGateEnabled === false) return null;
+  if (kind !== "weekly" && kind !== "monthly") return null;
+  return (settings?.usagePaceRestartHours ?? DEFAULT_USAGE_PACE_RESTART_HOURS) * 60 * 60_000;
+}
+
 const WINDOW_TIE_RANK: Readonly<Record<ServerProviderUsageWindow["kind"], number>> = {
   monthly: 3,
   weekly: 2,
@@ -294,12 +306,16 @@ export function evaluateUsagePaceGate(input: {
     if (window.usedPercent === 0 && window.resetsAt === undefined) {
       continue;
     }
-    const elapsed = elapsedShare(window, input.nowMs, {
-      ...input.pace,
-      drainMs: paceDrainMs(window.kind, input.settings),
-    });
-    const expectedPercent = elapsed === null ? 100 : elapsed * 100;
-    const allowedPercent = allowedPercentForCap(expectedPercent, capPercent);
+    const pace = { ...input.pace, drainMs: paceDrainMs(window.kind, input.settings) };
+    const expectedPercentOf = (paced: ServerProviderUsageWindow) =>
+      (elapsedShare(paced, input.nowMs, pace) ?? 1) * 100;
+    const expectedPercent = expectedPercentOf(window);
+    // A lead counts from the window's own pace. Counted from each restart it would renew every
+    // few hours, and queued work could spend the whole limit early.
+    const allowedPercent = Math.max(
+      allowedPercentForCap(expectedPercentOf({ ...window, paceStart: undefined }), capPercent),
+      allowedPercentForCap(expectedPercent, Math.min(capPercent, 0)),
+    );
     const exceeded = window.usedPercent >= 100 || window.usedPercent > allowedPercent;
     if (!exceeded) {
       headroomPercent = Math.min(headroomPercent, allowedPercent - window.usedPercent);

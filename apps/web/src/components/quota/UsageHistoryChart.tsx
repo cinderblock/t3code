@@ -150,8 +150,7 @@ function SeriesLine(props: {
 
 /**
  * The pace queued work follows: 0% at window start → 100% at `drainMs` before the reset. It starts
- * again from 0% where a reset credit zeroed the window, and from current usage where the user
- * restarted pace.
+ * again from 0% where a reset credit zeroed the window, and from the usage at its last restart.
  */
 function PaceLine(props: {
   environmentId: EnvironmentId;

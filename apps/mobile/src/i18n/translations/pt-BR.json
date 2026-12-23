@@ -4133,10 +4133,6 @@
   "490557ab1227b83b": "Usar um crédito de redefinição?",
   "29178d667d6088bb": "Usar crédito",
   "b7a969be583e9bde": "Esta conexão não pode gerenciar contas de provedores.",
-  "147d9219a145344d": ["Ritmo reiniciado: ", ["time"]],
-  "8e01099914c82c4d": "Distribuir o que resta de forma uniforme até a redefinição, para que o trabalho na fila possa começar agora",
-  "1500a8c9f6d09ee5": "Ritmo a partir daqui",
-  "17166020000a40c4": "Desfazer",
   "f4371ee0a9c00c07": "Esta conta não está mais informando limites nos ambientes selecionados.",
   "48ccf4190b671dc7": ["Renova ", ["time"]],
   "5b31351313f09d8a": ["Ritmo constante: ", ["evenPace"], "% restante até agora"],
@@ -12525,6 +12521,7 @@
   "219407d1e778c4e0": "Mais antigas aguardando primeiro",
   "4fa838f00afd5f86": "Hold messages over usage pace",
   "fd605569f0af4372": "Queue sends and auto-resumes when usage exceeds a thread priority's pace cap.",
+  "b6ea58668f6f63ae": [["hours"], " h"],
   "a8e24318dd72281c": "Mensagens para enviar depois contam como em execução",
   "66b8c9cb99214783": "Threads com uma mensagem aguardando para enviar depois ficam em Em execução. Elas nunca adiam uma reinicialização ou atualização.",
   "447652c61fb90267": ["Links http simples de ", ["machine"]],
@@ -12541,6 +12538,8 @@
     ],
     " beyond private networks. A link's credentials would cross the internet unencrypted."
   ],
+  "bcc4273175d5d105": "Redistribuir o uso a cada",
+  "8e8a1b968d74c269": "Quando um limite semanal ou mensal está à frente do ritmo, distribui o que resta de forma uniforme a partir dali, no máximo com esta frequência. Assim, as threads na fila esperam horas em vez de dias.",
   "c8c52fccfab3ed12": "Dias inativos",
   "bd1801b4c1402c9f": "Os padrões de conclusão automática diferem",
   "b807021af9679164": "Agrupa threads em execução e em monitoramento em uma seção Em execução. Elas voltam ao topo da lista quando precisam de você. Com isso ativado, as threads ativas são ordenadas por prioridade e depois por horário, e não podem ser movidas.",
@@ -13642,14 +13641,6 @@
   "79846f578813afa9": "Ocultar rótulo da conta",
   "405bf172f0f71621": "Mostrar rótulo da conta",
   "fd121a8a212b5242": "Esta conexão não pode gerenciar contas de provedores.",
-  "bd749027c331d88e": [
-    "Ritmo reiniciado: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "d964c45f1c835282": "Distribuir o que resta de forma uniforme até a redefinição, para que o trabalho na fila possa começar agora",
   "808c9b0a602e6e89": "Últimas 24 horas",
   "dffc5fdf9ef947ab": "Últimos 7 dias",
   "64b1023f84cd0e93": "Últimos 30 dias",

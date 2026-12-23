@@ -10580,16 +10580,6 @@
     },
     " output"
   ],
-  "bd749027c331d88e": [
-    "ペースを再開始: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "def8ec73b031edd2": "元に戻す",
-  "83f896b022cfdd0d": "ここからペース配分",
-  "d964c45f1c835282": "残りをリセットまで均等に配分し、待機中の作業を今すぐ開始できるようにします",
   "3b1f86c54b4726ed": [
     "Updated ",
     {
@@ -19010,6 +19000,7 @@
   "4fa838f00afd5f86": "Hold messages over usage pace",
   "6869b07da5d9e3a4": "Usage pace allowances",
   "7591f1e2e4aeca51": "リセット前に残りの使用量を使い切る",
+  "52544f20dfde0f27": "使用量を均等に配分し直す間隔",
   "d5110e041bd41b25": "スヌーズのオプション",
   "ce4c1599719b5fd0": "折り返し",
   "50ae4184e50fc9f0": "入力欄のコンテキスト",
@@ -19172,6 +19163,8 @@
   ],
   "2aaed55f16fe2392": ["Reset ", ["label"], " pace allowance to default"],
   "4005782d882c193a": ["Usage pace allowance for ", ["label"]],
+  "da4f8215a20db52b": "週または月の上限の消費がペースを上回ると、その時点から残りを均等に配分し直します。頻度は最大でこの間隔です。待機中のスレッドの待ち時間は数日ではなく数時間になります。",
+  "a196220503a75685": "使用量を配分し直す間隔をデフォルトに戻す",
   "b761ad2e4937e176": "週単位または月単位の上限がリセットされる前に、待機中のスレッドが残りを使えるようにします。ペースはこの時間だけ早くリセットに達します。",
   "baa940ef4bb48b08": "残りの使用量の消化をデフォルトに戻す",
   "71e072d233a66a6a": "オフ",
@@ -21197,6 +21190,7 @@
   "1d2084ee77ca4012": "usage pace quota priority normal cap allowance",
   "49fbea5a183c3395": "Low-priority pace allowance",
   "72c86b90058ffbac": "usage pace quota priority low cap allowance",
+  "f4758c43236ae3a8": "使用量 ペース 上限 再開 配分 超過 間隔 時間 週",
   "41a7b9fee3855ff5": "使用量 ペース クォータ 使い切る 残り 週 月 リセット 終了",
   "cac7d70a0cd22347": "非表示 折りたたみ 実行中 監視中 スレッド 受信トレイ サイドバー 棚 作業中 working",
   "0d0e463ae7aa21b8": "queued scheduled send later message waiting shelf sidebar idle reset キュー 予定 後で送信 メッセージ 待機 サイドバー アイドル リセット",
