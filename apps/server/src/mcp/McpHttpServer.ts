@@ -96,6 +96,8 @@ import * as ProjectHandlers from "./toolkits/project/handlers.ts";
 import { AttachmentToolkit } from "./toolkits/attachment/tools.ts";
 import * as AttachmentHandlers from "./toolkits/attachment/handlers.ts";
 import { ThreadToolkit } from "./toolkits/thread/tools.ts";
+import * as ModelMigrationHandlers from "./toolkits/modelMigration/handlers.ts";
+import { ModelMigrationToolkit } from "./toolkits/modelMigration/tools.ts";
 import * as SendLaterHandlers from "./toolkits/sendLater/handlers.ts";
 import { SendLaterToolkit } from "./toolkits/sendLater/tools.ts";
 import { WorkflowToolkit } from "./toolkits/workflow/tools.ts";
@@ -1642,6 +1644,11 @@ const layerActivityToolkit = toolkitRegistration(ActivityToolkit, ActivityHandle
 
 export const layerSendLaterToolkit = toolkitRegistration(SendLaterToolkit, SendLaterHandlers.layer);
 
+export const layerModelMigrationToolkit = servedToolkitRegistration(
+  ModelMigrationToolkit,
+  ModelMigrationHandlers.layer,
+);
+
 export const layerMessageToolkit = servedToolkitRegistration(MessageToolkit, MessageHandlers.layer);
 
 const layerWorktreeToolkitRegistration = servedToolkitRegistration(
@@ -1753,6 +1760,7 @@ export const layerTools = Layer.mergeAll(
   layerOrchestratorToolkit,
   layerThreadToolkit,
   layerSendLaterToolkit,
+  layerModelMigrationToolkit,
   Layer.mergeAll(layerWorkflowToolkit, layerActivityToolkit),
   layerAttachmentToolkit,
   layerProjectRegistration,

@@ -1,6 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
+  EnvironmentId,
   EventId,
   MessageId,
   type ModelMigrationTarget,
@@ -19,9 +20,14 @@ import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAda
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
+import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
+import * as McpToolAccess from "../mcp/McpToolAccess.ts";
 import * as McpToolAccessTestkit from "../mcp/McpToolAccess.testkit.ts";
+import * as ModelMigrationHandlers from "../mcp/toolkits/modelMigration/handlers.ts";
+import { ModelMigrationToolkit } from "../mcp/toolkits/modelMigration/tools.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
@@ -125,7 +131,9 @@ const seed = Effect.gen(function* () {
     occurredAt: now,
     payload: {
       ...McpToolAccessTestkit.idleThreadProjection({
-        ...McpToolAccessTestkit.liveThreadShell(threadId),
+        ...McpToolAccessTestkit.liveThreadShell(threadId, {
+          runtimeMode: threadId === archivedThread ? "approval-required" : "full-access",
+        }),
         projectId,
         providerInstanceId: modelSelection.instanceId,
         modelSelection,
@@ -355,6 +363,43 @@ it.layer(layer)("ModelMigrationService exclusions", (it) => {
 
       yield* migrations.apply({ from, to });
       assert.deepStrictEqual(yield* saved, { ...all("new"), favorites: ["new"] });
+    }),
+  );
+});
+
+it.layer(
+  McpToolAccess.HandlersLayer.layer(ModelMigrationHandlers.layer).pipe(
+    Layer.provideMerge(
+      Layer.succeed(McpInvocationContext.McpInvocationContext, {
+        environmentId: EnvironmentId.make("env-local"),
+        requestNamespace: "client:supervised",
+        thread: undefined,
+        client: { sessionId: "supervised", label: "Client", access: "approval-required" },
+        capabilities: new Set(["orchestration" as const]),
+        issuedAt: 0,
+      }),
+    ),
+    Layer.provideMerge(layer),
+  ),
+)("t3_model_migrate", (it) => {
+  it.effect("moves for a supervised caller only what that caller could change one by one", () =>
+    Effect.gen(function* () {
+      yield* seed;
+      const toolkit = yield* ModelMigrationToolkit;
+      const applied = yield* toolkit
+        .handle("t3_model_migrate", { action: "apply", from, to })
+        .pipe(Stream.unwrap, Stream.runCollect);
+      const result = applied.at(-1)?.result;
+      assert.isTrue(result !== undefined && "environments" in result);
+      if (result === undefined || !("environments" in result)) return;
+      const [environment] = result.environments;
+      assert.deepStrictEqual(environment?.moved, [{ kind: "thread", count: 1 }]);
+      assert.isTrue(environment?.notMoved?.every(({ outcome }) => outcome === "denied"));
+      assert.deepStrictEqual(yield* saved, {
+        ...all("old"),
+        archived: "new",
+        favorites: ["old", "new"],
+      });
     }),
   );
 });

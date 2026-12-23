@@ -460,6 +460,16 @@ const T3_MCP_TOOL_DEFINITIONS = {
     ["Update", "Updating", "Updated", "environment preferences"],
     "environment-update",
   ),
+  t3_model_migrate: tool(["Move", "Moving", "Moved", "to another model"], "environment-update"),
+  t3_model_migrate_list: tool(["List", "Listing", "Listed", "models in use"], "environment-read"),
+  t3_model_migrate_preview: tool(
+    ["Preview", "Previewing", "Previewed", "a move to another model"],
+    "environment-read",
+  ),
+  t3_model_migrate_undo: tool(
+    ["Undo", "Undoing", "Undid", "a move to another model"],
+    "environment-update",
+  ),
   t3_theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
   t3_theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
   t3_widget_set: tool(["Set", "Setting", "Set", "a Home Screen widget"], "widget-set"),
@@ -579,6 +589,7 @@ const ACTION_TOOLS: Readonly<Record<string, (action: string) => string | undefin
   preview_act: (action) => `preview_${action}`,
   t3_queue: (action) => `t3_queue_${action}`,
   t3_send_later: (action) => `t3_send_later_${action}`,
+  t3_model_migrate: (action) => (action === "apply" ? undefined : `t3_model_migrate_${action}`),
   t3_pending_request: (action) => `t3_pending_request_${action}`,
   t3_thread_transfer: (action) =>
     ({ fork: "t3_thread_fork", merge_back: "t3_thread_merge_back", status: "t3_thread_transfers" })[

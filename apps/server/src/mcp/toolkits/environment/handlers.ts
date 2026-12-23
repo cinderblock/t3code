@@ -37,6 +37,7 @@ export function preferences(settings: ServerSettings) {
     autoUpdateProviders,
     backgroundActivity,
     sourceControlWritingStyle,
+    defaultModelSelection,
   } = settings;
   const instructions = cutInstructions(sourceControlWritingStyle.customInstructions, 4000);
   return {
@@ -51,6 +52,7 @@ export function preferences(settings: ServerSettings) {
       customInstructions: instructions.text,
       truncated: instructions.truncated,
     },
+    defaultModelSelection,
   };
 }
 type McpServerEntry = McpServerConfig | McpServerProjectOverride;

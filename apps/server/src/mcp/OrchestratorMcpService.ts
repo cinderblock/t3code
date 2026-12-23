@@ -149,6 +149,7 @@ import * as Metrics from "../observability/Metrics.ts";
 import * as HistoryReads from "../diagnostics/HistoryReads.ts";
 import {
   interactionModeRank,
+  providerOptionDescriptors,
   refuseAgentModePick,
   resolveInteractionMode,
   resolveRuntimeMode,
@@ -336,6 +337,7 @@ function scheduledTaskSummary(task: ScheduledTask, mayRun: boolean): Orchestrato
     // A fresh-session or new-thread task always queues; the stored mode returns with `continue`.
     sendMode: scheduledTaskEffectiveSendMode(task),
     schedule: task.schedule,
+    modelSelection: task.modelSelection,
     nextRunAt: task.nextRunAt,
     lastRunStatus:
       task.lastRunStatus === "succeeded" && (task.lastRunQueued || task.lastRunInProgress)
@@ -2758,6 +2760,34 @@ const make = Effect.gen(function* () {
     return task;
   });
 
+  /** A model the caller picked for a task's runs, checked against what its provider offers. */
+  const scheduledTaskModelSelection = Effect.fn(
+    "OrchestratorMcpService.scheduledTaskModelSelection",
+  )(function* (
+    selection: ModelSelection,
+    limits: { readonly runtimeMode: RuntimeMode },
+    held: ModelSelection | undefined,
+    cwd: string,
+  ): Effect.fn.Return<ModelSelection, OrchestratorMcpFailure> {
+    const { instanceId, model } = selection;
+    const provider = withWorkspaceModels(yield* loadProviders, cwd).find(
+      (candidate) => candidate.instanceId === instanceId,
+    );
+    if (provider?.enabled !== true) {
+      return yield* failure("provider_unavailable", `Provider ${instanceId} is not available.`);
+    }
+    yield* refuseAgentModePick({
+      callerRuntimeMode: limits.runtimeMode,
+      picked: selection.options,
+      descriptors: providerOptionDescriptors(provider),
+      held: held?.instanceId === instanceId ? held.options : undefined,
+    });
+    const switched = modelCatalogSwitchedByOptions(provider, model, selection.options);
+    if (switched === undefined) yield* requireAdvertisedModel(provider, model);
+    const options = yield* validateModelOptions(provider, model, selection.options, switched);
+    return options === undefined ? selection : { ...selection, options };
+  });
+
   return OrchestratorMcpService.of({
     scheduleTask: Effect.fn("OrchestratorMcpService.scheduleTask")(function* (scope, input) {
       const { parent, limits } = yield* loadCaller(scope, ["runs"]);
@@ -2776,7 +2806,14 @@ const make = Effect.gen(function* () {
         );
       }
       const modelSelection =
-        parent?.thread.modelSelection ?? (yield* projectDefaultModelSelection(project));
+        input.modelSelection === undefined
+          ? (parent?.thread.modelSelection ?? (yield* projectDefaultModelSelection(project)))
+          : yield* scheduledTaskModelSelection(
+              input.modelSelection,
+              limits,
+              parent?.thread.modelSelection,
+              project.workspaceRoot,
+            );
       const derivedTitle = promptTitle(input.prompt);
       const title =
         firstLineTitle(input.title) ?? (derivedTitle.length > 0 ? derivedTitle : "Scheduled task");
@@ -2924,7 +2961,15 @@ const make = Effect.gen(function* () {
           workspaceStrategy,
           // Omitted keeps the stored mode, which may be one only Settings offers.
           ...(input.sendMode === undefined ? {} : { sendMode: input.sendMode }),
-          modelSelection: existing.modelSelection,
+          modelSelection:
+            input.modelSelection === undefined
+              ? existing.modelSelection
+              : yield* scheduledTaskModelSelection(
+                  input.modelSelection,
+                  limits,
+                  existing.modelSelection,
+                  (yield* requireProject(existing.projectId)).workspaceRoot,
+                ),
           runtimeMode: existing.runtimeMode,
           interactionMode: existing.interactionMode,
           createdBy: existing.createdBy,

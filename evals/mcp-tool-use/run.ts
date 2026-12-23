@@ -89,6 +89,7 @@ import {
   CHILD_PULL_REQUEST_REPORT_NEXT,
   PullRequestsToolkit,
 } from "../../apps/server/src/mcp/toolkits/pullRequests/tools.ts";
+import { ModelMigrationToolkit } from "../../apps/server/src/mcp/toolkits/modelMigration/tools.ts";
 import { SendLaterToolkit } from "../../apps/server/src/mcp/toolkits/sendLater/tools.ts";
 import { ThemeToolkit } from "../../apps/server/src/mcp/toolkits/theme/tools.ts";
 import { HomeWidgetToolkit } from "../../apps/server/src/mcp/toolkits/homeWidgets/tools.ts";
@@ -552,6 +553,7 @@ const t3SourceTools: ReadonlyArray<Tool.Any> = [
   OrchestratorToolkit,
   ThreadToolkit,
   SendLaterToolkit,
+  ModelMigrationToolkit,
   AttachmentToolkit,
   ProjectToolkit,
   EnvironmentToolkit,

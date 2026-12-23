@@ -6,6 +6,7 @@ import {
   McpServerName,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
+  OrchestratorMcpModelSelection,
   ProjectId,
   ServerSettings,
   SecretRef,
@@ -37,6 +38,8 @@ const PreferenceFields = {
     customInstructions: Schema.String,
     truncated: Schema.Boolean,
   }),
+  /** Absent from older servers. */
+  defaultModelSelection: Schema.optionalKey(ServerSettings.fields.defaultModelSelection),
 };
 const shared = {
   failure: OrchestratorMcpFailure,
@@ -97,6 +100,7 @@ const EnvironmentPreferencesTool = Tool.make("t3_environment_preferences_update"
     autoUpdateProviders: ServerSettingsPatch.fields.autoUpdateProviders,
     backgroundActivity: Schema.optionalKey(Schema.Struct({ profile: BackgroundActivityProfile })),
     sourceControlWritingStyle: ServerSettingsPatch.fields.sourceControlWritingStyle,
+    defaultModelSelection: Schema.optionalKey(Schema.NullOr(OrchestratorMcpModelSelection)),
   }),
   success: Schema.Struct(PreferenceFields),
 }).annotate(Tool.Destructive, true);
