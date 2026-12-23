@@ -1,6 +1,6 @@
 # Move everything from one model to another
 
-Status: **approved 2026-12-23 ("yes yes yes. sounds good. do it"). Merged to `master` 2026-12-23. Evals not run.**
+Status: **approved 2026-12-23 ("yes yes yes. sounds good. do it"). Merged to `master` 2026-12-23. Evals skipped.**
 
 ## Goal
 
@@ -157,7 +157,7 @@ a slug that doesn't parse gets no prompt.
   Each item is held to what the caller could change by hand.
 - `schedule_task` gains `modelSelection`, and `list_scheduled_tasks` returns it.
 - `t3_environment_preferences_update` gains the default model.
-- These change model-facing text, so the evals named in `evals/README.md` have to run.
+- These change model-facing text, so the evals named in `evals/README.md` would normally run; Cameron declined them (see step 9).
 
 ## Plan
 
@@ -170,12 +170,12 @@ a slug that doesn't parse gets no prompt.
 7. [x] Translations, user docs, Gemini copy review, and a run in the real app against isolated data
 8. [x] `vp run check:changed`, merge to `master`. The idle restart picks it up; other machines need
        the update too before the dialog can move anything on them
-9. [ ] Evals (see the open question)
+9. [x] Evals: not run. Asked whether to run the paid evals, Cameron said "Nah" (2026-12-23, relayed
+       by the sentinel orchestrator thread)
 
 ## Open questions
 
-1. **Run the evals for the new tool text?** They call paid models. Recommended: yes, only the
-   `mcp-tool-use` cases for the new tool.
+None.
 
 ## Things not to do
 
