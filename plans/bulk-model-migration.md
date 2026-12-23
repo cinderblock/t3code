@@ -1,6 +1,6 @@
 # Move everything from one model to another
 
-Status: **design proposed 2026-12-22, waiting for Cameron's approval. Nothing is built.**
+Status: **approved 2026-12-23 ("yes yes yes. sounds good. do it"). Built; being checked. Not merged.**
 
 ## Goal
 
@@ -13,8 +13,10 @@ single-thread calls, hand edits of `settings.json`, SSH, and direct SQLite write
 
 ## Decisions already made
 
-- Nothing is implemented until Cameron approves the design.
-- Where the UI lives, and any new surface, needs Cameron's yes.
+- A dialog, no new page, opened from Settings → Providers, the command palette, and the new-model
+  line in the model picker.
+- A new model only prompts. Nothing moves by itself.
+- The two mobile apps are skipped; Cameron waived the parity rule for this.
 - Never test against the live `~/.t3/userdata`.
 - "Everything" means everything, paused tasks included. Show whatever is left out.
 
@@ -36,17 +38,17 @@ one thread at once. Reusable parts:
 
 The original list had six. These are all of them; **bold** ones were missing from it.
 
-| Place | Notes |
-| --- | --- |
-| `defaultModelSelection`, `textGenerationModelSelection` | Machine settings |
-| **`fallbackModelSelection`, `sourceControlWriterModelSelection`, `reviewGuideModelSelection`, `speechPostProcessingModelSelection`** | Machine settings, null unless set |
-| `favorites` | Pairs of provider instance and model |
-| `projectSettingsOverrides[project]` | Default model, **text generation, source control writer, and review guide** |
-| Thread `modelSelection` | Includes settled, snoozed, and archived threads |
-| **Queued runs in a thread** | Each run keeps the model it was queued with |
-| **Send-later messages** | `send_context_json` on the queued message row |
-| Scheduled task `model_selection_json` | Includes paused tasks |
-| **Unsent drafts and the last-picked model** | Stored on each device, not on the server |
+| Place                                                                                                                                | Notes                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| `defaultModelSelection`, `textGenerationModelSelection`                                                                              | Machine settings                                                            |
+| **`fallbackModelSelection`, `sourceControlWriterModelSelection`, `reviewGuideModelSelection`, `speechPostProcessingModelSelection`** | Machine settings, null unless set                                           |
+| `favorites`                                                                                                                          | Pairs of provider instance and model                                        |
+| `projectSettingsOverrides[project]`                                                                                                  | Default model, **text generation, source control writer, and review guide** |
+| Thread `modelSelection`                                                                                                              | Includes settled, snoozed, and archived threads                             |
+| **Queued runs in a thread**                                                                                                          | Each run keeps the model it was queued with                                 |
+| **Send-later messages**                                                                                                              | `send_context_json` on the queued message row                               |
+| Scheduled task `model_selection_json`                                                                                                | Includes paused tasks                                                       |
+| **Unsent drafts and the last-picked model**                                                                                          | Stored on each device, not on the server                                    |
 
 Hidden models and model order are preferences about the picker, so they stay as they are.
 
@@ -75,7 +77,22 @@ Hidden models and model order are preferences about the picker, so they stay as 
 - An MCP call to a linked machine is held to that link's access, so an `auto` link can't change
   full-access threads. The web app connects to each machine directly, so it doesn't go through links.
 
-## Proposed design
+### Found while building
+
+- `queued-run.edit` refuses guest and automatic messages, so moving a queued run has its own internal
+  command.
+- A link below full access gets mostly `denied`, item by item. The tool still works for such callers.
+- A project's default model resolves only from `projectSettingsOverrides`.
+- The MCP tool takes `action: list | preview | apply | undo` instead of `apply: true`.
+- Retrying makes a second record, so the dialog's Undo goes back through all of them.
+
+- Scale: the live database has about 2,000 threads on Opus 5.5. Counting uses there takes about
+  90 ms. Moving 2,000 test threads took 3.2 s on sentinel, and undoing them 3.6 s. Item lists are
+  virtual for that reason.
+- `vp run check:changed` needs history that a sentinel snapshot lacks. Fetch the base commit there
+  and give the snapshot that parent first (`git commit-tree HEAD^{tree} -p <base>`).
+
+## Design
 
 ### Server: one service, `ModelMigrationService`
 
@@ -117,12 +134,12 @@ Two new operations are needed: change the model of a queued run, and of a send-l
 - **Device-only state:** drafts and the last-picked model move on the device that runs the migration.
   Other devices keep theirs, and the result says so.
 
-### UI (needs Cameron's yes)
+### UI
 
 A dialog, not a new page: pick from and to, see grouped counts, untick groups or single items, apply,
 then see results with Undo and Retry. It opens from:
 
-1. A "Move everything to another model" action in the existing Settings → Providers model list.
+1. A "Move items to another model…" button in the existing Settings → Providers model list.
 2. The command palette.
 3. The new-model prompt.
 
@@ -137,7 +154,7 @@ a slug that doesn't parse gets no prompt.
 ### MCP
 
 - `t3_model_migrate`: preview by default, `apply: true` to write, `undo` with a migration id.
-  Full-access callers only, because it changes machine settings and other threads.
+  Each item is held to what the caller could change by hand.
 - `schedule_task` gains `modelSelection`, and `list_scheduled_tasks` returns it.
 - `t3_environment_preferences_update` gains the default model.
 - These change model-facing text, so the evals named in `evals/README.md` have to run.
@@ -145,21 +162,22 @@ a slug that doesn't parse gets no prompt.
 ## Plan
 
 1. [x] Investigate and write the design
-2. [ ] **Cameron approves the design (current)**
-3. [ ] Contracts, the shared option carry-over function, and the service with preview, apply, and undo
-4. [ ] Changing the model of queued runs and send-later messages
-5. [ ] MCP tool and the two gaps
-6. [ ] Dialog, its entry points, and the new-model prompt
-7. [ ] Translations, user docs, evals, and a check in the real app against isolated data
+2. [x] Cameron approves the design
+3. [x] Contracts, the shared option carry-over function, and the service (`99157c9ec2e`)
+4. [x] Changing the model of queued runs and send-later messages (same commit)
+5. [x] MCP tool and the two gaps (`9beb26bc58a`)
+6. [x] Dialog, its entry points, and the new-model prompt
+7. [x] Translations, user docs, Gemini copy review, and a run in the real app against isolated data
+8. [ ] `vp run check:changed`, merge to `master`, restart when idle
+9. [ ] Evals (see the open question)
+
+sentinel is reserved for benchmarks 2026-12-23 3:40 AM PST until the "Orchestrate threads on
+sentinel" thread says so (noon at the latest), and again after 9:30 PM PST. Run no checks there then.
 
 ## Open questions
 
-1. **Is a dialog from Settings → Providers, the command palette, and the new-model prompt the right
-   home?** Recommended: yes.
-2. **Should a new model only prompt, or move things automatically?** Recommended: only prompt.
-3. **Build it on the two mobile apps too?** The repo's parity rule says yes unless Cameron waives it.
-   Recommended: waive it. This is a review-heavy job for a big screen, and an agent can run it from
-   the phone.
+1. **Run the evals for the new tool text?** They call paid models. Recommended: yes, only the
+   `mcp-tool-use` cases for the new tool.
 
 ## Things not to do
 

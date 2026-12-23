@@ -6802,6 +6802,8 @@
   "6e63446be265174c": "Abrir issues",
   "dbee766a1bd21064": "Abrir Agora",
   "e0e40d4ce9ab03de": "O que precisa de você, o que terminou e o que está em execução",
+  "33249bf93826ad87": "Mudar tudo para outro modelo",
+  "2025cdb018b3803c": "Threads, tarefas agendadas, mensagens pendentes, configurações e favoritos",
   "c239ef746faef305": "Usar o T3 Code em outro app (MCP)",
   "c4a57796810f295b": "Abrir workflows",
   "cb786d50180baabf": "Abrir uso",
@@ -13581,6 +13583,109 @@
   "c437138069a08cb9": "Esta imagem é grande demais ou não tem dimensões utilizáveis. Tente salvá-la.",
   "4f4ef19ac038646d": "Não é possível copiar imagens neste navegador.",
   "d884ad0270324bcf": "Não foi possível converter a imagem para PNG.",
+  "6c5eaf89d2228512": "A máquina não respondeu. Confira as mudanças recentes antes de tentar novamente.",
+  "75a3f5b47c53f930": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " rascunho ou último modelo usado mudou neste dispositivo."],
+        "other": [["count"], " rascunhos e últimos modelos usados mudaram neste dispositivo."]
+      }
+    ]
+  ],
+  "9679963a0184fd8c": "De",
+  "d163fe638f402e58": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["name"], " · ", ["provider"], " · ", ["count"], " item"],
+        "other": [["name"], " · ", ["provider"], " · ", ["count"], " itens"]
+      }
+    ]
+  ],
+  "9e0f34f35b7406c9": "Modelo de origem",
+  "127320b4045e0ffa": "Para",
+  "3e27fb6cb08baa21": "Modelo de destino",
+  "51b9bc00eb2608f1": ["Procurando itens que usam ", ["model"], "…"],
+  "d4365ffe1790e2e6": ["Nada usa ", ["model"], "."],
+  "f3041299eebca8ac": ["Não conectadas (sem alteração): ", ["machines"]],
+  "bad9cd93df0e7ac3": ["Sem permissão para mudar modelos: ", ["machines"]],
+  "fdb905b857955193": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Mudar ", ["count"], " item"],
+        "other": ["Mudar ", ["count"], " itens"]
+      }
+    ]
+  ],
+  "08b6c2cfe79acd94": "Mudando…",
+  "7962a45837d7c72a": "Desfazendo…",
+  "6adba998db5fbadf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " item restaurado."],
+        "other": [["count"], " itens restaurados."]
+      }
+    ]
+  ],
+  "69922d1fb3eed765": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " item mudou."],
+        "other": [["count"], " itens mudaram."]
+      }
+    ]
+  ],
+  "2cc34a3fa76a958b": "Tentar desfazer novamente",
+  "c2948f952d5e3ab7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " item não mudou:"],
+        "other": [["count"], " itens não mudaram:"]
+      }
+    ]
+  ],
+  "e1f8ae97bacdd76d": [["from"], " para ", ["to"]],
+  "891c48bc0b60c501": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["machine"], " · ", ["time"], " · ", ["count"], " item"],
+        "other": [["machine"], " · ", ["time"], " · ", ["count"], " itens"]
+      }
+    ]
+  ],
+  "91d7989f8a18b1f6": "Mudar tudo para outro modelo",
+  "3067f95c61b8b1ae": "Atualiza todas as threads, tarefas agendadas, mensagens pendentes, configurações e favoritos que usam o modelo selecionado. Nada começa a rodar, e você pode desfazer.",
+  "f510356291976f4f": "Desfazer",
+  "d75c4a2c1a6888e6": "Nenhum modelo encontrado",
+  "47442e278c8f7c18": "Rascunhos e últimos modelos usados neste dispositivo",
+  "9657ec19825d373e": "Os outros dispositivos não mudam.",
+  "7c460ff168b8fa80": "Mudar de outro modelo",
+  "41b629897e15cbc3": "Mudanças recentes",
+  "a224ad5b73a7947e": [["included"], " de ", ["total"]],
+  "49d332baa940c325": ["Mostrar cada item: ", ["kind"]],
+  "103cd4135ec649a0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["newer"], " está disponível. ", ["count"], " item ainda usa ", ["older"], "."],
+        "other": [["newer"], " está disponível. ", ["count"], " itens ainda usam ", ["older"], "."]
+      }
+    ]
+  ],
   "4c55f95d7bf70897": "Não foi possível ler as configurações",
   "a88b5d1676f9a308": "Ainda conectando",
   "a57764994115b134": "Não foi possível carregar suas configurações salvas.",
@@ -18124,6 +18229,112 @@
   "d4345c90894a3220": "Abrir keybindings.json",
   "e56a8d51219efaa0": "Nenhum atalho de teclado corresponde à sua pesquisa.",
   "30744965b7824336": "Desativado",
+  "b8baad0a081b53a0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["option"],
+          " (",
+          ["before"],
+          ") é removido em ",
+          ["count"],
+          " item. O novo modelo não oferece suporte."
+        ],
+        "other": [
+          ["option"],
+          " (",
+          ["before"],
+          ") é removido em ",
+          ["count"],
+          " itens. O novo modelo não oferece suporte."
+        ]
+      }
+    ]
+  ],
+  "20731967bd174373": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["option"],
+          " muda de ",
+          ["before"],
+          " para ",
+          ["after"],
+          " em ",
+          ["count"],
+          " item."
+        ],
+        "other": [
+          ["option"],
+          " muda de ",
+          ["before"],
+          " para ",
+          ["after"],
+          " em ",
+          ["count"],
+          " itens."
+        ]
+      }
+    ]
+  ],
+  "aabc8bf8fa2275b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["option"],
+          " continua em ",
+          ["after"],
+          " em ",
+          ["count"],
+          " item em vez de usar o padrão do novo modelo."
+        ],
+        "other": [
+          ["option"],
+          " continua em ",
+          ["after"],
+          " em ",
+          ["count"],
+          " itens em vez de usar o padrão do novo modelo."
+        ]
+      }
+    ]
+  ],
+  "c1469e92dfed66c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " subagente não vai mudar. O provedor dele define o modelo."],
+        "other": [["count"], " subagentes não vão mudar. O provedor deles define o modelo."]
+      }
+    ]
+  ],
+  "bea94cc40601dd4d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread que agora está em outra máquina não vai mudar."],
+        "other": [["count"], " threads que agora estão em outra máquina não vão mudar."]
+      }
+    ]
+  ],
+  "9b2ec57bb26b87c1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread excluída não vai mudar."],
+        "other": [["count"], " threads excluídas não vão mudar."]
+      }
+    ]
+  ],
   "67b629d0f2dcabdb": "Quando eu pedir",
   "7649181bd2173f19": "Automático",
   "a0027242afc82925": "Os agentes não enviam feedback para a equipe do T3.",
@@ -18868,6 +19079,7 @@
   "ff2683cc0fc0098e": ["Adicionar ", ["name"], " aos favoritos"],
   "f3f28e2408689268": "personalizado",
   "6b8b811cc2ca7614": ["Mostrar ", ["name"], " no seletor de modelos"],
+  "131293154bddcc85": "Mudar itens para outro modelo…",
   "1f52ac7bf9eba697": "Adicionar modelo personalizado",
   "05766f1d708a32a9": "Mover para cima",
   "f3208165e06efd92": "Mover para baixo",
@@ -21585,6 +21797,12 @@
   "d2ab60edcbe5bf62": "dicionário compartilhado",
   "a723a1d6aaf921e4": "Modelo de limpeza não salvo",
   "cd9b1c1e88f7f0e7": "Modelo de limpeza",
+  "8e4718c779c60cce": "Concluída",
+  "0308bab3285da649": "Adiada",
+  "512c0fd8ae5f4b68": "Arquivada",
+  "33a029f95edd02f5": "Modelo favorito",
+  "9c774c025c34022c": "Sem título",
+  "b447d6cc43e835b5": "Ativado",
   "d3b8e536205dde84": "Modelo para a limpeza da transcrição, como um mais barato ou mais rápido. Quando desativado, usa o modelo de geração de texto configurado para este ambiente.",
   "cb68cc443bde7c35": "Usar um modelo de limpeza separado",
   "75449ad90d0c0de2": "Não foi possível carregar os modelos de transcrição",
@@ -21907,6 +22125,8 @@
   "057b5e3a90013be0": "Diffs e pull requests",
   "6cc80e231e32f6d3": "Atalhos de teclado",
   "c1d65ff684515b18": "Tarefas agendadas",
+  "bc0532053546d0b0": "Mensagens para enviar depois",
+  "75ec802a4eef0f25": "Mensagens na fila",
   "6d094f19f872ffda": "Ferramentas",
   "d539069ef50b4453": "Controle de versão e issues",
   "e3c934558953f8ae": "Compartilhamento e acesso",

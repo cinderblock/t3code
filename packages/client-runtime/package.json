@@ -676,6 +676,10 @@
       "types": "./src/state/threadUndo.ts",
       "default": "./src/state/threadUndo.ts"
     },
+    "./state/model-migration": {
+      "types": "./src/state/modelMigration.ts",
+      "default": "./src/state/modelMigration.ts"
+    },
     "./state/thread-settled": {
       "types": "./src/state/threadSettled.ts",
       "default": "./src/state/threadSettled.ts"

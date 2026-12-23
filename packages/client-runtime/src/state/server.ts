@@ -1492,7 +1492,64 @@ export function createServerEnvironmentAtoms<R, E>(
       ).pipe(Atom.withLabel("environment-data:server:workflows:about-everywhere")),
   );
 
+  const modelMigrationOverview = createEnvironmentRpcQueryAtomFamily(runtime, {
+    label: "environment-data:server:model-migration:overview",
+    tag: WS_METHODS.modelMigrationOverview,
+    // It counts every thread, and the model picker reads it each time it opens.
+    staleTimeMs: 5 * 60_000,
+  });
+  const modelMigrationPreview = createEnvironmentRpcQueryAtomFamily(runtime, {
+    label: "environment-data:server:model-migration:preview",
+    tag: WS_METHODS.modelMigrationPreview,
+  });
+  const modelMigrationConcurrency = {
+    mode: "serial" as const,
+    key: ({ environmentId }: { environmentId: EnvironmentId }) => environmentId,
+  };
+  const modelMigrationScheduler = createAtomCommandScheduler();
+
   return {
+    modelMigrationOverview,
+    modelMigrationOverviewEverywhere: Atom.family(
+      ({ environmentIds }: { readonly environmentIds: ReadonlyArray<EnvironmentId> }) =>
+        Atom.make((get) =>
+          environmentIds.map((environmentId) => ({
+            environmentId,
+            result: get(modelMigrationOverview({ environmentId, input: {} })),
+          })),
+        ).pipe(Atom.withLabel("environment-data:server:model-migration:overview-everywhere")),
+    ),
+    modelMigrationPreview,
+    modelMigrationPreviewEverywhere: Atom.family(
+      ({
+        environmentIds,
+        input,
+      }: {
+        readonly environmentIds: ReadonlyArray<EnvironmentId>;
+        /** Null until both models are chosen. */
+        readonly input: EnvironmentRpcInput<typeof WS_METHODS.modelMigrationPreview> | null;
+      }) =>
+        Atom.make((get) =>
+          input === null
+            ? []
+            : environmentIds.map((environmentId) => ({
+                environmentId,
+                result: get(modelMigrationPreview({ environmentId, input })),
+              })),
+        ).pipe(Atom.withLabel("environment-data:server:model-migration:preview-everywhere")),
+    ),
+    applyModelMigration: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:model-migration:apply",
+      tag: WS_METHODS.modelMigrationApply,
+      scheduler: modelMigrationScheduler,
+      concurrency: modelMigrationConcurrency,
+    }),
+    undoModelMigration: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:model-migration:undo",
+      tag: WS_METHODS.modelMigrationUndo,
+      scheduler: modelMigrationScheduler,
+      concurrency: modelMigrationConcurrency,
+    }),
     configValueAtom,
     skillMentionsAtom,
     runStorageCleanup: createEnvironmentRpcCommand(runtime, {

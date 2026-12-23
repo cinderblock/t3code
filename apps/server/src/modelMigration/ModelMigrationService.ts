@@ -89,7 +89,7 @@ interface ModelUse {
   readonly selection: ModelSelection;
 }
 
-export function modelMigrationKey(target: ModelMigrationTarget): string {
+function modelMigrationKey(target: ModelMigrationTarget): string {
   switch (target.kind) {
     case "setting":
       return `setting:${target.setting}`;

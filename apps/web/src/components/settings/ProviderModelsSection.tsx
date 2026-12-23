@@ -12,6 +12,7 @@ import { type CustomModelDefinition, normalizeCustomModelSlug } from "@t3tools/s
 import { useStableCallback } from "../../hooks/useStableCallback";
 import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
+import { openModelMigration } from "../modelMigration/modelMigrationDialogStore";
 import { sortModelsForProviderInstance } from "../../modelOrdering";
 import { MAX_CUSTOM_MODEL_LENGTH } from "../../modelSelection";
 import { Button } from "../ui/button";
@@ -383,6 +384,16 @@ export function ProviderModelsSection({
               }}
             >
               {allBuiltInModelsHidden ? gt`Enable all` : gt`Disable all`}
+            </Button>
+          ) : null}
+          {canWritePreferences ? (
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost-muted"
+              onClick={() => openModelMigration({ instanceId })}
+            >
+              <T>Move items to another model…</T>
             </Button>
           ) : null}
           <span className="text-xs text-muted-foreground">

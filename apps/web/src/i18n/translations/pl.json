@@ -7532,6 +7532,8 @@
   "6e63446be265174c": "Otwórz zgłoszenia",
   "dbee766a1bd21064": "Open Now",
   "e0e40d4ce9ab03de": "What needs you, what finished, and what is running",
+  "33249bf93826ad87": "Przenieś wszystko na inny model",
+  "2025cdb018b3803c": "Wątki, zaplanowane zadania, oczekujące wiadomości, ustawienia i ulubione",
   "c239ef746faef305": "Użyj T3 Code w innej aplikacji (MCP)",
   "c4a57796810f295b": "Otwórz przepływy pracy",
   "cb786d50180baabf": "Otwórz użycie",
@@ -14637,6 +14639,161 @@
   "c437138069a08cb9": "Ten obraz jest zbyt duży lub nie ma użytecznych wymiarów. Spróbuj go zapisać.",
   "4f4ef19ac038646d": "Kopiowanie obrazów jest niedostępne w tej przeglądarce.",
   "d884ad0270324bcf": "Nie udało się przekonwertować obrazu na PNG.",
+  "6c5eaf89d2228512": "Komputer nie odpowiedział. Sprawdź „Ostatnie zmiany”, zanim spróbujesz ponownie.",
+  "75a3f5b47c53f930": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Zmieniono ", ["count"], " szkice i ostatnio używane modele na tym urządzeniu."],
+        "many": [
+          "Zmieniono ",
+          ["count"],
+          " szkiców i ostatnio używanych modeli na tym urządzeniu."
+        ],
+        "one": ["Zmieniono ", ["count"], " szkic lub ostatnio używany model na tym urządzeniu."],
+        "other": [
+          "Zmieniono ",
+          ["count"],
+          " szkiców i ostatnio używanych modeli na tym urządzeniu."
+        ]
+      }
+    ]
+  ],
+  "9679963a0184fd8c": "Z",
+  "d163fe638f402e58": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["name"], " · ", ["provider"], " · ", ["count"], " elementy"],
+        "many": [["name"], " · ", ["provider"], " · ", ["count"], " elementów"],
+        "one": [["name"], " · ", ["provider"], " · ", ["count"], " element"],
+        "other": [["name"], " · ", ["provider"], " · ", ["count"], " elementów"]
+      }
+    ]
+  ],
+  "9e0f34f35b7406c9": "Model do zastąpienia",
+  "127320b4045e0ffa": "Na",
+  "3e27fb6cb08baa21": "Nowy model",
+  "51b9bc00eb2608f1": ["Szukanie elementów używających ", ["model"], "…"],
+  "d4365ffe1790e2e6": ["Nic nie używa ", ["model"], "."],
+  "f3041299eebca8ac": ["Brak połączenia (bez zmian): ", ["machines"]],
+  "bad9cd93df0e7ac3": ["Brak uprawnień do zmiany modeli: ", ["machines"]],
+  "fdb905b857955193": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Przenieś ", ["count"], " elementy"],
+        "many": ["Przenieś ", ["count"], " elementów"],
+        "one": ["Przenieś ", ["count"], " element"],
+        "other": ["Przenieś ", ["count"], " elementów"]
+      }
+    ]
+  ],
+  "08b6c2cfe79acd94": "Przenoszenie…",
+  "7962a45837d7c72a": "Cofanie…",
+  "6adba998db5fbadf": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Przywrócono ", ["count"], " elementy."],
+        "many": ["Przywrócono ", ["count"], " elementów."],
+        "one": ["Przywrócono ", ["count"], " element."],
+        "other": ["Przywrócono ", ["count"], " elementów."]
+      }
+    ]
+  ],
+  "69922d1fb3eed765": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Przeniesiono ", ["count"], " elementy."],
+        "many": ["Przeniesiono ", ["count"], " elementów."],
+        "one": ["Przeniesiono ", ["count"], " element."],
+        "other": ["Przeniesiono ", ["count"], " elementów."]
+      }
+    ]
+  ],
+  "2cc34a3fa76a958b": "Ponów cofanie",
+  "c2948f952d5e3ab7": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Nie przeniesiono ", ["count"], " elementów:"],
+        "many": ["Nie przeniesiono ", ["count"], " elementów:"],
+        "one": ["Nie przeniesiono ", ["count"], " elementu:"],
+        "other": ["Nie przeniesiono ", ["count"], " elementów:"]
+      }
+    ]
+  ],
+  "e1f8ae97bacdd76d": [["from"], " na ", ["to"]],
+  "891c48bc0b60c501": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["machine"], " · ", ["time"], " · ", ["count"], " elementy"],
+        "many": [["machine"], " · ", ["time"], " · ", ["count"], " elementów"],
+        "one": [["machine"], " · ", ["time"], " · ", ["count"], " element"],
+        "other": [["machine"], " · ", ["time"], " · ", ["count"], " elementów"]
+      }
+    ]
+  ],
+  "91d7989f8a18b1f6": "Przenieś wszystko na inny model",
+  "3067f95c61b8b1ae": "Zmienia każdy wątek, zaplanowane zadanie, oczekującą wiadomość, ustawienie i ulubiony model, które używają wybranego modelu. Nic się nie uruchamia i możesz to cofnąć.",
+  "f510356291976f4f": "Cofnij",
+  "d75c4a2c1a6888e6": "Nie znaleziono modeli",
+  "47442e278c8f7c18": "Szkice i ostatnio używane modele na tym urządzeniu",
+  "9657ec19825d373e": "Inne urządzenia się nie zmieniają.",
+  "7c460ff168b8fa80": "Przenieś z innego modelu",
+  "41b629897e15cbc3": "Ostatnie zmiany",
+  "a224ad5b73a7947e": [["included"], " z ", ["total"]],
+  "49d332baa940c325": ["Pokaż każdy element: ", ["kind"]],
+  "103cd4135ec649a0": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          ["newer"],
+          " jest już dostępny. ",
+          ["count"],
+          " elementy nadal używają ",
+          ["older"],
+          "."
+        ],
+        "many": [
+          ["newer"],
+          " jest już dostępny. ",
+          ["count"],
+          " elementów nadal używa ",
+          ["older"],
+          "."
+        ],
+        "one": [
+          ["newer"],
+          " jest już dostępny. ",
+          ["count"],
+          " element nadal używa ",
+          ["older"],
+          "."
+        ],
+        "other": [
+          ["newer"],
+          " jest już dostępny. ",
+          ["count"],
+          " elementów nadal używa ",
+          ["older"],
+          "."
+        ]
+      }
+    ]
+  ],
   "4c55f95d7bf70897": "Nie udało się odczytać ustawień",
   "a88b5d1676f9a308": "Nadal trwa łączenie",
   "a57764994115b134": "Nie udało się wczytać zapisanych ustawień.",
@@ -19521,6 +19678,170 @@
   "d4345c90894a3220": "Otwórz keybindings.json",
   "e56a8d51219efaa0": "Żaden skrót nie pasuje do Twojego wyszukiwania.",
   "30744965b7824336": "Wyłączone",
+  "b8baad0a081b53a0": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          ["option"],
+          " (",
+          ["before"],
+          ") znika w ",
+          ["count"],
+          " elementach. Nowy model tego nie obsługuje."
+        ],
+        "many": [
+          ["option"],
+          " (",
+          ["before"],
+          ") znika w ",
+          ["count"],
+          " elementach. Nowy model tego nie obsługuje."
+        ],
+        "one": [
+          ["option"],
+          " (",
+          ["before"],
+          ") znika w ",
+          ["count"],
+          " elemencie. Nowy model tego nie obsługuje."
+        ],
+        "other": [
+          ["option"],
+          " (",
+          ["before"],
+          ") znika w ",
+          ["count"],
+          " elementach. Nowy model tego nie obsługuje."
+        ]
+      }
+    ]
+  ],
+  "20731967bd174373": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          ["option"],
+          " zmienia się z ",
+          ["before"],
+          " na ",
+          ["after"],
+          " w ",
+          ["count"],
+          " elementach."
+        ],
+        "many": [
+          ["option"],
+          " zmienia się z ",
+          ["before"],
+          " na ",
+          ["after"],
+          " w ",
+          ["count"],
+          " elementach."
+        ],
+        "one": [
+          ["option"],
+          " zmienia się z ",
+          ["before"],
+          " na ",
+          ["after"],
+          " w ",
+          ["count"],
+          " elemencie."
+        ],
+        "other": [
+          ["option"],
+          " zmienia się z ",
+          ["before"],
+          " na ",
+          ["after"],
+          " w ",
+          ["count"],
+          " elementach."
+        ]
+      }
+    ]
+  ],
+  "aabc8bf8fa2275b6": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          ["option"],
+          " pozostaje na ",
+          ["after"],
+          " w ",
+          ["count"],
+          " elementach zamiast wartości domyślnej nowego modelu."
+        ],
+        "many": [
+          ["option"],
+          " pozostaje na ",
+          ["after"],
+          " w ",
+          ["count"],
+          " elementach zamiast wartości domyślnej nowego modelu."
+        ],
+        "one": [
+          ["option"],
+          " pozostaje na ",
+          ["after"],
+          " w ",
+          ["count"],
+          " elemencie zamiast wartości domyślnej nowego modelu."
+        ],
+        "other": [
+          ["option"],
+          " pozostaje na ",
+          ["after"],
+          " w ",
+          ["count"],
+          " elementach zamiast wartości domyślnej nowego modelu."
+        ]
+      }
+    ]
+  ],
+  "c1469e92dfed66c9": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " subagenci się nie zmienią. Model ustala ich dostawca."],
+        "many": [["count"], " subagentów się nie zmieni. Model ustala ich dostawca."],
+        "one": [["count"], " subagent się nie zmieni. Model ustala jego dostawca."],
+        "other": [["count"], " subagentów się nie zmieni. Model ustala ich dostawca."]
+      }
+    ]
+  ],
+  "bea94cc40601dd4d": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " wątki, które są teraz na innym komputerze, się nie zmienią."],
+        "many": [["count"], " wątków, które są teraz na innym komputerze, się nie zmieni."],
+        "one": [["count"], " wątek, który jest teraz na innym komputerze, się nie zmieni."],
+        "other": [["count"], " wątków, które są teraz na innym komputerze, się nie zmieni."]
+      }
+    ]
+  ],
+  "9b2ec57bb26b87c1": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " usunięte wątki się nie zmienią."],
+        "many": [["count"], " usuniętych wątków się nie zmieni."],
+        "one": [["count"], " usunięty wątek się nie zmieni."],
+        "other": [["count"], " usuniętych wątków się nie zmieni."]
+      }
+    ]
+  ],
   "67b629d0f2dcabdb": "Kiedy o to poproszę",
   "7649181bd2173f19": "Automatyczne",
   "a0027242afc82925": "Agenci nie wysyłają zespołowi T3 żadnych informacji zwrotnych.",
@@ -20274,6 +20595,7 @@
   "ff2683cc0fc0098e": ["Dodaj ", ["name"], " do ulubionych"],
   "f3f28e2408689268": "niestandardowy",
   "6b8b811cc2ca7614": ["Pokazuj ", ["name"], " w selektorze modeli"],
+  "131293154bddcc85": "Przenieś elementy na inny model…",
   "1f52ac7bf9eba697": "Dodaj model niestandardowy",
   "05766f1d708a32a9": "Przenieś w górę",
   "f3208165e06efd92": "Przenieś w dół",
@@ -23072,6 +23394,12 @@
   "d2ab60edcbe5bf62": "słownik współdzielony",
   "a723a1d6aaf921e4": "Nie zapisano modelu czyszczenia",
   "cd9b1c1e88f7f0e7": "Model czyszczenia",
+  "8e4718c779c60cce": "Dokończone",
+  "0308bab3285da649": "Odłożone",
+  "512c0fd8ae5f4b68": "Zarchiwizowane",
+  "33a029f95edd02f5": "Ulubiony model",
+  "9c774c025c34022c": "Bez tytułu",
+  "b447d6cc43e835b5": "Włączone",
   "d3b8e536205dde84": "Model do czyszczenia transkrypcji, na przykład tańszy lub szybszy. Gdy wyłączone, używany jest model generowania tekstu skonfigurowany dla tego środowiska.",
   "cb68cc443bde7c35": "Użyj osobnego modelu czyszczenia",
   "75449ad90d0c0de2": "Nie udało się wczytać modeli transkrypcji",
@@ -23398,6 +23726,8 @@
   "057b5e3a90013be0": "Diffy i pull requesty",
   "6cc80e231e32f6d3": "Skróty klawiszowe",
   "c1d65ff684515b18": "Zaplanowane zadania",
+  "bc0532053546d0b0": "Wiadomości do wysłania później",
+  "75ec802a4eef0f25": "Wiadomości w kolejce",
   "6d094f19f872ffda": "Narzędzia",
   "d539069ef50b4453": "Kontrola wersji i zgłoszenia",
   "e3c934558953f8ae": "Udostępnianie i dostęp",

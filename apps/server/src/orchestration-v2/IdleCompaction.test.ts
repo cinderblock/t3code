@@ -65,6 +65,7 @@ function scheduledTaskLookupLayer(tasks: ReadonlyMap<ScheduledTaskId, ScheduledT
       subscribeList: () => Stream.empty,
       upsert: unsupported,
       setEnabled: unsupported,
+      setModelSelection: unsupported,
       delete: unsupported,
       deleteForThread: unsupported,
       moveThreadTasks: unsupported,

@@ -50,7 +50,16 @@ export function CatalogCombobox<Entry extends CatalogEntry>({
       autoHighlight
       disabled={disabled}
     >
-      <ComboboxInput id={id} aria-label={label} placeholder={placeholder} size="sm" />
+      <ComboboxInput
+        id={id}
+        aria-label={label}
+        placeholder={placeholder}
+        size="sm"
+        // Typing after a click searches afresh instead of editing the picked entry's name.
+        onClick={(event) => {
+          if (event.currentTarget.value === nameOf(value)) event.currentTarget.select();
+        }}
+      />
       <ComboboxPopup>
         <ComboboxEmpty>{empty}</ComboboxEmpty>
         <ComboboxList scrollAreaClassName="max-h-64">

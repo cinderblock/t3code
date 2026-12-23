@@ -1644,7 +1644,7 @@ const layerActivityToolkit = toolkitRegistration(ActivityToolkit, ActivityHandle
 
 export const layerSendLaterToolkit = toolkitRegistration(SendLaterToolkit, SendLaterHandlers.layer);
 
-export const layerModelMigrationToolkit = servedToolkitRegistration(
+const layerModelMigrationToolkit = servedToolkitRegistration(
   ModelMigrationToolkit,
   ModelMigrationHandlers.layer,
 );

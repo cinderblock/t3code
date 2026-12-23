@@ -1,11 +1,13 @@
 import {
-  ModelMigrationKind,
-  type ModelMigrationOptionChange,
   type ModelMigrationPreviewInput,
   type ModelMigrationResult,
   type ModelMigrationTarget,
   OrchestratorMcpFailure,
 } from "@t3tools/contracts";
+import {
+  countModelMigrationKinds,
+  countModelMigrationOptionChanges,
+} from "@t3tools/shared/modelMigration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type { Tool } from "effect/ai";
@@ -45,28 +47,9 @@ const models = Effect.fn("ModelMigrationToolkit.models")(function* (
   return { from: yield* required(input.from, "from"), to: yield* required(input.to, "to") };
 });
 
-const countByKind = (targets: ReadonlyArray<{ readonly target: ModelMigrationTarget }>) =>
-  ModelMigrationKind.literals.flatMap((kind) => {
-    const count = targets.filter(({ target }) => target.kind === kind).length;
-    return count === 0 ? [] : [{ kind, count }];
-  });
-
-function countOptionChanges(
-  items: ReadonlyArray<{ readonly optionChanges: ReadonlyArray<ModelMigrationOptionChange> }>,
-) {
-  const counted = new Map<string, ModelMigrationOptionChange & { count: number }>();
-  for (const change of items.flatMap(({ optionChanges }) => optionChanges)) {
-    const key = [change.id, change.change, change.from, change.to].join("\n");
-    const seen = counted.get(key);
-    if (seen === undefined) counted.set(key, { ...change, count: 1 });
-    else seen.count += 1;
-  }
-  return [...counted.values()];
-}
-
 const outcome = ({ migrationId, results }: ModelMigrationResult) => ({
   ...(migrationId === null ? {} : { migrationId }),
-  moved: countByKind(results.filter((result) => result.outcome === "moved")),
+  moved: countModelMigrationKinds(results.filter((result) => result.outcome === "moved")),
   notMoved: results
     .filter((result) => result.outcome !== "moved")
     .map(({ target: _target, ...result }) => result),
@@ -135,8 +118,8 @@ const read = Effect.fn("ModelMigrationToolkit.read")(function* (input: Input) {
     .pipe(Effect.mapError(invalid));
   return {
     ...(yield* here),
-    matches: countByKind(items),
-    optionChanges: countOptionChanges(items),
+    matches: countModelMigrationKinds(items),
+    optionChanges: countModelMigrationOptionChanges(items),
     leftOut,
     ...(input.details === true ? { items } : {}),
   };

@@ -72,6 +72,22 @@ Mobile keeps local copies of draft attachments so you can preview them and queue
 }
 ```
 
+## Move everything to another model
+
+When a new model comes out, you can switch everything that uses the old one in one step (web and desktop).
+
+1. Run **Move everything to another model** from the command palette, or choose **Move items to another model…** in **Settings → Providers → Models**. The model picker also tells you when items still use an older version of a model.
+2. Pick the two models. T3 Code lists every match on each connected machine: threads (settled, snoozed, and archived ones too), scheduled tasks (paused ones too), pending messages, settings, project settings, and favorites.
+3. Untick anything you want to keep, then move the rest.
+
+- **Options carry over** when the new model supports them. The list says which ones are removed or changed.
+- **Running threads** use the new model from their next turn. If a provider can't switch mid-turn, the thread is listed with the reason, and **Try again** picks it up later.
+- **Undo** restores what you moved, except items you changed since. **Recent moves** keeps it available after you close the dialog.
+- **Drafts and last-used models** are saved per device, so only the device you're on changes.
+- **Machines that are off** aren't changed. Run it again when they're connected.
+
+Agents can do the same with the `t3_model_migrate` tool, for example "move everything from Opus 5.5 to 5.6 on all my machines".
+
 ## Quote an assistant response
 
 - **Web and desktop**: Select text in an assistant message or an expanded proposed plan and click **Cite** in the toolbar next to the selection. Click the pencil on the chip to add or edit a comment; click the chip to jump back to the source.

@@ -6843,6 +6843,8 @@
   "6e63446be265174c": "Ouvrir les tickets",
   "dbee766a1bd21064": "Ouvrir Maintenant",
   "e0e40d4ce9ab03de": "Ce qui vous attend, ce qui est terminé et ce qui est en cours",
+  "33249bf93826ad87": "Tout passer à un autre modèle",
+  "2025cdb018b3803c": "Conversations, tâches planifiées, messages en attente, paramètres et favoris",
   "c239ef746faef305": "Utiliser T3 Code dans une autre app (MCP)",
   "c4a57796810f295b": "Ouvrir les workflows",
   "cb786d50180baabf": "Ouvrir l’utilisation",
@@ -13619,6 +13621,123 @@
   "c437138069a08cb9": "Cette image est trop grande ou n’a pas de dimensions exploitables. Essayez plutôt de l’enregistrer.",
   "4f4ef19ac038646d": "La copie d’image n’est pas disponible dans ce navigateur.",
   "d884ad0270324bcf": "Impossible de convertir l’image en PNG.",
+  "6c5eaf89d2228512": "La machine n’a pas répondu. Consultez « Changements récents » avant de réessayer.",
+  "75a3f5b47c53f930": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " brouillon ou dernier modèle utilisé modifié sur cet appareil."],
+        "other": [["count"], " brouillons et derniers modèles utilisés modifiés sur cet appareil."]
+      }
+    ]
+  ],
+  "9679963a0184fd8c": "De",
+  "d163fe638f402e58": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["name"], " · ", ["provider"], " · ", ["count"], " élément"],
+        "other": [["name"], " · ", ["provider"], " · ", ["count"], " éléments"]
+      }
+    ]
+  ],
+  "9e0f34f35b7406c9": "Modèle à remplacer",
+  "127320b4045e0ffa": "Vers",
+  "3e27fb6cb08baa21": "Nouveau modèle",
+  "51b9bc00eb2608f1": ["Recherche des éléments qui utilisent ", ["model"], "…"],
+  "d4365ffe1790e2e6": ["Rien n’utilise ", ["model"], "."],
+  "f3041299eebca8ac": ["Non connectées (inchangées) : ", ["machines"]],
+  "bad9cd93df0e7ac3": ["Pas d’autorisation pour changer les modèles : ", ["machines"]],
+  "fdb905b857955193": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Changer ", ["count"], " élément"],
+        "other": ["Changer ", ["count"], " éléments"]
+      }
+    ]
+  ],
+  "08b6c2cfe79acd94": "Changement en cours…",
+  "7962a45837d7c72a": "Annulation en cours…",
+  "6adba998db5fbadf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " élément rétabli."],
+        "other": [["count"], " éléments rétablis."]
+      }
+    ]
+  ],
+  "69922d1fb3eed765": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " élément changé."],
+        "other": [["count"], " éléments changés."]
+      }
+    ]
+  ],
+  "2cc34a3fa76a958b": "Réessayer l’annulation",
+  "c2948f952d5e3ab7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " élément n’a pas été changé :"],
+        "other": [["count"], " éléments n’ont pas été changés :"]
+      }
+    ]
+  ],
+  "e1f8ae97bacdd76d": [["from"], " vers ", ["to"]],
+  "891c48bc0b60c501": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["machine"], " · ", ["time"], " · ", ["count"], " élément"],
+        "other": [["machine"], " · ", ["time"], " · ", ["count"], " éléments"]
+      }
+    ]
+  ],
+  "91d7989f8a18b1f6": "Tout passer à un autre modèle",
+  "3067f95c61b8b1ae": "Met à jour chaque conversation, tâche planifiée, message en attente, paramètre et favori qui utilise le modèle choisi. Rien n’est lancé, et vous pouvez annuler.",
+  "f510356291976f4f": "Annuler",
+  "d75c4a2c1a6888e6": "Aucun modèle trouvé",
+  "47442e278c8f7c18": "Brouillons et derniers modèles utilisés sur cet appareil",
+  "9657ec19825d373e": "Les autres appareils ne changent pas.",
+  "7c460ff168b8fa80": "Partir d’un autre modèle",
+  "41b629897e15cbc3": "Changements récents",
+  "a224ad5b73a7947e": [["included"], " sur ", ["total"]],
+  "49d332baa940c325": ["Afficher chaque élément : ", ["kind"]],
+  "103cd4135ec649a0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["newer"],
+          " est disponible. ",
+          ["count"],
+          " élément utilise encore ",
+          ["older"],
+          "."
+        ],
+        "other": [
+          ["newer"],
+          " est disponible. ",
+          ["count"],
+          " éléments utilisent encore ",
+          ["older"],
+          "."
+        ]
+      }
+    ]
+  ],
   "4c55f95d7bf70897": "Impossible de lire les paramètres",
   "a88b5d1676f9a308": "Connexion en cours",
   "a57764994115b134": "Impossible de charger vos paramètres enregistrés.",
@@ -18173,6 +18292,112 @@
   "d4345c90894a3220": "Ouvrir keybindings.json",
   "e56a8d51219efaa0": "Aucun raccourci clavier ne correspond à votre recherche.",
   "30744965b7824336": "Désactivé",
+  "b8baad0a081b53a0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["option"],
+          " (",
+          ["before"],
+          ") est retiré sur ",
+          ["count"],
+          " élément. Le nouveau modèle ne le prend pas en charge."
+        ],
+        "other": [
+          ["option"],
+          " (",
+          ["before"],
+          ") est retiré sur ",
+          ["count"],
+          " éléments. Le nouveau modèle ne le prend pas en charge."
+        ]
+      }
+    ]
+  ],
+  "20731967bd174373": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["option"],
+          " passe de ",
+          ["before"],
+          " à ",
+          ["after"],
+          " sur ",
+          ["count"],
+          " élément."
+        ],
+        "other": [
+          ["option"],
+          " passe de ",
+          ["before"],
+          " à ",
+          ["after"],
+          " sur ",
+          ["count"],
+          " éléments."
+        ]
+      }
+    ]
+  ],
+  "aabc8bf8fa2275b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["option"],
+          " reste sur ",
+          ["after"],
+          " pour ",
+          ["count"],
+          " élément au lieu d’utiliser la valeur par défaut du nouveau modèle."
+        ],
+        "other": [
+          ["option"],
+          " reste sur ",
+          ["after"],
+          " pour ",
+          ["count"],
+          " éléments au lieu d’utiliser la valeur par défaut du nouveau modèle."
+        ]
+      }
+    ]
+  ],
+  "c1469e92dfed66c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sous-agent ne changera pas. Son fournisseur choisit le modèle."],
+        "other": [["count"], " sous-agents ne changeront pas. Leur fournisseur choisit le modèle."]
+      }
+    ]
+  ],
+  "bea94cc40601dd4d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " conversation maintenant sur une autre machine ne changera pas."],
+        "other": [["count"], " conversations maintenant sur une autre machine ne changeront pas."]
+      }
+    ]
+  ],
+  "9b2ec57bb26b87c1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " conversation supprimée ne changera pas."],
+        "other": [["count"], " conversations supprimées ne changeront pas."]
+      }
+    ]
+  ],
   "67b629d0f2dcabdb": "À ma demande",
   "7649181bd2173f19": "Automatique",
   "a0027242afc82925": "Les agents n'envoient aucun retour à l'équipe T3.",
@@ -18924,6 +19149,7 @@
   "ff2683cc0fc0098e": ["Ajouter ", ["name"], " aux favoris"],
   "f3f28e2408689268": "personnalisé",
   "6b8b811cc2ca7614": ["Afficher ", ["name"], " dans le sélecteur de modèle"],
+  "131293154bddcc85": "Passer des éléments à un autre modèle…",
   "1f52ac7bf9eba697": "Ajouter un modèle personnalisé",
   "05766f1d708a32a9": "Monter",
   "f3208165e06efd92": "Descendre",
@@ -21675,6 +21901,12 @@
   "d2ab60edcbe5bf62": "dictionnaire partagé",
   "a723a1d6aaf921e4": "Modèle de nettoyage non enregistré",
   "cd9b1c1e88f7f0e7": "Modèle de nettoyage",
+  "8e4718c779c60cce": "Clos",
+  "0308bab3285da649": "Reporté",
+  "512c0fd8ae5f4b68": "Archivé",
+  "33a029f95edd02f5": "Modèle favori",
+  "9c774c025c34022c": "Sans titre",
+  "b447d6cc43e835b5": "Activé",
   "d3b8e536205dde84": "Modèle pour le nettoyage des transcriptions, par exemple un modèle moins cher ou plus rapide. Désactivé, le modèle de génération de texte configuré pour cet environnement est utilisé.",
   "cb68cc443bde7c35": "Utiliser un modèle de nettoyage distinct",
   "75449ad90d0c0de2": "Impossible de charger les modèles de transcription",
@@ -21995,6 +22227,8 @@
   "057b5e3a90013be0": "Diffs et pull requests",
   "6cc80e231e32f6d3": "Raccourcis clavier",
   "c1d65ff684515b18": "Tâches planifiées",
+  "bc0532053546d0b0": "Messages à envoyer plus tard",
+  "75ec802a4eef0f25": "Messages en file d’attente",
   "6d094f19f872ffda": "Outils",
   "d539069ef50b4453": "Gestion de versions et tickets",
   "e3c934558953f8ae": "Partage et accès",

@@ -6666,6 +6666,8 @@
   "6e63446be265174c": "Open issues",
   "dbee766a1bd21064": "Open Now",
   "e0e40d4ce9ab03de": "What needs you, what finished, and what is running",
+  "33249bf93826ad87": "Move everything to another model",
+  "2025cdb018b3803c": "Threads, scheduled tasks, pending messages, settings, and favorites",
   "c239ef746faef305": "Use T3 Code in another app (MCP)",
   "c4a57796810f295b": "Open workflows",
   "cb786d50180baabf": "Open usage",
@@ -13313,6 +13315,109 @@
   "c437138069a08cb9": "This image is too large or has no usable dimensions. Try saving it instead.",
   "4f4ef19ac038646d": "Image copying is unavailable in this browser.",
   "d884ad0270324bcf": "The image could not be converted to PNG.",
+  "6c5eaf89d2228512": "The machine didn't respond. Check Recent moves before trying again.",
+  "75a3f5b47c53f930": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Moved ", ["count"], " draft or last-used model on this device."],
+        "other": ["Moved ", ["count"], " drafts and last-used models on this device."]
+      }
+    ]
+  ],
+  "9679963a0184fd8c": "From",
+  "d163fe638f402e58": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["name"], " · ", ["provider"], " · ", ["count"], " item"],
+        "other": [["name"], " · ", ["provider"], " · ", ["count"], " items"]
+      }
+    ]
+  ],
+  "9e0f34f35b7406c9": "Model to move from",
+  "127320b4045e0ffa": "To",
+  "3e27fb6cb08baa21": "Model to move to",
+  "51b9bc00eb2608f1": ["Finding items using ", ["model"], "…"],
+  "d4365ffe1790e2e6": ["Nothing uses ", ["model"], "."],
+  "f3041299eebca8ac": ["Not connected (unchanged): ", ["machines"]],
+  "bad9cd93df0e7ac3": ["No permission to change models: ", ["machines"]],
+  "fdb905b857955193": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Move ", ["count"], " item"],
+        "other": ["Move ", ["count"], " items"]
+      }
+    ]
+  ],
+  "08b6c2cfe79acd94": "Moving…",
+  "7962a45837d7c72a": "Undoing…",
+  "6adba998db5fbadf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Restored ", ["count"], " item."],
+        "other": ["Restored ", ["count"], " items."]
+      }
+    ]
+  ],
+  "69922d1fb3eed765": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Moved ", ["count"], " item."],
+        "other": ["Moved ", ["count"], " items."]
+      }
+    ]
+  ],
+  "2cc34a3fa76a958b": "Retry undo",
+  "c2948f952d5e3ab7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " item wasn't moved:"],
+        "other": [["count"], " items weren't moved:"]
+      }
+    ]
+  ],
+  "e1f8ae97bacdd76d": [["from"], " to ", ["to"]],
+  "891c48bc0b60c501": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["machine"], " · ", ["time"], " · ", ["count"], " item"],
+        "other": [["machine"], " · ", ["time"], " · ", ["count"], " items"]
+      }
+    ]
+  ],
+  "91d7989f8a18b1f6": "Move everything to another model",
+  "3067f95c61b8b1ae": "Updates every thread, scheduled task, pending message, setting, and favorite using the selected model. Nothing starts running, and you can undo it.",
+  "f510356291976f4f": "Undo",
+  "d75c4a2c1a6888e6": "No models found",
+  "47442e278c8f7c18": "Drafts and last-used models on this device",
+  "9657ec19825d373e": "Other devices aren't changed.",
+  "7c460ff168b8fa80": "Move from another model",
+  "41b629897e15cbc3": "Recent moves",
+  "a224ad5b73a7947e": [["included"], " of ", ["total"]],
+  "49d332baa940c325": ["Show each item: ", ["kind"]],
+  "103cd4135ec649a0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["newer"], " is available. ", ["count"], " item still uses ", ["older"], "."],
+        "other": [["newer"], " is available. ", ["count"], " items still use ", ["older"], "."]
+      }
+    ]
+  ],
   "4c55f95d7bf70897": "Could not read settings",
   "a88b5d1676f9a308": "Still connecting",
   "a57764994115b134": "Your saved settings could not be loaded.",
@@ -17859,6 +17964,112 @@
   "d4345c90894a3220": "Open keybindings.json",
   "e56a8d51219efaa0": "No keybindings match your search.",
   "30744965b7824336": "Off",
+  "b8baad0a081b53a0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["option"],
+          " (",
+          ["before"],
+          ") is removed on ",
+          ["count"],
+          " item. The new model doesn't support it."
+        ],
+        "other": [
+          ["option"],
+          " (",
+          ["before"],
+          ") is removed on ",
+          ["count"],
+          " items. The new model doesn't support it."
+        ]
+      }
+    ]
+  ],
+  "20731967bd174373": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["option"],
+          " changes from ",
+          ["before"],
+          " to ",
+          ["after"],
+          " on ",
+          ["count"],
+          " item."
+        ],
+        "other": [
+          ["option"],
+          " changes from ",
+          ["before"],
+          " to ",
+          ["after"],
+          " on ",
+          ["count"],
+          " items."
+        ]
+      }
+    ]
+  ],
+  "aabc8bf8fa2275b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["option"],
+          " stays ",
+          ["after"],
+          " on ",
+          ["count"],
+          " item instead of using the new model's default."
+        ],
+        "other": [
+          ["option"],
+          " stays ",
+          ["after"],
+          " on ",
+          ["count"],
+          " items instead of using the new model's default."
+        ]
+      }
+    ]
+  ],
+  "c1469e92dfed66c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " subagent won't change. Its provider sets the model."],
+        "other": [["count"], " subagents won't change. Their provider sets the model."]
+      }
+    ]
+  ],
+  "bea94cc40601dd4d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread now on another machine won't change."],
+        "other": [["count"], " threads now on another machine won't change."]
+      }
+    ]
+  ],
+  "9b2ec57bb26b87c1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " deleted thread won't change."],
+        "other": [["count"], " deleted threads won't change."]
+      }
+    ]
+  ],
   "67b629d0f2dcabdb": "When I ask",
   "7649181bd2173f19": "Automatic",
   "a0027242afc82925": "Agents send no feedback to the T3 team.",
@@ -18590,6 +18801,7 @@
   "ff2683cc0fc0098e": ["Add ", ["name"], " to favorites"],
   "f3f28e2408689268": "custom",
   "6b8b811cc2ca7614": ["Show ", ["name"], " in the model picker"],
+  "131293154bddcc85": "Move items to another model…",
   "1f52ac7bf9eba697": "Add custom model",
   "05766f1d708a32a9": "Move up",
   "f3208165e06efd92": "Move down",
@@ -21286,6 +21498,12 @@
   "d2ab60edcbe5bf62": "shared dictionary",
   "a723a1d6aaf921e4": "Cleanup model not saved",
   "cd9b1c1e88f7f0e7": "Cleanup model",
+  "8e4718c779c60cce": "Settled",
+  "0308bab3285da649": "Snoozed",
+  "512c0fd8ae5f4b68": "Archived",
+  "33a029f95edd02f5": "Favorite model",
+  "9c774c025c34022c": "Untitled",
+  "b447d6cc43e835b5": "On",
   "d3b8e536205dde84": "Model for transcript cleanup, such as a cheaper or faster one. When disabled, use the text generation model configured for this environment.",
   "cb68cc443bde7c35": "Use a separate cleanup model",
   "75449ad90d0c0de2": "Could not load transcription models",
@@ -21593,6 +21811,8 @@
   "057b5e3a90013be0": "Diffs & pull requests",
   "6cc80e231e32f6d3": "Keybindings",
   "c1d65ff684515b18": "Scheduled tasks",
+  "bc0532053546d0b0": "Messages to send later",
+  "75ec802a4eef0f25": "Queued messages",
   "6d094f19f872ffda": "Tools",
   "d539069ef50b4453": "Source control & issues",
   "e3c934558953f8ae": "Sharing & access",

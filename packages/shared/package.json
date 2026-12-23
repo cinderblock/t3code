@@ -114,6 +114,10 @@
       "types": "./src/mobileSourceMaps.ts",
       "import": "./src/mobileSourceMaps.ts"
     },
+    "./modelMigration": {
+      "types": "./src/modelMigration.ts",
+      "import": "./src/modelMigration.ts"
+    },
     "./model": {
       "types": "./src/model.ts",
       "import": "./src/model.ts"

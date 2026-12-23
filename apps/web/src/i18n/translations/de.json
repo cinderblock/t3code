@@ -6869,6 +6869,8 @@
   "6e63446be265174c": "Issues öffnen",
   "dbee766a1bd21064": "„Jetzt“ öffnen",
   "e0e40d4ce9ab03de": "Was dich braucht, was fertig ist und was läuft",
+  "33249bf93826ad87": "Alles auf ein anderes Modell umstellen",
+  "2025cdb018b3803c": "Threads, geplante Aufgaben, ausstehende Nachrichten, Einstellungen und Favoriten",
   "c239ef746faef305": "T3 Code in einer anderen App verwenden (MCP)",
   "c4a57796810f295b": "Workflows öffnen",
   "cb786d50180baabf": "Nutzung öffnen",
@@ -13671,6 +13673,126 @@
   "c437138069a08cb9": "Dieses Bild ist zu groß oder hat keine verwendbaren Abmessungen. Speichere es stattdessen.",
   "4f4ef19ac038646d": "Bilder können in diesem Browser nicht kopiert werden.",
   "d884ad0270324bcf": "Das Bild konnte nicht in PNG umgewandelt werden.",
+  "6c5eaf89d2228512": "Der Rechner hat nicht geantwortet. Sieh unter „Letzte Umstellungen“ nach, bevor du es erneut versuchst.",
+  "75a3f5b47c53f930": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Entwurf oder zuletzt verwendetes Modell auf diesem Gerät umgestellt."],
+        "other": [
+          ["count"],
+          " Entwürfe und zuletzt verwendete Modelle auf diesem Gerät umgestellt."
+        ]
+      }
+    ]
+  ],
+  "9679963a0184fd8c": "Von",
+  "d163fe638f402e58": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["name"], " · ", ["provider"], " · ", ["count"], " Element"],
+        "other": [["name"], " · ", ["provider"], " · ", ["count"], " Elemente"]
+      }
+    ]
+  ],
+  "9e0f34f35b7406c9": "Bisheriges Modell",
+  "127320b4045e0ffa": "Zu",
+  "3e27fb6cb08baa21": "Neues Modell",
+  "51b9bc00eb2608f1": ["Elemente mit ", ["model"], " werden gesucht…"],
+  "d4365ffe1790e2e6": [["model"], " wird nirgends verwendet."],
+  "f3041299eebca8ac": ["Nicht verbunden (unverändert): ", ["machines"]],
+  "bad9cd93df0e7ac3": ["Keine Berechtigung, Modelle zu ändern: ", ["machines"]],
+  "fdb905b857955193": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Element umstellen"],
+        "other": [["count"], " Elemente umstellen"]
+      }
+    ]
+  ],
+  "08b6c2cfe79acd94": "Wird umgestellt…",
+  "7962a45837d7c72a": "Wird rückgängig gemacht…",
+  "6adba998db5fbadf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Element wiederhergestellt."],
+        "other": [["count"], " Elemente wiederhergestellt."]
+      }
+    ]
+  ],
+  "69922d1fb3eed765": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Element umgestellt."],
+        "other": [["count"], " Elemente umgestellt."]
+      }
+    ]
+  ],
+  "2cc34a3fa76a958b": "Rückgängig erneut versuchen",
+  "c2948f952d5e3ab7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Element wurde nicht umgestellt:"],
+        "other": [["count"], " Elemente wurden nicht umgestellt:"]
+      }
+    ]
+  ],
+  "e1f8ae97bacdd76d": [["from"], " zu ", ["to"]],
+  "891c48bc0b60c501": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["machine"], " · ", ["time"], " · ", ["count"], " Element"],
+        "other": [["machine"], " · ", ["time"], " · ", ["count"], " Elemente"]
+      }
+    ]
+  ],
+  "91d7989f8a18b1f6": "Alles auf ein anderes Modell umstellen",
+  "3067f95c61b8b1ae": "Ändert alle Threads, geplanten Aufgaben, ausstehenden Nachrichten, Einstellungen und Favoriten, die das ausgewählte Modell verwenden. Es wird nichts gestartet, und du kannst es rückgängig machen.",
+  "f510356291976f4f": "Rückgängig",
+  "d75c4a2c1a6888e6": "Keine Modelle gefunden",
+  "47442e278c8f7c18": "Entwürfe und zuletzt verwendete Modelle auf diesem Gerät",
+  "9657ec19825d373e": "Andere Geräte werden nicht geändert.",
+  "7c460ff168b8fa80": "Weiteres Modell umstellen",
+  "41b629897e15cbc3": "Letzte Umstellungen",
+  "a224ad5b73a7947e": [["included"], " von ", ["total"]],
+  "49d332baa940c325": ["Einzelne Elemente anzeigen: ", ["kind"]],
+  "103cd4135ec649a0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["newer"],
+          " ist verfügbar. ",
+          ["count"],
+          " Element verwendet noch ",
+          ["older"],
+          "."
+        ],
+        "other": [
+          ["newer"],
+          " ist verfügbar. ",
+          ["count"],
+          " Elemente verwenden noch ",
+          ["older"],
+          "."
+        ]
+      }
+    ]
+  ],
   "4c55f95d7bf70897": "Einstellungen konnten nicht gelesen werden",
   "a88b5d1676f9a308": "Verbindung wird noch hergestellt",
   "a57764994115b134": "Deine gespeicherten Einstellungen konnten nicht geladen werden.",
@@ -18165,6 +18287,121 @@
   "d4345c90894a3220": "keybindings.json öffnen",
   "e56a8d51219efaa0": "Keine Tastenkürzel entsprechen deiner Suche.",
   "30744965b7824336": "Aus",
+  "b8baad0a081b53a0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["option"],
+          " (",
+          ["before"],
+          ") wird bei ",
+          ["count"],
+          " Element entfernt. Das neue Modell unterstützt es nicht."
+        ],
+        "other": [
+          ["option"],
+          " (",
+          ["before"],
+          ") wird bei ",
+          ["count"],
+          " Elementen entfernt. Das neue Modell unterstützt es nicht."
+        ]
+      }
+    ]
+  ],
+  "20731967bd174373": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["option"],
+          " ändert sich bei ",
+          ["count"],
+          " Element von ",
+          ["before"],
+          " zu ",
+          ["after"],
+          "."
+        ],
+        "other": [
+          ["option"],
+          " ändert sich bei ",
+          ["count"],
+          " Elementen von ",
+          ["before"],
+          " zu ",
+          ["after"],
+          "."
+        ]
+      }
+    ]
+  ],
+  "aabc8bf8fa2275b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["option"],
+          " bleibt bei ",
+          ["count"],
+          " Element auf ",
+          ["after"],
+          ", statt den Standard des neuen Modells zu verwenden."
+        ],
+        "other": [
+          ["option"],
+          " bleibt bei ",
+          ["count"],
+          " Elementen auf ",
+          ["after"],
+          ", statt den Standard des neuen Modells zu verwenden."
+        ]
+      }
+    ]
+  ],
+  "c1469e92dfed66c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Subagent wird nicht geändert. Sein Anbieter legt das Modell fest."],
+        "other": [
+          ["count"],
+          " Subagenten werden nicht geändert. Ihr Anbieter legt das Modell fest."
+        ]
+      }
+    ]
+  ],
+  "bea94cc40601dd4d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " Thread, der jetzt auf einem anderen Rechner ist, wird nicht geändert."
+        ],
+        "other": [
+          ["count"],
+          " Threads, die jetzt auf einem anderen Rechner sind, werden nicht geändert."
+        ]
+      }
+    ]
+  ],
+  "9b2ec57bb26b87c1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " gelöschter Thread wird nicht geändert."],
+        "other": [["count"], " gelöschte Threads werden nicht geändert."]
+      }
+    ]
+  ],
   "67b629d0f2dcabdb": "Wenn ich darum bitte",
   "7649181bd2173f19": "Automatisch",
   "a0027242afc82925": "Agenten senden kein Feedback an das T3-Team.",
@@ -18910,6 +19147,7 @@
   "ff2683cc0fc0098e": [["name"], " zu Favoriten hinzufügen"],
   "f3f28e2408689268": "benutzerdefiniert",
   "6b8b811cc2ca7614": [["name"], " in der Modellauswahl anzeigen"],
+  "131293154bddcc85": "Elemente auf ein anderes Modell umstellen…",
   "1f52ac7bf9eba697": "Benutzerdefiniertes Modell hinzufügen",
   "05766f1d708a32a9": "Nach oben",
   "f3208165e06efd92": "Nach unten",
@@ -21633,6 +21871,12 @@
   "d2ab60edcbe5bf62": "gemeinsames Wörterbuch",
   "a723a1d6aaf921e4": "Bereinigungsmodell nicht gespeichert",
   "cd9b1c1e88f7f0e7": "Bereinigungsmodell",
+  "8e4718c779c60cce": "Erledigt",
+  "0308bab3285da649": "Zurückgestellt",
+  "512c0fd8ae5f4b68": "Archiviert",
+  "33a029f95edd02f5": "Bevorzugtes Modell",
+  "9c774c025c34022c": "Ohne Titel",
+  "b447d6cc43e835b5": "An",
   "d3b8e536205dde84": "Modell für die Bereinigung von Transkripten, etwa ein günstigeres oder schnelleres. Wenn deaktiviert, wird das für diese Umgebung konfigurierte Modell für Textgenerierung verwendet.",
   "cb68cc443bde7c35": "Separates Bereinigungsmodell verwenden",
   "75449ad90d0c0de2": "Transkriptionsmodelle konnten nicht geladen werden",
@@ -21950,6 +22194,8 @@
   "057b5e3a90013be0": "Diffs & Pull Requests",
   "6cc80e231e32f6d3": "Tastenkürzel",
   "c1d65ff684515b18": "Geplante Aufgaben",
+  "bc0532053546d0b0": "Später zu sendende Nachrichten",
+  "75ec802a4eef0f25": "Nachrichten in der Warteschlange",
   "6d094f19f872ffda": "Tools",
   "d539069ef50b4453": "Versionskontrolle & Issues",
   "e3c934558953f8ae": "Freigabe & Zugriff",

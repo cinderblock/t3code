@@ -6739,6 +6739,8 @@
   "6e63446be265174c": "Öppna ärenden",
   "dbee766a1bd21064": "Öppna Nu",
   "e0e40d4ce9ab03de": "Vad som behöver dig, vad som är klart och vad som körs",
+  "33249bf93826ad87": "Flytta allt till en annan modell",
+  "2025cdb018b3803c": "Trådar, schemalagda uppgifter, väntande meddelanden, inställningar och favoriter",
   "c239ef746faef305": "Använd T3 Code i en annan app (MCP)",
   "c4a57796810f295b": "Öppna arbetsflöden",
   "cb786d50180baabf": "Öppna användning",
@@ -13480,6 +13482,123 @@
   "c437138069a08cb9": "Den här bilden är för stor eller saknar användbara mått. Försök spara den i stället.",
   "4f4ef19ac038646d": "Det går inte att kopiera bilder i den här webbläsaren.",
   "d884ad0270324bcf": "Bilden kunde inte konverteras till PNG.",
+  "6c5eaf89d2228512": "Datorn svarade inte. Titta under Senaste flyttar innan du försöker igen.",
+  "75a3f5b47c53f930": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Flyttade ", ["count"], " utkast eller senast använd modell på den här enheten."],
+        "other": ["Flyttade ", ["count"], " utkast och senast använda modeller på den här enheten."]
+      }
+    ]
+  ],
+  "9679963a0184fd8c": "Från",
+  "d163fe638f402e58": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["name"], " · ", ["provider"], " · ", ["count"], " objekt"],
+        "other": [["name"], " · ", ["provider"], " · ", ["count"], " objekt"]
+      }
+    ]
+  ],
+  "9e0f34f35b7406c9": "Modell att flytta från",
+  "127320b4045e0ffa": "Till",
+  "3e27fb6cb08baa21": "Modell att flytta till",
+  "51b9bc00eb2608f1": ["Söker efter objekt som använder ", ["model"], "…"],
+  "d4365ffe1790e2e6": ["Inget använder ", ["model"], "."],
+  "f3041299eebca8ac": ["Inte anslutna (oförändrade): ", ["machines"]],
+  "bad9cd93df0e7ac3": ["Saknar behörighet att ändra modeller: ", ["machines"]],
+  "fdb905b857955193": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Flytta ", ["count"], " objekt"],
+        "other": ["Flytta ", ["count"], " objekt"]
+      }
+    ]
+  ],
+  "08b6c2cfe79acd94": "Flyttar…",
+  "7962a45837d7c72a": "Ångrar…",
+  "6adba998db5fbadf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Återställde ", ["count"], " objekt."],
+        "other": ["Återställde ", ["count"], " objekt."]
+      }
+    ]
+  ],
+  "69922d1fb3eed765": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Flyttade ", ["count"], " objekt."],
+        "other": ["Flyttade ", ["count"], " objekt."]
+      }
+    ]
+  ],
+  "2cc34a3fa76a958b": "Försök ångra igen",
+  "c2948f952d5e3ab7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " objekt flyttades inte:"],
+        "other": [["count"], " objekt flyttades inte:"]
+      }
+    ]
+  ],
+  "e1f8ae97bacdd76d": [["from"], " till ", ["to"]],
+  "891c48bc0b60c501": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["machine"], " · ", ["time"], " · ", ["count"], " objekt"],
+        "other": [["machine"], " · ", ["time"], " · ", ["count"], " objekt"]
+      }
+    ]
+  ],
+  "91d7989f8a18b1f6": "Flytta allt till en annan modell",
+  "3067f95c61b8b1ae": "Uppdaterar alla trådar, schemalagda uppgifter, väntande meddelanden, inställningar och favoriter som använder den valda modellen. Inget börjar köras, och du kan ångra det.",
+  "f510356291976f4f": "Ångra",
+  "d75c4a2c1a6888e6": "Inga modeller hittades",
+  "47442e278c8f7c18": "Utkast och senast använda modeller på den här enheten",
+  "9657ec19825d373e": "Andra enheter ändras inte.",
+  "7c460ff168b8fa80": "Flytta från en annan modell",
+  "41b629897e15cbc3": "Senaste flyttar",
+  "a224ad5b73a7947e": [["included"], " av ", ["total"]],
+  "49d332baa940c325": ["Visa varje objekt: ", ["kind"]],
+  "103cd4135ec649a0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["newer"],
+          " är tillgänglig. ",
+          ["count"],
+          " objekt använder fortfarande ",
+          ["older"],
+          "."
+        ],
+        "other": [
+          ["newer"],
+          " är tillgänglig. ",
+          ["count"],
+          " objekt använder fortfarande ",
+          ["older"],
+          "."
+        ]
+      }
+    ]
+  ],
   "4c55f95d7bf70897": "Kunde inte läsa inställningarna",
   "a88b5d1676f9a308": "Ansluter fortfarande",
   "a57764994115b134": "Dina sparade inställningar kunde inte läsas in.",
@@ -17986,6 +18105,112 @@
   "d4345c90894a3220": "Öppna keybindings.json",
   "e56a8d51219efaa0": "Inga kortkommandon matchar sökningen.",
   "30744965b7824336": "Av",
+  "b8baad0a081b53a0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["option"],
+          " (",
+          ["before"],
+          ") tas bort på ",
+          ["count"],
+          " objekt. Den nya modellen stöder det inte."
+        ],
+        "other": [
+          ["option"],
+          " (",
+          ["before"],
+          ") tas bort på ",
+          ["count"],
+          " objekt. Den nya modellen stöder det inte."
+        ]
+      }
+    ]
+  ],
+  "20731967bd174373": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["option"],
+          " ändras från ",
+          ["before"],
+          " till ",
+          ["after"],
+          " på ",
+          ["count"],
+          " objekt."
+        ],
+        "other": [
+          ["option"],
+          " ändras från ",
+          ["before"],
+          " till ",
+          ["after"],
+          " på ",
+          ["count"],
+          " objekt."
+        ]
+      }
+    ]
+  ],
+  "aabc8bf8fa2275b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["option"],
+          " förblir ",
+          ["after"],
+          " på ",
+          ["count"],
+          " objekt i stället för den nya modellens standard."
+        ],
+        "other": [
+          ["option"],
+          " förblir ",
+          ["after"],
+          " på ",
+          ["count"],
+          " objekt i stället för den nya modellens standard."
+        ]
+      }
+    ]
+  ],
+  "c1469e92dfed66c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " subagent ändras inte. Dess leverantör bestämmer modellen."],
+        "other": [["count"], " subagenter ändras inte. Deras leverantör bestämmer modellen."]
+      }
+    ]
+  ],
+  "bea94cc40601dd4d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tråd som nu finns på en annan dator ändras inte."],
+        "other": [["count"], " trådar som nu finns på en annan dator ändras inte."]
+      }
+    ]
+  ],
+  "9b2ec57bb26b87c1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " borttagen tråd ändras inte."],
+        "other": [["count"], " borttagna trådar ändras inte."]
+      }
+    ]
+  ],
   "67b629d0f2dcabdb": "När jag ber om det",
   "7649181bd2173f19": "Automatisk",
   "a0027242afc82925": "Agenter skickar ingen återkoppling till T3-teamet.",
@@ -18723,6 +18948,7 @@
   "ff2683cc0fc0098e": ["Lägg till ", ["name"], " i favoriter"],
   "f3f28e2408689268": "anpassad",
   "6b8b811cc2ca7614": ["Visa ", ["name"], " i modellväljaren"],
+  "131293154bddcc85": "Flytta objekt till en annan modell…",
   "1f52ac7bf9eba697": "Lägg till anpassad modell",
   "05766f1d708a32a9": "Flytta upp",
   "f3208165e06efd92": "Flytta ned",
@@ -21446,6 +21672,12 @@
   "d2ab60edcbe5bf62": "den gemensamma ordlistan",
   "a723a1d6aaf921e4": "Rensningsmodellen sparades inte",
   "cd9b1c1e88f7f0e7": "Rensningsmodell",
+  "8e4718c779c60cce": "Klar",
+  "0308bab3285da649": "Snoozad",
+  "512c0fd8ae5f4b68": "Arkiverad",
+  "33a029f95edd02f5": "Favoritmodell",
+  "9c774c025c34022c": "Namnlös",
+  "b447d6cc43e835b5": "På",
   "d3b8e536205dde84": "Modell för rensning av transkriptioner, till exempel en billigare eller snabbare. När den är inaktiverad används modellen för textgenerering som konfigurerats för miljön.",
   "cb68cc443bde7c35": "Använd en separat rensningsmodell",
   "75449ad90d0c0de2": "Kunde inte läsa in transkriberingsmodeller",
@@ -21759,6 +21991,8 @@
   "057b5e3a90013be0": "Diffar och pull requests",
   "6cc80e231e32f6d3": "Kortkommandon",
   "c1d65ff684515b18": "Schemalagda uppgifter",
+  "bc0532053546d0b0": "Meddelanden att skicka senare",
+  "75ec802a4eef0f25": "Köade meddelanden",
   "6d094f19f872ffda": "Verktyg",
   "d539069ef50b4453": "Versionshantering och ärenden",
   "e3c934558953f8ae": "Delning och åtkomst",

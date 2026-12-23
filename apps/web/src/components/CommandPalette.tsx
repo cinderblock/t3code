@@ -64,6 +64,7 @@ import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import {
   AppWindowIcon,
   ArrowLeftIcon,
+  ArrowRightLeftIcon,
   ArrowUpDownIcon,
   BotIcon,
   BugIcon,
@@ -295,6 +296,7 @@ import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { openUseInAnotherApp } from "./mcp/useInAnotherAppDialogStore";
+import { openModelMigration } from "./modelMigration/modelMigrationDialogStore";
 import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindings";
@@ -2131,6 +2133,18 @@ function OpenCommandPaletteDialog(props: {
     icon: <InboxIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/now" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:move-to-another-model",
+    searchTerms: ["model", "migrate", "migration", "switch", "upgrade", "replace", "new", "bulk"],
+    title: gt`Move everything to another model`,
+    description: gt`Threads, scheduled tasks, pending messages, settings, and favorites`,
+    icon: <ArrowRightLeftIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      openModelMigration();
     },
   });
 
