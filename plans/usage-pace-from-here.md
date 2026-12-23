@@ -39,4 +39,4 @@ version, a **Pace from here** button.
       had none), 6.7 h or less at 6 h. A queue that is always busy still lasts until the reset at
       every interval. The mobile setting is type-checked only, not run on a device.
 - [x] Commit, push
-- [ ] Quasar updated, relaunch watchers on both
+- [x] Quasar updated to the same commit; both machines relaunch by themselves when idle
