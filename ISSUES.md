@@ -411,3 +411,14 @@ plain upstream `11a46f02b56` passes them all. Reproduce with `vp test run <file>
 
 Why it matters: they hide real merge damage, and the send-later pair may be a real bug in messages
 queued for a usage window's reset.
+
+## The "Save passkey" offer doesn't show after pairing from a link on a phone
+
+Seen 2026-12-25 in Chrome on iOS: opening a pairing link with the standard permissions on a public
+URL that already allows passkeys signed the browser in, but the "Sign in with a passkey next
+time?" prompt was never seen. The server recorded the new browser session, so pairing itself
+worked. Not reproduced yet. To try: create a link in Settings → Connections, choose the public URL
+under "Reach this machine via", and open its QR code in Chrome on an iPhone.
+
+Why it matters: sign-ins last 30 days, and without the offer the only way to save a passkey is to
+know about Settings → Connections → Public URL & passkeys → Add passkey.
