@@ -31,11 +31,12 @@ import { getThreadSortTimestamp, resolveThreadActivityTimestamp } from "./thread
 /** The command palettes' time filter: how recently a listed thread was active. */
 export type ThreadActivityRange = "any" | "day" | "week" | "month";
 
+/** Narrowest to widest, the order the palettes show. */
 export const THREAD_ACTIVITY_RANGES = [
-  { value: "any", label: msg("Any time") },
   { value: "day", label: msg("Past day") },
   { value: "week", label: msg("Past week") },
   { value: "month", label: msg("Past month") },
+  { value: "any", label: msg("Any time") },
 ] as const satisfies ReadonlyArray<{ readonly value: ThreadActivityRange; readonly label: string }>;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
