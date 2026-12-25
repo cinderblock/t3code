@@ -22,7 +22,9 @@ import type {
   VcsRef,
 } from "@t3tools/contracts";
 import {
+  canSearchThreads,
   createThreadSearchResultsAtomFamily,
+  listsThreadsInRange,
   makeThreadSearchKey,
   THREAD_SEARCH_SETTLE_MS,
   visibleThreadSearch,
@@ -32,7 +34,6 @@ import {
   type ThreadSearchScope,
 } from "@t3tools/client-runtime/state/thread-search";
 import { trimAsciiWhitespace } from "@t3tools/contracts";
-import { messageSearchTokens } from "@t3tools/shared/paletteSearch";
 import { normalizeThreadSearchQuery } from "@t3tools/shared/String";
 import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
@@ -254,11 +255,8 @@ export function useThreadSearch(
       : THREAD_SEARCH_DEBOUNCE_MS,
   );
   const anyOlderSettled = useAtomValue(anyOlderSettledAtom(JSON.stringify(scopedEnvironmentIds)));
-  // Messages need a word of three or more letters; older settled titles match from two.
   const canSearch =
-    scopedEnvironmentIds.length > 0 &&
-    ((scope.titlesOnly !== true && messageSearchTokens(normalizedQuery).long.length > 0) ||
-      (anyOlderSettled && normalizedQuery.length >= 2));
+    scopedEnvironmentIds.length > 0 && canSearchThreads(normalizedQuery, scope, anyOlderSettled);
   const settledQuery = canSearch && normalizedQuery === debouncedQuery ? debouncedQuery : null;
   const searchKeyOf = (searchQuery: string) =>
     makeThreadSearchKey(environmentIds, searchQuery, scope);
@@ -282,7 +280,10 @@ export function useThreadSearch(
     ? visibleThreadSearch(normalizedQuery, ready, previous)
     : { query: "", matches: EMPTY_THREAD_SEARCH_MATCHES };
   // The shown results' rows stay mounted until newer results replace them.
-  const shownKey = visible.query === "" ? null : searchKeyOf(visible.query);
+  const shownKey =
+    visible.query === "" && !(canSearch && listsThreadsInRange(normalizedQuery, scope))
+      ? null
+      : searchKeyOf(visible.query);
   const [settledKey, setSettledKey] = useState<string | null>(null);
   if (settledKey !== null && settledKey !== shownKey) {
     setSettledKey(null);

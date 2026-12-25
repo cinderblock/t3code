@@ -205,7 +205,7 @@ it.layer(layerTest)("ThreadSearch", (it) => {
         for (const beforeRowid of [undefined, 500]) {
           const plan = yield* sql<{
             readonly detail: string;
-          }>`EXPLAIN QUERY PLAN ${ThreadSearch.messageHitsQuery(sql, { match, cjkMatch, substrings: "[]", shortSpellings: "[]", hitLimit: 2000, projectIds: null, excludedThreadIds: "[]", updatedSince: null, ...(beforeRowid === undefined ? {} : { beforeRowid }) })}`;
+          }>`EXPLAIN QUERY PLAN ${ThreadSearch.messageHitsQuery(sql, { match, cjkMatch, substrings: "[]", shortSpellings: "[]", hitLimit: 2000, projectIds: null, excludedThreadIds: "[]", updatedSince: null, activeBefore: null, ...(beforeRowid === undefined ? {} : { beforeRowid }) })}`;
           assert.isFalse(
             plan.some((row) => row.detail.includes("TEMP B-TREE")),
             plan.map((row) => row.detail).join("\n"),
@@ -243,7 +243,7 @@ it.layer(layerTest)("ThreadSearch", (it) => {
       ] as const) {
         const plan = yield* sql<{
           readonly detail: string;
-        }>`EXPLAIN QUERY PLAN ${ThreadSearch.messageHitsQuery(sql, { match, cjkMatch, substrings: "[]", shortSpellings: "[]", hitLimit: 2000, projectIds: '["project"]', excludedThreadIds: "[]", updatedSince: null })}`;
+        }>`EXPLAIN QUERY PLAN ${ThreadSearch.messageHitsQuery(sql, { match, cjkMatch, substrings: "[]", shortSpellings: "[]", hitLimit: 2000, projectIds: '["project"]', excludedThreadIds: "[]", updatedSince: null, activeBefore: null })}`;
         const details = plan.map((row) => row.detail);
         assert.isTrue(
           details.some((detail) =>
@@ -272,7 +272,7 @@ it.layer(layerTest)("ThreadSearch", (it) => {
       const sql = yield* SqlClient.SqlClient;
       const plan = yield* sql<{
         readonly detail: string;
-      }>`EXPLAIN QUERY PLAN ${ThreadSearch.messageHitsQuery(sql, { match: '"needle"', cjkMatch: null, substrings: "[]", shortSpellings: "[]", hitLimit: 2000, projectIds: null, excludedThreadIds: "[]", updatedSince: null })}`;
+      }>`EXPLAIN QUERY PLAN ${ThreadSearch.messageHitsQuery(sql, { match: '"needle"', cjkMatch: null, substrings: "[]", shortSpellings: "[]", hitLimit: 2000, projectIds: null, excludedThreadIds: "[]", updatedSince: null, activeBefore: null })}`;
       assert.isTrue(
         plan.some((row) =>
           row.detail.includes("orchestration_v2_projection_threads_active_shell_idx"),
@@ -287,7 +287,7 @@ it.layer(layerTest)("ThreadSearch", (it) => {
         readonly p1: number;
         readonly p3: number;
         readonly p4: string | null;
-      }>`EXPLAIN ${ThreadSearch.olderSettledTitleCandidatesQuery(sql, { before: "2026-06-01T00:00:00.000Z", projectIds: null, updatedSince: null })}`;
+      }>`EXPLAIN ${ThreadSearch.olderSettledTitleCandidatesQuery(sql, { before: "2026-06-01T00:00:00.000Z", projectIds: null, updatedSince: null, activeBefore: null })}`;
       const seekIndex = olderSettled.findIndex((row) => row.opcode === "DeferredSeek");
       assert.isAtLeast(seekIndex, 0);
       const seek = olderSettled[seekIndex]!;
@@ -1045,7 +1045,12 @@ it.layer(layerTest)("ThreadSearch.searchThreadsWithOlderSettledRows", (it) => {
         projections.apply,
         { discard: true },
       );
-      const run = (request: { readonly titlesOnly?: boolean; readonly updatedSince?: string }) =>
+      const run = (request: {
+        readonly query?: string;
+        readonly titlesOnly?: boolean;
+        readonly updatedSince?: string;
+        readonly activeBefore?: string;
+      }) =>
         ThreadSearch.searchThreadsWithOlderSettledRows({
           request: { query: "plover", olderSettledBefore: DateTime.formatIso(at(30)), ...request },
           search: search.search,
@@ -1055,6 +1060,8 @@ it.layer(layerTest)("ThreadSearch.searchThreadsWithOlderSettledRows", (it) => {
             projections.readShellSnapshot({ location: "active", threadIds }),
           latestSequence: Effect.succeed(7),
         });
+      const searchIds = (request: Parameters<typeof run>[0]) =>
+        run(request).pipe(Effect.map((result) => (result.threads ?? []).map((row) => row.id)));
       const withMessages = yield* run({});
       assert.deepEqual(
         withMessages.matches.map((match) => match.threadId),
@@ -1129,6 +1136,33 @@ it.layer(layerTest)("ThreadSearch.searchThreadsWithOlderSettledRows", (it) => {
         ranged.threads?.map((row) => row.id),
         [fresh],
       );
+
+      // The other end drops recent threads, and keeps one only renamed or settled since.
+      const idle = ThreadId.make("thread:plover-idle");
+      yield* projections.apply(thread(idle, project, { title: "Plover nest", settledAt: at(10) }));
+      for (const [threadId, minute] of [
+        [idle, 4],
+        [fresh, 40],
+      ] as const) {
+        yield* sql`
+          INSERT INTO orchestration_v2_projection_runs
+            (run_id, thread_id, ordinal, provider, status, requested_at, payload_json)
+          VALUES
+            (${`run:${threadId}`}, ${threadId}, 1, 'codex', 'cancelled', ${DateTime.formatIso(at(minute))}, '{}')
+        `;
+        yield* sql`
+          UPDATE orchestration_v2_projection_threads
+          SET updated_at = ${DateTime.formatIso(at(45))}
+          WHERE thread_id = ${threadId}
+        `;
+      }
+      const listed = (request: Parameters<typeof searchIds>[0]) =>
+        searchIds({ query: "", titlesOnly: true, ...request });
+      const edge = DateTime.formatIso(at(20));
+      assert.sameMembers(yield* searchIds({ activeBefore: edge }), [old, idle]);
+      // Without a query it lists the range, the most recently active first.
+      assert.deepEqual(yield* listed({ activeBefore: edge }), [idle, old]);
+      assert.deepEqual(yield* listed({ updatedSince: edge }), [fresh, idle]);
     }),
   );
 });

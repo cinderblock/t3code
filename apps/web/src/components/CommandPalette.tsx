@@ -280,7 +280,10 @@ import {
   useCommandPaletteThreadItems,
 } from "./CommandPaletteThreadItems";
 import { CommandPaletteThreadRange } from "./CommandPaletteThreadRange";
-import type { ThreadActivityRange } from "@t3tools/client-runtime/state/thread-search";
+import type {
+  ThreadActivityDirection,
+  ThreadActivityRange,
+} from "@t3tools/client-runtime/state/thread-search";
 import { useCommandPaletteSettingsItems } from "./CommandPaletteSettingsItems";
 import { useCommandPaletteThemeItems } from "./CommandPaletteThemeItems";
 import {
@@ -680,6 +683,8 @@ function OpenCommandPaletteDialog(props: {
   const threadSearchQuery = currentView === null && !isActionsOnly ? deferredQuery : "";
   // Starts at any time on each open, so a forgotten range never hides threads.
   const [pickedThreadRange, setPickedThreadRange] = useState<ThreadActivityRange>("any");
+  const [threadRangeDirection, setThreadRangeDirection] =
+    useState<ThreadActivityDirection>("within");
   const isLinkedThreadSearch =
     linkedThreadSearch?.linkedThreads !== undefined && deferredQuery === linkedThreadSearch.query;
   const canFilterThreads = currentView === null && !isActionsOnly && !isLinkedThreadSearch;
@@ -1211,6 +1216,7 @@ function OpenCommandPaletteDialog(props: {
     activeThread: activeThread ?? null,
     threadSearchQuery,
     activityRange: threadRange,
+    activityDirection: threadRangeDirection,
     hasInteractedWithResults:
       threadSearchQuery.length > 0 && interactedSearchQuery === threadSearchQuery,
   });
@@ -3802,8 +3808,14 @@ function OpenCommandPaletteDialog(props: {
         canFilterThreads && paletteMode === "root" && workspaceFolder === null ? (
           <CommandPaletteThreadRange
             range={pickedThreadRange}
+            direction={threadRangeDirection}
             onRangeChange={(range) => {
               setPickedThreadRange(range);
+              setInteractedSearchQuery(null);
+              clearTypedHighlight();
+            }}
+            onDirectionChange={(direction) => {
+              setThreadRangeDirection(direction);
               setInteractedSearchQuery(null);
               clearTypedHighlight();
             }}

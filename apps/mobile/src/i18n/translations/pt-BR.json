@@ -8272,10 +8272,12 @@
   "983f531acc51c3c2": "Por que estou recebendo esta pergunta?",
   "2f74dfe54d8347e3": "O acesso total ignora as aprovações, mas uma regra de pergunta nas configurações do próprio agente corresponde a esta ação, então ele ainda pergunta. Remova ou restrinja essa regra para parar esses pedidos.",
   "ec72bcb7a2beb08b": "O acesso total ignora as aprovações, mas o agente ainda para em algumas verificações de segurança próprias que nenhuma configuração ignora, como uma exclusão cujo caminho ele não consegue verificar. O T3 Code não consegue desativá-las, então confira a solicitação e aprove se for o que você espera.",
+  "6b9cd296032c5980": "Dentro de",
+  "69cfbaf057b42af8": "Mais antigo que",
+  "1a0bf0162853daed": "Dia",
+  "c98d609b6b792cae": "Semana",
+  "70626b45a7dfa95e": "Mês",
   "700f43c9c88215ac": "Qualquer data",
-  "4f43eaa80a159d43": "Último dia",
-  "ca0b72c59161a994": "Última semana",
-  "4ceacfbd750ec6e9": "Último mês",
   "1c7d050a23500052": [
     [
       "count",

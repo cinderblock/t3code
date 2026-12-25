@@ -3776,10 +3776,9 @@
   "983f531acc51c3c2": "Pourquoi cette question ?",
   "2f74dfe54d8347e3": "L’accès complet ignore les approbations, mais une règle « ask » dans les paramètres de l’agent correspond à cette action ; il demande donc quand même. Supprimez ou restreignez cette règle pour ne plus voir ces demandes.",
   "ec72bcb7a2beb08b": "L’accès complet ignore les approbations, mais l’agent s’arrête quand même pour quelques contrôles de sécurité qui lui sont propres et qu’aucun paramètre ne peut ignorer, comme une suppression dont il ne peut pas vérifier le chemin. T3 Code ne peut pas les désactiver ; vérifiez donc la demande et approuvez-la si elle correspond à ce que vous attendez.",
+  "6b9cd296032c5980": "Depuis moins de",
+  "69cfbaf057b42af8": "Depuis plus de",
   "700f43c9c88215ac": "Toutes les dates",
-  "4f43eaa80a159d43": "Dernier jour",
-  "ca0b72c59161a994": "Dernière semaine",
-  "4ceacfbd750ec6e9": "Dernier mois",
   "1c7d050a23500052": [
     [
       "count",
@@ -6969,6 +6968,7 @@
   "26561a1523aa23d3": "Changer l’apparence",
   "5e351fc3c9f2c301": "Afficher/masquer l’éditeur de thème",
   "02c340f8d0bb7649": "Actuel",
+  "bf07b54df18eb734": "Depuis moins de ou plus de",
   "6f7afa24cd7fc7c1": "Activité du fil",
   "2f385da7651ca4b1": ["Autorisations : ", ["label"]],
   "f0d4573b2e03e2a7": "Autorisations",
@@ -23380,6 +23380,8 @@
   "5ffaeafe0ef2bf0b": "Planifiés",
   "867635f7b1a0258b": "Heure",
   "1a0bf0162853daed": "Jour",
+  "c98d609b6b792cae": "Semaine",
+  "70626b45a7dfa95e": "Mois",
   "0aa37dcd9bafb7d8": "Répartition de l’utilisation dans le temps",
   "59e2cb8caa77614c": [
     "Compté une seule fois pour les environnements qui partagent un répertoire de transcriptions : ",

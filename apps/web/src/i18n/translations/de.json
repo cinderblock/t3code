@@ -3788,10 +3788,9 @@
   "983f531acc51c3c2": "Warum werde ich das gefragt?",
   "2f74dfe54d8347e3": "Vollzugriff überspringt Genehmigungen, aber eine Nachfrageregel in den Einstellungen des Agenten trifft auf diese Aktion zu, daher fragt er trotzdem. Entferne diese Regel oder schränke sie ein, um diese Nachfragen zu beenden.",
   "ec72bcb7a2beb08b": "Vollzugriff überspringt Genehmigungen, aber der Agent hält trotzdem für einige eigene Sicherheitsprüfungen an, die keine Einstellung überspringen kann, etwa beim Löschen eines Pfads, den er nicht prüfen kann. T3 Code kann diese nicht abschalten. Prüfe also die Anfrage und genehmige sie, wenn sie deinen Erwartungen entspricht.",
+  "6b9cd296032c5980": "Innerhalb",
+  "69cfbaf057b42af8": "Älter als",
   "700f43c9c88215ac": "Beliebige Zeit",
-  "4f43eaa80a159d43": "Letzter Tag",
-  "ca0b72c59161a994": "Letzte Woche",
-  "4ceacfbd750ec6e9": "Letzter Monat",
   "1c7d050a23500052": [
     [
       "count",
@@ -6995,6 +6994,7 @@
   "26561a1523aa23d3": "Darstellung ändern",
   "5e351fc3c9f2c301": "Design-Editor umschalten",
   "02c340f8d0bb7649": "Aktuell",
+  "bf07b54df18eb734": "Innerhalb oder älter als",
   "6f7afa24cd7fc7c1": "Thread-Aktivität",
   "2f385da7651ca4b1": ["Berechtigungen: ", ["label"]],
   "f0d4573b2e03e2a7": "Berechtigungen",
@@ -23361,6 +23361,8 @@
   "5ffaeafe0ef2bf0b": "Geplant",
   "867635f7b1a0258b": "Stunde",
   "1a0bf0162853daed": "Tag",
+  "c98d609b6b792cae": "Woche",
+  "70626b45a7dfa95e": "Monat",
   "0aa37dcd9bafb7d8": "Nutzungsaufschlüsselung nach Zeit",
   "59e2cb8caa77614c": [
     "Einmal gezählt über Umgebungen mit gemeinsamem Transkriptverzeichnis: ",

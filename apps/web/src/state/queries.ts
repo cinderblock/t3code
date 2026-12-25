@@ -6,7 +6,9 @@ import {
   type ComposerPathSearchTarget,
 } from "@t3tools/client-runtime/state/threads";
 import {
+  canSearchThreads,
   createThreadSearchResultsAtomFamily,
+  listsThreadsInRange,
   makeThreadSearchKey,
   THREAD_SEARCH_SETTLE_MS,
   visibleThreadSearch,
@@ -20,7 +22,6 @@ import {
   PROJECT_SEARCH_CONTENTS_QUERY_MAX_LENGTH,
   trimAsciiWhitespace,
 } from "@t3tools/contracts";
-import { messageSearchTokens } from "@t3tools/shared/paletteSearch";
 import { normalizeThreadSearchQuery } from "@t3tools/shared/String";
 import { mergeBranchRefPages, type VcsRefTarget } from "@t3tools/client-runtime/state/vcs";
 import type {
@@ -142,11 +143,8 @@ export function useThreadSearch(
       : THREAD_SEARCH_DEBOUNCE_MS,
   );
   const anyOlderSettled = useAtomValue(anyOlderSettledAtom(JSON.stringify(scopedEnvironmentIds)));
-  // Messages need a word of three or more letters; older settled titles match from two.
   const canSearch =
-    scopedEnvironmentIds.length > 0 &&
-    ((scope.titlesOnly !== true && messageSearchTokens(normalizedQuery).long.length > 0) ||
-      (anyOlderSettled && normalizedQuery.length >= 2));
+    scopedEnvironmentIds.length > 0 && canSearchThreads(normalizedQuery, scope, anyOlderSettled);
   const settledQuery = canSearch && normalizedQuery === debouncedQuery ? debouncedQuery : null;
   const searchKeyOf = (searchQuery: string) =>
     makeThreadSearchKey(environmentIds, searchQuery, scope);
@@ -169,7 +167,10 @@ export function useThreadSearch(
     ? visibleThreadSearch(normalizedQuery, ready, previous)
     : { query: "", matches: EMPTY_THREAD_SEARCH_MATCHES };
   // The shown results' rows stay mounted until newer results replace them.
-  const shownKey = visible.query === "" ? null : searchKeyOf(visible.query);
+  const shownKey =
+    visible.query === "" && !(canSearch && listsThreadsInRange(normalizedQuery, scope))
+      ? null
+      : searchKeyOf(visible.query);
   const [mountedKey, setMountedKey] = useState<string | null>(null);
   // Rows reach callers' shells only once mounted, so the search stays pending until then.
   const isPending =

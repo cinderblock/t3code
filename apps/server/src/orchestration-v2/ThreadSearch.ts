@@ -69,6 +69,47 @@ const hasAnyUserRoleMessage = (sql: SqlClient.SqlClient) => sql`EXISTS (
     AND messages.role = 'user'
 )`;
 
+// About when the thread aliased `threads` was last active, from indexes alone. Settling, renaming
+// or importing a thread moves updated_at without any activity, so that is only the last resort.
+const threadActivityAt = (sql: SqlClient.SqlClient) => sql`COALESCE(
+  (
+    SELECT runs.requested_at
+    FROM orchestration_v2_projection_runs AS runs
+    WHERE runs.thread_id = threads.thread_id
+    ORDER BY runs.ordinal DESC
+    LIMIT 1
+  ),
+  (
+    SELECT messages.updated_at
+    FROM orchestration_v2_projection_messages AS messages
+    WHERE messages.thread_id = threads.thread_id
+      AND messages.role = 'user'
+    ORDER BY messages.updated_at DESC, messages.message_id DESC
+    LIMIT 1
+  ),
+  threads.updated_at
+)`;
+
+// Limits the table aliased `threads` to a time range before any result limit applies; clients
+// then filter by the exact time they show. updated_at settles most threads without the lookups.
+const activityRangeCondition = (
+  sql: SqlClient.SqlClient,
+  {
+    updatedSince,
+    activeBefore,
+  }: { readonly updatedSince: string | null; readonly activeBefore: string | null },
+) => sql`
+  ${updatedSince === null ? sql`` : sql`AND threads.updated_at >= ${updatedSince}`}
+  ${
+    activeBefore === null
+      ? sql``
+      : sql`AND (
+          threads.updated_at < ${activeBefore}
+          OR ${threadActivityAt(sql)} < ${activeBefore}
+        )`
+  }
+`;
+
 export class ThreadSearchError extends Schema.TaggedError<ThreadSearchError>()(
   "ThreadSearchError",
   {
@@ -107,6 +148,7 @@ const SearchRequest = Schema.Struct({
   /** Threads the caller already lists, left out before the hit limit. */
   excludedThreadIds: TokenList,
   updatedSince: Schema.NullOr(Schema.String),
+  activeBefore: Schema.NullOr(Schema.String),
 });
 const SearchRow = Schema.Struct({
   messageId: MessageId,
@@ -213,7 +255,10 @@ function buildMessageSearch(
   query: string,
   hasIndex: boolean,
   hasCjkIndex: boolean,
-): Omit<typeof SearchRequest.Type, "projectIds" | "excludedThreadIds" | "updatedSince"> | null {
+): Omit<
+  typeof SearchRequest.Type,
+  "projectIds" | "excludedThreadIds" | "updatedSince" | "activeBefore"
+> | null {
   const { long, short, words, exact } = messageSearchTokens(query);
   if (long.length === 0) return null;
   const quoted = (tokens: ReadonlyArray<string>) =>
@@ -412,10 +457,12 @@ export const olderSettledTitleCandidatesQuery = (
     before,
     projectIds,
     updatedSince,
+    activeBefore,
   }: {
     readonly before: string;
     readonly projectIds: string | null;
     readonly updatedSince: string | null;
+    readonly activeBefore: string | null;
   },
 ) => sql`
   SELECT
@@ -433,7 +480,7 @@ export const olderSettledTitleCandidatesQuery = (
     AND (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.settledAt') END) < ${before}
     AND ${searchableThreadCondition(sql, "threads")}
     AND projects.deleted_at IS NULL
-    ${updatedSince === null ? sql`` : sql`AND threads.updated_at >= ${updatedSince}`}
+    ${activityRangeCondition(sql, { updatedSince, activeBefore })}
     ${projectIds === null ? sql`` : sql`AND threads.project_id IN (SELECT value FROM json_each(${projectIds}))`}
 `;
 
@@ -452,6 +499,7 @@ export const messageHitsQuery = (
     projectIds,
     excludedThreadIds,
     updatedSince,
+    activeBefore,
   }: typeof SearchRequest.Encoded,
 ) => {
   const index = sql.literal(
@@ -483,7 +531,7 @@ export const messageHitsQuery = (
       ON projects.project_id = threads.project_id
     WHERE ${searchableThreadCondition(sql, "threads")}
       AND projects.deleted_at IS NULL
-      ${updatedSince === null ? sql`` : sql`AND threads.updated_at >= ${updatedSince}`}
+      ${activityRangeCondition(sql, { updatedSince, activeBefore })}
       ${projectIds === null ? sql`` : sql`AND threads.project_id IN (SELECT value FROM json_each(${projectIds}))`}
       AND threads.thread_id NOT IN (SELECT value FROM json_each(${excludedThreadIds}))
   `;
@@ -655,7 +703,7 @@ export class ThreadSearch extends Context.Service<
     /** Message text matches, for clients that rank their own thread list. */
     readonly search: (
       input: OrchestrationSearchThreadsInput &
-        Pick<OrchestrationV2SearchThreadsInput, "projectIds" | "updatedSince">,
+        Pick<OrchestrationV2SearchThreadsInput, "projectIds" | "updatedSince" | "activeBefore">,
     ) => Effect.Effect<OrchestrationSearchThreadsResult, ThreadSearchError>;
     /**
      * Title, branch, pull request, and project matches ranked as the command
@@ -676,7 +724,8 @@ export class ThreadSearch extends Context.Service<
       /** The caller's name for this environment, which its palette also matches. */
       readonly environmentLabel?: string | undefined;
       readonly updatedSince?: string | undefined;
-      /** Message hits, already limited to `updatedSince`. */
+      readonly activeBefore?: string | undefined;
+      /** Message hits, already limited to the time range. */
       readonly messageThreadIds: ReadonlyArray<ThreadId>;
     }) => Effect.Effect<ReadonlyArray<ThreadId>, ThreadSearchError>;
   }
@@ -685,6 +734,8 @@ export class ThreadSearch extends Context.Service<
 // Title rows a client gets per search: the best ones, since a common word can match every thread.
 // Each message hit gets its row: lists show every hit, and the search already caps the hits.
 const OLDER_SETTLED_TITLE_ROWS = 15;
+// Rows listed without a query, where nothing else narrows them.
+const OLDER_SETTLED_LISTED_ROWS = 50;
 
 // Only the fields the palette scorer reads, so an interactive search does not decode payloads.
 const OlderSettledTitleRow = Schema.Struct({
@@ -907,9 +958,34 @@ export const make = Effect.gen(function* () {
       before: Schema.String,
       projectIds: Schema.NullOr(TokenList),
       updatedSince: Schema.NullOr(Schema.String),
+      activeBefore: Schema.NullOr(Schema.String),
     }),
     Result: OlderSettledTitleRow,
     execute: (request) => olderSettledTitleCandidatesQuery(sql, request),
+  });
+
+  const recentOlderSettledIds = SqlSchema.findAll({
+    Request: Schema.Struct({
+      before: Schema.String,
+      projectIds: Schema.NullOr(TokenList),
+      updatedSince: Schema.NullOr(Schema.String),
+      activeBefore: Schema.NullOr(Schema.String),
+    }),
+    Result: Schema.Struct({ id: ThreadId }),
+    execute: ({ before, projectIds, updatedSince, activeBefore }) => sql`
+      SELECT threads.thread_id AS id
+      FROM orchestration_v2_projection_threads AS threads
+      INNER JOIN projection_projects AS projects
+        ON projects.project_id = threads.project_id
+      WHERE (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.settledOverride') END) = 'settled'
+        AND (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.settledAt') END) < ${before}
+        AND ${searchableThreadCondition(sql, "threads")}
+        AND projects.deleted_at IS NULL
+        ${activityRangeCondition(sql, { updatedSince, activeBefore })}
+        ${projectIds === null ? sql`` : sql`AND threads.project_id IN (SELECT value FROM json_each(${projectIds}))`}
+      ORDER BY ${threadActivityAt(sql)} DESC, threads.thread_id
+      LIMIT ${OLDER_SETTLED_LISTED_ROWS}
+    `,
   });
 
   const olderSettledIds = SqlSchema.findAll({
@@ -949,6 +1025,7 @@ export const make = Effect.gen(function* () {
     input: OrchestrationSearchThreadsInput & {
       readonly projectIds: ReadonlyArray<ProjectId> | null;
       readonly updatedSince?: string | undefined;
+      readonly activeBefore?: string | undefined;
       /** Threads the caller already lists, which must not use up the limit. */
       readonly excludedThreadIds?: ReadonlySet<ThreadId>;
       /** Off for an agent's search, which has no use for the user's picks. */
@@ -984,6 +1061,7 @@ export const make = Effect.gen(function* () {
           projectIds: input.projectIds,
           excludedThreadIds: [...(input.excludedThreadIds ?? [])],
           updatedSince: input.updatedSince ?? null,
+          activeBefore: input.activeBefore ?? null,
         });
       }),
     );
@@ -1235,6 +1313,7 @@ export const make = Effect.gen(function* () {
     readonly projectIds: ReadonlyArray<ProjectId> | undefined;
     readonly environmentLabel: string | null;
     readonly updatedSince: string | undefined;
+    readonly activeBefore: string | undefined;
     readonly subjects: ReadonlyArray<OlderSettledSubject>;
   } | null = null;
   const olderSettledSubject = (
@@ -1288,17 +1367,30 @@ export const make = Effect.gen(function* () {
 
   const searchOlderSettled: ThreadSearch["Service"]["searchOlderSettled"] = Effect.fn(
     "ThreadSearch.searchOlderSettled",
-  )(function* ({ query, before, projectIds, environmentLabel, updatedSince, messageThreadIds }) {
+  )(function* ({
+    query,
+    before,
+    projectIds,
+    environmentLabel,
+    updatedSince,
+    activeBefore,
+    messageThreadIds,
+  }) {
     const normalizedQuery = foldSearchQuery(query);
+    const scope = {
+      before,
+      projectIds: projectIds ?? null,
+      updatedSince: updatedSince ?? null,
+      activeBefore: activeBefore ?? null,
+    };
+    if (normalizedQuery === "") {
+      return (yield* read(recentOlderSettledIds(scope))).map((row) => row.id);
+    }
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     const label = environmentLabel ?? null;
     const found = yield* read(
       Effect.gen(function* () {
-        const readRows = olderSettledTitleCandidates({
-          before,
-          projectIds: projectIds ?? null,
-          updatedSince: updatedSince ?? null,
-        });
+        const readRows = olderSettledTitleCandidates(scope);
         const [connection, depth] = Option.getOrThrow(
           yield* Effect.serviceOption(sql.transactionService),
         );
@@ -1317,7 +1409,8 @@ export const make = Effect.gen(function* () {
           cached.before === before &&
           sameScope(cached.projectIds, projectIds) &&
           cached.environmentLabel === label &&
-          cached.updatedSince === updatedSince
+          cached.updatedSince === updatedSince &&
+          cached.activeBefore === activeBefore
         ) {
           return { subjects: cached.subjects };
         }
@@ -1346,6 +1439,7 @@ export const make = Effect.gen(function* () {
                 projectIds: projectIds && [...projectIds],
                 environmentLabel: label,
                 updatedSince,
+                activeBefore,
                 subjects: candidates,
               }
             : null;
@@ -1411,6 +1505,7 @@ export const searchThreadsWithOlderSettledRows = Effect.fn(
     projectIds: request.projectIds,
     environmentLabel,
     updatedSince: request.updatedSince,
+    activeBefore: request.activeBefore,
     messageThreadIds: messages.matches.map((match) => match.threadId),
   });
   const older = yield* loadOlderSettledThreadsPage({

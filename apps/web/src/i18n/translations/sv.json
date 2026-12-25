@@ -3722,10 +3722,9 @@
   "983f531acc51c3c2": "Varför får jag den här frågan?",
   "2f74dfe54d8347e3": "Full åtkomst hoppar över godkännanden, men en fråga-regel i agentens egna inställningar matchar den här åtgärden, så den frågar ändå. Ta bort eller begränsa regeln för att slippa de här frågorna.",
   "ec72bcb7a2beb08b": "Full åtkomst hoppar över godkännanden, men agenten stannar ändå för några egna säkerhetskontroller som ingen inställning kan hoppa över, till exempel en radering vars sökväg den inte kan verifiera. T3 Code kan inte stänga av dem, så kontrollera begäran och godkänn den om den är vad du väntar dig.",
+  "6b9cd296032c5980": "Inom",
+  "69cfbaf057b42af8": "Äldre än",
   "700f43c9c88215ac": "När som helst",
-  "4f43eaa80a159d43": "Senaste dagen",
-  "ca0b72c59161a994": "Senaste veckan",
-  "4ceacfbd750ec6e9": "Senaste månaden",
   "1c7d050a23500052": [
     [
       "count",
@@ -6865,6 +6864,7 @@
   "26561a1523aa23d3": "Ändra utseende",
   "5e351fc3c9f2c301": "Växla temaredigerare",
   "02c340f8d0bb7649": "Aktuellt",
+  "bf07b54df18eb734": "Inom eller äldre än",
   "6f7afa24cd7fc7c1": "Trådaktivitet",
   "2f385da7651ca4b1": ["Behörigheter: ", ["label"]],
   "f0d4573b2e03e2a7": "Behörigheter",
@@ -23106,6 +23106,8 @@
   "5ffaeafe0ef2bf0b": "Schemalagda",
   "867635f7b1a0258b": "Timme",
   "1a0bf0162853daed": "Dag",
+  "c98d609b6b792cae": "Vecka",
+  "70626b45a7dfa95e": "Månad",
   "0aa37dcd9bafb7d8": "Användningsfördelning över tid",
   "59e2cb8caa77614c": ["Räknas en gång för miljöer som delar en transkriptkatalog: ", ["sources"]],
   "5758f87ffa26c1a3": [

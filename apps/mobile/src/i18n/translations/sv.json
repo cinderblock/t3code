@@ -8205,10 +8205,12 @@
   "983f531acc51c3c2": "Varför får jag den här frågan?",
   "2f74dfe54d8347e3": "Full åtkomst hoppar över godkännanden, men en fråga-regel i agentens egna inställningar matchar den här åtgärden, så den frågar ändå. Ta bort eller begränsa regeln för att slippa de här frågorna.",
   "ec72bcb7a2beb08b": "Full åtkomst hoppar över godkännanden, men agenten stannar ändå för några egna säkerhetskontroller som ingen inställning kan hoppa över, till exempel en radering vars sökväg den inte kan verifiera. T3 Code kan inte stänga av dem, så kontrollera begäran och godkänn den om den är vad du väntar dig.",
+  "6b9cd296032c5980": "Inom",
+  "69cfbaf057b42af8": "Äldre än",
+  "1a0bf0162853daed": "Dag",
+  "c98d609b6b792cae": "Vecka",
+  "70626b45a7dfa95e": "Månad",
   "700f43c9c88215ac": "När som helst",
-  "4f43eaa80a159d43": "Senaste dagen",
-  "ca0b72c59161a994": "Senaste veckan",
-  "4ceacfbd750ec6e9": "Senaste månaden",
   "1c7d050a23500052": [
     [
       "count",

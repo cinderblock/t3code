@@ -10,7 +10,9 @@ import {
 import { nextSnoozeWakeAfter } from "@t3tools/client-runtime/state/thread-list";
 import { createThreadListEnvironmentsAtom } from "@t3tools/client-runtime/state/thread-list-environments";
 import {
+  canSearchThreads,
   createThreadSearchResultsAtomFamily,
+  listsThreadsInRange,
   makeThreadSearchKey,
   THREAD_SEARCH_SETTLE_MS,
   visibleThreadSearch,
@@ -25,7 +27,6 @@ import {
   projectWorkspaceState,
 } from "@t3tools/client-runtime/state/workspace";
 import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
-import { messageSearchTokens } from "@t3tools/shared/paletteSearch";
 import { normalizeThreadSearchQuery } from "@t3tools/shared/String";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -198,11 +199,8 @@ export function useThreadSearch(
       : THREAD_SEARCH_DEBOUNCE_MS,
   );
   const anyOlderSettled = useAtomValue(anyOlderSettledAtom(JSON.stringify(scopedEnvironmentIds)));
-  // Messages need a word of three or more letters; older settled titles match from two.
   const canSearch =
-    scopedEnvironmentIds.length > 0 &&
-    ((scope.titlesOnly !== true && messageSearchTokens(normalizedQuery).long.length > 0) ||
-      (anyOlderSettled && normalizedQuery.length >= 2));
+    scopedEnvironmentIds.length > 0 && canSearchThreads(normalizedQuery, scope, anyOlderSettled);
   const settledQuery = canSearch && normalizedQuery === debouncedQuery ? debouncedQuery : null;
   const searchKeyOf = (searchQuery: string) =>
     makeThreadSearchKey(environmentIds, searchQuery, scope);
@@ -222,7 +220,10 @@ export function useThreadSearch(
   const visible = canSearch
     ? visibleThreadSearch(normalizedQuery, ready, previous)
     : { query: "", matches: NO_MATCHES };
-  const shownKey = visible.query === "" ? null : searchKeyOf(visible.query);
+  const shownKey =
+    visible.query === "" && !(canSearch && listsThreadsInRange(normalizedQuery, scope))
+      ? null
+      : searchKeyOf(visible.query);
   const [settledKey, setSettledKey] = useState<string | null>(null);
   if (settledKey !== null && settledKey !== shownKey) setSettledKey(null);
   // The shown results' older settled rows stay mounted until newer results replace them.

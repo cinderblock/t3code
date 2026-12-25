@@ -47,6 +47,7 @@ import {
   ThreadId,
   NonBlankString,
   TrimmedNonEmptyString,
+  TrimmedString,
   TurnItemId,
 } from "./baseSchemas.ts";
 import { AuthMcpClientAccess } from "./auth.ts";
@@ -59,6 +60,7 @@ import { ThreadToolOverrides } from "./agentTools.ts";
 import {
   OrchestrationSearchThreadsInput,
   OrchestrationSearchThreadsResult,
+  THREAD_SEARCH_QUERY_MAX_LENGTH,
 } from "./threadSearch.ts";
 import {
   OrchestrationGetFullThreadDiffInput,
@@ -4855,6 +4857,8 @@ export type OrchestrationV2GetWorktreeThreadIdsInput =
  */
 export const OrchestrationV2SearchThreadsInput = Schema.Struct({
   ...OrchestrationSearchThreadsInput.fields,
+  /** Empty lists the most recently active older settled threads instead of searching. */
+  query: TrimmedString.check(Schema.isMaxLength(THREAD_SEARCH_QUERY_MAX_LENGTH)),
   olderSettledBefore: Schema.optionalKey(IsoDateTime),
   projectIds: Schema.optionalKey(Schema.Array(ProjectId)),
   /** The client's name for this environment, which its own ranking also matches. */
@@ -4866,6 +4870,8 @@ export const OrchestrationV2SearchThreadsInput = Schema.Struct({
    * still filter by the time they show; this keeps old threads from using up the result limit.
    */
   updatedSince: Schema.optionalKey(IsoDateTime),
+  /** Leaves out threads active at or after this. As loose as `updatedSince`, so clients filter too. */
+  activeBefore: Schema.optionalKey(IsoDateTime),
 });
 export type OrchestrationV2SearchThreadsInput = typeof OrchestrationV2SearchThreadsInput.Type;
 

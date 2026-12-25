@@ -9030,10 +9030,12 @@
   "983f531acc51c3c2": "Dlaczego pojawiło się to pytanie?",
   "2f74dfe54d8347e3": "Pełny dostęp pomija zatwierdzenia, ale reguła pytania we własnych ustawieniach agenta pasuje do tej akcji, więc nadal pyta. Usuń lub zawęź tę regułę, aby zatrzymać te monity.",
   "ec72bcb7a2beb08b": "Pełny dostęp pomija zatwierdzenia, ale agent nadal zatrzymuje się na kilka własnych sprawdzeń bezpieczeństwa, których żadne ustawienie nie może pominąć, np. usunięcie, którego ścieżki nie może zweryfikować. T3 Code nie może ich wyłączyć, więc sprawdź żądanie i zatwierdź je, jeśli tego oczekujesz.",
+  "6b9cd296032c5980": "W ciągu",
+  "69cfbaf057b42af8": "Starsze niż",
+  "1a0bf0162853daed": "Dzień",
+  "c98d609b6b792cae": "Tydzień",
+  "70626b45a7dfa95e": "Miesiąc",
   "700f43c9c88215ac": "Dowolny czas",
-  "4f43eaa80a159d43": "Ostatni dzień",
-  "ca0b72c59161a994": "Ostatni tydzień",
-  "4ceacfbd750ec6e9": "Ostatni miesiąc",
   "1c7d050a23500052": [
     [
       "count",

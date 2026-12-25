@@ -8272,10 +8272,12 @@
   "983f531acc51c3c2": "¿Por qué se me pregunta esto?",
   "2f74dfe54d8347e3": "El acceso completo omite las aprobaciones, pero una regla de preguntar en los ajustes del propio agente coincide con esta acción, así que sigue preguntando. Quita o restringe esa regla para dejar de ver estas solicitudes.",
   "ec72bcb7a2beb08b": "El acceso completo omite las aprobaciones, pero el agente sigue deteniéndose en algunas comprobaciones de seguridad propias que ningún ajuste puede omitir, como una eliminación cuya ruta no puede verificar. T3 Code no puede desactivarlas, así que revisa la solicitud y apruébala si es lo que esperas.",
+  "6b9cd296032c5980": "Dentro de",
+  "69cfbaf057b42af8": "Más antiguo que",
+  "1a0bf0162853daed": "Día",
+  "c98d609b6b792cae": "Semana",
+  "70626b45a7dfa95e": "Mes",
   "700f43c9c88215ac": "Cualquier fecha",
-  "4f43eaa80a159d43": "Último día",
-  "ca0b72c59161a994": "Última semana",
-  "4ceacfbd750ec6e9": "Último mes",
   "1c7d050a23500052": [
     [
       "count",

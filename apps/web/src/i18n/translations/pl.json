@@ -4431,10 +4431,9 @@
   "983f531acc51c3c2": "Dlaczego dostaję to pytanie?",
   "2f74dfe54d8347e3": "Pełny dostęp pomija zatwierdzenia, ale reguła pytania we własnych ustawieniach agenta pasuje do tej akcji, więc nadal pyta. Usuń lub zawęź tę regułę, aby te monity zniknęły.",
   "ec72bcb7a2beb08b": "Pełny dostęp pomija zatwierdzenia, ale agent nadal zatrzymuje się na kilka własnych sprawdzeń bezpieczeństwa, których żadne ustawienie nie może pominąć, na przykład usunięcie, którego ścieżki nie może zweryfikować. T3 Code nie może ich wyłączyć, więc sprawdź żądanie i zatwierdź je, jeśli jest takie, jakiego się spodziewasz.",
+  "6b9cd296032c5980": "W ciągu",
+  "69cfbaf057b42af8": "Starsze niż",
   "700f43c9c88215ac": "Dowolny czas",
-  "4f43eaa80a159d43": "Ostatni dzień",
-  "ca0b72c59161a994": "Ostatni tydzień",
-  "4ceacfbd750ec6e9": "Ostatni miesiąc",
   "1c7d050a23500052": [
     [
       "count",
@@ -7662,6 +7661,7 @@
   "26561a1523aa23d3": "Zmień wygląd",
   "5e351fc3c9f2c301": "Przełącz edytor motywów",
   "02c340f8d0bb7649": "Bieżący",
+  "bf07b54df18eb734": "W ciągu lub starsze niż",
   "6f7afa24cd7fc7c1": "Aktywność wątku",
   "2f385da7651ca4b1": ["Uprawnienia: ", ["label"]],
   "f0d4573b2e03e2a7": "Uprawnienia",
@@ -25007,6 +25007,8 @@
   "5ffaeafe0ef2bf0b": "Scheduled",
   "867635f7b1a0258b": "Godzina",
   "1a0bf0162853daed": "Dzień",
+  "c98d609b6b792cae": "Tydzień",
+  "70626b45a7dfa95e": "Miesiąc",
   "0aa37dcd9bafb7d8": "Podział użycia w czasie",
   "59e2cb8caa77614c": [
     "Liczone raz w środowiskach współdzielących katalog transkrypcji: ",

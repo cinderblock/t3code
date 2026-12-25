@@ -4,12 +4,14 @@ import { uuidv4 } from "../../lib/uuid";
 import { useNavigation } from "@react-navigation/native";
 import {
   filterSearchableThreads,
-  isThreadActiveSince,
+  isThreadActiveIn,
   nextShownOrder,
+  THREAD_ACTIVITY_DIRECTIONS,
   THREAD_ACTIVITY_RANGES,
-  threadActivityRangeStart,
+  threadActivityWindow,
   type EnvironmentThreadSearchMatch,
   type ShownOrder,
+  type ThreadActivityDirection,
   type ThreadActivityRange,
 } from "@t3tools/client-runtime/state/thread-search";
 import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@t3tools/contracts";
@@ -275,7 +277,12 @@ export function CommandPalette(props: {
   // Ranking is relative to when the palette opened, so rows do not reorder as time passes.
   const [now] = useState(() => Date.now());
   const [threadRange, setThreadRange] = useState<ThreadActivityRange>("any");
-  const activeSince = threadActivityRangeStart(query.startsWith(">") ? "any" : threadRange, now);
+  const [threadDirection, setThreadDirection] = useState<ThreadActivityDirection>("within");
+  const activeRange = query.startsWith(">") ? "any" : threadRange;
+  const activeWindow = useMemo(
+    () => threadActivityWindow(activeRange, threadDirection, now),
+    [activeRange, now, threadDirection],
+  );
   const [selection, setSelection] = useState<string | null>(null);
   const [visible, setVisible] = useState(true);
   const pendingAction = useRef<(() => void) | null>(null);
@@ -309,7 +316,7 @@ export function CommandPalette(props: {
   );
   const search = useThreadSearch(searchEnvironmentIds, query.startsWith(">") ? "" : query, {
     ...(environmentLabels === undefined ? {} : { environmentLabels }),
-    ...(activeSince === null ? {} : { updatedSince: activeSince }),
+    ...activeWindow,
   });
   // Without providers, so a provider status push leaves the palette alone.
   const serverConfigs = useAtomValue(environmentPresentations.serverConfigsAtom);
@@ -558,7 +565,7 @@ export function CommandPalette(props: {
         };
       });
     const threadItems: CommandPaletteItem[] = filterSearchableThreads(
-      threads.filter((thread) => isThreadActiveSince(thread, activeSince)),
+      threads.filter((thread) => isThreadActiveIn(thread, activeWindow)),
     ).map((thread) => {
       const project = projectByKey.get(scopedProjectKey(thread.environmentId, thread.projectId));
       const environment =
@@ -596,10 +603,10 @@ export function CommandPalette(props: {
         (left.threadSearch ? threadRecentUse(left.threadSearch) : 0),
     );
     // Only threads have an activity time, so a range lists nothing else.
-    return activeSince === null ? [...actions, ...projectItems, ...threadItems] : threadItems;
+    return activeWindow === null ? [...actions, ...projectItems, ...threadItems] : threadItems;
   }, [
     selectTab,
-    activeSince,
+    activeWindow,
     activeThread,
     activeThreadRef,
     boringSidebarEnabled,
@@ -639,7 +646,7 @@ export function CommandPalette(props: {
   const messageOrder = nextShownOrder(
     shownOrder,
     // Another range is another list, so rows of the last one do not hold their places.
-    `${activeSince ?? ""}:${search.query}`,
+    `${activeRange}:${threadDirection}:${search.query}`,
     rankedMessageKeys,
     PALETTE_MESSAGE_LIMIT,
     { locked: selection !== null || search.isSettled },
@@ -823,20 +830,37 @@ export function CommandPalette(props: {
                   />
                 </View>
                 {query.startsWith(">") ? null : (
-                  <SegmentedControl
-                    className="mt-2"
-                    options={THREAD_ACTIVITY_RANGES.map((range) => ({
-                      value: range.value,
-                      label: messages(range.label),
-                    }))}
-                    selected={threadRange}
-                    onSelect={(range) => {
-                      setThreadRange(range);
-                      setSelection(null);
-                      listRef.current?.scrollToOffset({ offset: 0, animated: false });
-                    }}
-                    size="compact"
-                  />
+                  <>
+                    {/* Dimmed while it changes nothing, but still pickable ahead of a period. */}
+                    <SegmentedControl
+                      className={cn("mt-2", threadRange === "any" && "opacity-60")}
+                      options={THREAD_ACTIVITY_DIRECTIONS.map((direction) => ({
+                        value: direction.value,
+                        label: messages(direction.label),
+                      }))}
+                      selected={threadDirection}
+                      onSelect={(direction) => {
+                        setThreadDirection(direction);
+                        setSelection(null);
+                        listRef.current?.scrollToOffset({ offset: 0, animated: false });
+                      }}
+                      size="compact"
+                    />
+                    <SegmentedControl
+                      className="mt-2"
+                      options={THREAD_ACTIVITY_RANGES.map((range) => ({
+                        value: range.value,
+                        label: messages(range.label),
+                      }))}
+                      selected={threadRange}
+                      onSelect={(range) => {
+                        setThreadRange(range);
+                        setSelection(null);
+                        listRef.current?.scrollToOffset({ offset: 0, animated: false });
+                      }}
+                      size="compact"
+                    />
+                  </>
                 )}
               </View>
               {/* oxlint-disable-next-line t3code/require-registered-list-scroll -- The palette is a modal with no navigation header to register with. */}
@@ -859,7 +883,7 @@ export function CommandPalette(props: {
                       ? gt`Searching…`
                       : search.failed
                         ? gt`Couldn't search messages`
-                        : activeSince !== null
+                        : activeWindow !== null
                           ? gt`No matching threads in this time range.`
                           : gt`No results`}
                   </Text>

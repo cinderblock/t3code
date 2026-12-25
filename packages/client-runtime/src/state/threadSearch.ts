@@ -1,10 +1,9 @@
 import {
   EnvironmentId,
   isListedThreadLineage,
-  OrchestrationSearchThreadsInput,
+  OrchestrationV2SearchThreadsInput,
   ProjectId,
   type OrchestrationThreadSearchMatch,
-  type OrchestrationV2SearchThreadsInput,
   type OrchestrationV2SearchThreadsResult,
   type OrchestrationV2ThreadFamily,
 } from "@t3tools/contracts";
@@ -28,33 +27,56 @@ import { threadSearchPullRequests } from "@t3tools/shared/threadPullRequests";
 import type { EnvironmentThreadShell } from "./models.ts";
 import { getThreadSortTimestamp, resolveThreadActivityTimestamp } from "./threadSort.ts";
 
-/** The command palettes' time filter: how recently a listed thread was active. */
-export type ThreadActivityRange = "any" | "day" | "week" | "month";
+/** The command palettes' time filter: threads active within a period, or not since it. */
+export type ThreadActivityRange = "day" | "week" | "month" | "any";
+export type ThreadActivityDirection = "within" | "olderThan";
+
+export const THREAD_ACTIVITY_DIRECTIONS = [
+  { value: "within", label: msg("Within") },
+  { value: "olderThan", label: msg("Older than") },
+] as const satisfies ReadonlyArray<{
+  readonly value: ThreadActivityDirection;
+  readonly label: string;
+}>;
 
 /** Narrowest to widest, the order the palettes show. */
 export const THREAD_ACTIVITY_RANGES = [
-  { value: "day", label: msg("Past day") },
-  { value: "week", label: msg("Past week") },
-  { value: "month", label: msg("Past month") },
+  { value: "day", label: msg("Day") },
+  { value: "week", label: msg("Week") },
+  { value: "month", label: msg("Month") },
   { value: "any", label: msg("Any time") },
 ] as const satisfies ReadonlyArray<{ readonly value: ThreadActivityRange; readonly label: string }>;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RANGE_MS = { day: DAY_MS, week: 7 * DAY_MS, month: 30 * DAY_MS } as const;
 
-/** Where a range starts, or null for any time. Pass a fixed `now`: the start keys the search. */
-export function threadActivityRangeStart(range: ThreadActivityRange, now: number): string | null {
-  return range === "any" ? null : DateTime.formatIso(DateTime.makeUnsafe(now - RANGE_MS[range]));
+/** The search scope a time filter stands for, with one end set. */
+export type ThreadActivityWindow =
+  | { readonly updatedSince: string }
+  | { readonly activeBefore: string };
+
+/** A filter's window, or null for any time. Pass a fixed `now`: the window keys the search. */
+export function threadActivityWindow(
+  range: ThreadActivityRange,
+  direction: ThreadActivityDirection,
+  now: number,
+): ThreadActivityWindow | null {
+  if (range === "any") return null;
+  const edge = DateTime.formatIso(DateTime.makeUnsafe(now - RANGE_MS[range]));
+  return direction === "within" ? { updatedSince: edge } : { activeBefore: edge };
 }
 
-/** Whether the activity time a thread row shows is at or after `since`. */
-export function isThreadActiveSince(
+/** Whether the activity time a thread row shows is inside `window`. */
+export function isThreadActiveIn(
   thread: Parameters<typeof resolveThreadActivityTimestamp>[0],
-  since: string | null,
+  window: ThreadActivityWindow | null,
 ): boolean {
-  if (since === null) return true;
+  if (window === null) return true;
   const activeAt = resolveThreadActivityTimestamp(thread);
-  return activeAt !== null && Date.parse(activeAt) >= Date.parse(since);
+  if (activeAt === null) return false;
+  return "updatedSince" in window
+    ? Date.parse(activeAt) >= Date.parse(window.updatedSince)
+    : Date.parse(activeAt) < Date.parse(window.activeBefore);
 }
 
 /**
@@ -240,8 +262,30 @@ export const ThreadSearchScope = Schema.Struct({
   titlesOnly: Schema.optionalKey(Schema.Boolean),
   /** Leaves out threads the server last updated before this. */
   updatedSince: Schema.optionalKey(Schema.String),
+  /** Leaves out threads active at or after this. */
+  activeBefore: Schema.optionalKey(Schema.String),
 });
 export type ThreadSearchScope = typeof ThreadSearchScope.Type;
+
+/** Whether an empty query still asks for the older settled threads in the scope's time range. */
+export function listsThreadsInRange(query: string, scope: ThreadSearchScope): boolean {
+  return query === "" && (scope.updatedSince !== undefined || scope.activeBefore !== undefined);
+}
+
+/**
+ * Whether a normalized query is worth sending. Messages need a word of three or more letters;
+ * older settled titles match from two, and a time range lists them without a query.
+ */
+export function canSearchThreads(
+  query: string,
+  scope: ThreadSearchScope,
+  anyOlderSettled: boolean,
+): boolean {
+  return (
+    (scope.titlesOnly !== true && messageSearchTokens(query).long.length > 0) ||
+    (anyOlderSettled && (query.length >= 2 || listsThreadsInRange(query, scope)))
+  );
+}
 
 export function groupProjectIdsByEnvironment(
   refs: ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly projectId: ProjectId }>,
@@ -266,10 +310,10 @@ export function groupProjectIdsByEnvironment(
 
 const ThreadSearchKey = Schema.fromJsonString(
   Schema.Union([
-    Schema.Tuple([Schema.Array(EnvironmentId), OrchestrationSearchThreadsInput.fields.query]),
+    Schema.Tuple([Schema.Array(EnvironmentId), OrchestrationV2SearchThreadsInput.fields.query]),
     Schema.Tuple([
       Schema.Array(EnvironmentId),
-      OrchestrationSearchThreadsInput.fields.query,
+      OrchestrationV2SearchThreadsInput.fields.query,
       ThreadSearchScope,
     ]),
   ]),
@@ -342,6 +386,7 @@ export function createThreadSearchResultsAtomFamily<E>(options: {
             query,
             ...(envProjectIds === undefined ? {} : { projectIds: envProjectIds }),
             ...(scope.updatedSince === undefined ? {} : { updatedSince: scope.updatedSince }),
+            ...(scope.activeBefore === undefined ? {} : { activeBefore: scope.activeBefore }),
             ...(before === null
               ? {}
               : {
