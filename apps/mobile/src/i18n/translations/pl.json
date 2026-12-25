@@ -1016,6 +1016,7 @@
   "4e5476e3ca5fb3ab": ["Nowy wątek · ", ["environment"]],
   "02158996aa76f7f1": "Szukanie…",
   "df1e5baf4cfc5d73": "Nie udało się przeszukać wiadomości",
+  "d3cd458da3cbbe01": "Brak pasujących wątków w tym okresie.",
   "12f9d264060c664a": "In messages",
   "97d101d919c70e1e": "Searching messages…",
   "6e8122bde65de7f1": "Szukaj poleceń, projektów i wątków…",
@@ -9029,6 +9030,10 @@
   "983f531acc51c3c2": "Dlaczego pojawiło się to pytanie?",
   "2f74dfe54d8347e3": "Pełny dostęp pomija zatwierdzenia, ale reguła pytania we własnych ustawieniach agenta pasuje do tej akcji, więc nadal pyta. Usuń lub zawęź tę regułę, aby zatrzymać te monity.",
   "ec72bcb7a2beb08b": "Pełny dostęp pomija zatwierdzenia, ale agent nadal zatrzymuje się na kilka własnych sprawdzeń bezpieczeństwa, których żadne ustawienie nie może pominąć, np. usunięcie, którego ścieżki nie może zweryfikować. T3 Code nie może ich wyłączyć, więc sprawdź żądanie i zatwierdź je, jeśli tego oczekujesz.",
+  "700f43c9c88215ac": "Dowolny czas",
+  "4f43eaa80a159d43": "Ostatni dzień",
+  "ca0b72c59161a994": "Ostatni tydzień",
+  "4ceacfbd750ec6e9": "Ostatni miesiąc",
   "1c7d050a23500052": [
     [
       "count",

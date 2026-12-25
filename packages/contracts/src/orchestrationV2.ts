@@ -4861,6 +4861,11 @@ export const OrchestrationV2SearchThreadsInput = Schema.Struct({
   environmentLabel: Schema.optionalKey(Schema.String),
   /** Skips message search, for pickers that match titles only. */
   titlesOnly: Schema.optionalKey(Schema.Boolean),
+  /**
+   * Leaves out threads last updated before this. Any thread write counts as an update, so clients
+   * still filter by the time they show; this keeps old threads from using up the result limit.
+   */
+  updatedSince: Schema.optionalKey(IsoDateTime),
 });
 export type OrchestrationV2SearchThreadsInput = typeof OrchestrationV2SearchThreadsInput.Type;
 

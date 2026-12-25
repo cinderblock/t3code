@@ -3722,6 +3722,10 @@
   "983f531acc51c3c2": "Varför får jag den här frågan?",
   "2f74dfe54d8347e3": "Full åtkomst hoppar över godkännanden, men en fråga-regel i agentens egna inställningar matchar den här åtgärden, så den frågar ändå. Ta bort eller begränsa regeln för att slippa de här frågorna.",
   "ec72bcb7a2beb08b": "Full åtkomst hoppar över godkännanden, men agenten stannar ändå för några egna säkerhetskontroller som ingen inställning kan hoppa över, till exempel en radering vars sökväg den inte kan verifiera. T3 Code kan inte stänga av dem, så kontrollera begäran och godkänn den om den är vad du väntar dig.",
+  "700f43c9c88215ac": "När som helst",
+  "4f43eaa80a159d43": "Senaste dagen",
+  "ca0b72c59161a994": "Senaste veckan",
+  "4ceacfbd750ec6e9": "Senaste månaden",
   "1c7d050a23500052": [
     [
       "count",
@@ -6809,6 +6813,7 @@
   "769c0da063acca07": "Tryck på Enter för att skapa den här mappen och lägga till den som ett projekt.",
   "265b5694c307f960": "Söker i trådmeddelanden…",
   "e51036642a853dac": "Kunde inte söka i trådmeddelanden.",
+  "d3cd458da3cbbe01": "Inga matchande trådar under den här perioden.",
   "1fe6afb5ec4534b7": "Konfiguration krävs",
   "f94fbc833a41a38e": [
     "Ny tråd i",
@@ -6860,6 +6865,7 @@
   "26561a1523aa23d3": "Ändra utseende",
   "5e351fc3c9f2c301": "Växla temaredigerare",
   "02c340f8d0bb7649": "Aktuellt",
+  "6f7afa24cd7fc7c1": "Trådaktivitet",
   "2f385da7651ca4b1": ["Behörigheter: ", ["label"]],
   "f0d4573b2e03e2a7": "Behörigheter",
   "6443f220f6574402": ["Förhandsvisa ", ["path"]],

@@ -1,9 +1,12 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { findForMessageMatch, openThreadFindOnQuery } from "./chat/threadFindStore";
 import {
+  isThreadActiveSince,
   nextShownOrder,
+  threadActivityRangeStart,
   type EnvironmentThreadSearchMatch,
   type ShownOrder,
+  type ThreadActivityRange,
 } from "@t3tools/client-runtime/state/thread-search";
 import {
   foldSearchQuery,
@@ -113,7 +116,7 @@ function PaletteThreadPullRequestNumber({ thread }: { thread: SidebarThreadSumma
   );
 }
 
-function useConnectedThreadSearch(query: string) {
+function useConnectedThreadSearch(query: string, activeSince: string | null) {
   const { environments } = useEnvironments();
   const { projectEnvironmentLocationById } = useEnvironmentLookups();
   const environmentIds: ReadonlyArray<EnvironmentId> = environments
@@ -129,11 +132,10 @@ function useConnectedThreadSearch(query: string) {
           }),
         )
       : undefined;
-  return useThreadSearch(
-    environmentIds,
-    query,
-    environmentLabels === undefined ? {} : { environmentLabels },
-  );
+  return useThreadSearch(environmentIds, query, {
+    ...(environmentLabels === undefined ? {} : { environmentLabels }),
+    ...(activeSince === null ? {} : { updatedSince: activeSince }),
+  });
 }
 
 type PaletteActiveThread = {
@@ -142,17 +144,19 @@ type PaletteActiveThread = {
 };
 
 /**
- * Every visible thread as a palette item. Its own hook, so the rows are cached on the
+ * Every visible thread active since `activeSince` as a palette item. Its own hook, so the rows are cached on the
  * threads alone and keep their identity while the query changes.
  */
 function useThreadActionItems(input: {
   readonly activeThread: PaletteActiveThread | null;
+  readonly activeSince: string | null;
   readonly runThread: (thread: SidebarThreadSummary) => Promise<void>;
 }) {
-  const { activeThread, runThread } = input;
+  const { activeThread, activeSince, runThread } = input;
   const messages = useMessages();
   const gt = useGT();
-  const threads = usePaletteThreadShells();
+  const allThreads = usePaletteThreadShells();
+  const threads = allThreads.filter((thread) => isThreadActiveSince(thread, activeSince));
   const { projectEnvironmentLocationById } = useEnvironmentLookups();
   const providerEntryByEnvironmentAndInstanceId = useAtomValue(
     providerEntryByEnvironmentAndInstanceIdAtom,
@@ -215,21 +219,28 @@ function useThreadActionItems(input: {
 }
 
 /**
- * Every visible thread as a palette item, plus, for a non-empty
+ * Every visible thread in `activityRange` as a palette item, plus, for a non-empty
  * `threadSearchQuery`, the threads whose messages match, best first.
  */
 export function useCommandPaletteThreadItems(input: {
   readonly activeThread: PaletteActiveThread | null;
   readonly threadSearchQuery: string;
+  readonly activityRange: ThreadActivityRange;
   readonly hasInteractedWithResults?: boolean;
 }) {
-  const { activeThread, threadSearchQuery, hasInteractedWithResults = false } = input;
+  const {
+    activeThread,
+    threadSearchQuery,
+    activityRange,
+    hasInteractedWithResults = false,
+  } = input;
   const messages = useMessages();
   const navigate = useNavigate();
-  const messageSearch = useConnectedThreadSearch(threadSearchQuery);
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   // Ranking is relative to when the palette opened, so rows do not reorder as time passes.
   const [now] = useState(() => Date.now());
+  const activeSince = threadActivityRangeStart(activityRange, now);
+  const messageSearch = useConnectedThreadSearch(threadSearchQuery, activeSince);
   // Rows already shown keep their places when a slower environment answers.
   const [shownOrder, setShownOrder] = useState<ShownOrder | null>(null);
   // Reads the query when picked, so the rows need not be rebuilt on every keystroke.
@@ -265,7 +276,7 @@ export function useCommandPaletteThreadItems(input: {
       params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
     });
   });
-  const threadItems = useThreadActionItems({ activeThread, runThread });
+  const threadItems = useThreadActionItems({ activeThread, activeSince, runThread });
 
   const itemByValue = new Map(threadItems.map((item) => [item.value, item]));
   const itemForMatch = (match: EnvironmentThreadSearchMatch) =>
@@ -308,7 +319,8 @@ export function useCommandPaletteThreadItems(input: {
 
   const order = nextShownOrder(
     shownOrder,
-    messageSearch.query,
+    // Another range is another list, so rows of the last one do not hold their places.
+    `${activityRange}:${messageSearch.query}`,
     rankedMessageItems.map((item) => item.value),
     PALETTE_MESSAGE_LIMIT,
     { locked: hasInteractedWithResults || messageSearch.isSettled },

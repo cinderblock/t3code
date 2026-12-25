@@ -929,6 +929,7 @@
   "4e5476e3ca5fb3ab": ["New thread · ", ["environment"]],
   "02158996aa76f7f1": "Searching…",
   "df1e5baf4cfc5d73": "Couldn't search messages",
+  "d3cd458da3cbbe01": "No matching threads in this time range.",
   "12f9d264060c664a": "In messages",
   "97d101d919c70e1e": "Searching messages…",
   "6e8122bde65de7f1": "Search commands, projects, and threads…",
@@ -8120,6 +8121,10 @@
   "983f531acc51c3c2": "Why am I being asked this?",
   "2f74dfe54d8347e3": "Full access skips approvals, but an ask rule in the agent's own settings matches this action, so it still asks. Remove or narrow that rule to stop these prompts.",
   "ec72bcb7a2beb08b": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. T3 Code can't turn these off, so check the request and approve it if it's what you expect.",
+  "700f43c9c88215ac": "Any time",
+  "4f43eaa80a159d43": "Past day",
+  "ca0b72c59161a994": "Past week",
+  "4ceacfbd750ec6e9": "Past month",
   "1c7d050a23500052": [
     [
       "count",

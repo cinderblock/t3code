@@ -205,7 +205,7 @@ it.layer(layerTest)("ThreadSearch", (it) => {
         for (const beforeRowid of [undefined, 500]) {
           const plan = yield* sql<{
             readonly detail: string;
-          }>`EXPLAIN QUERY PLAN ${ThreadSearch.messageHitsQuery(sql, { match, cjkMatch, substrings: "[]", shortSpellings: "[]", hitLimit: 2000, projectIds: null, excludedThreadIds: "[]", ...(beforeRowid === undefined ? {} : { beforeRowid }) })}`;
+          }>`EXPLAIN QUERY PLAN ${ThreadSearch.messageHitsQuery(sql, { match, cjkMatch, substrings: "[]", shortSpellings: "[]", hitLimit: 2000, projectIds: null, excludedThreadIds: "[]", updatedSince: null, ...(beforeRowid === undefined ? {} : { beforeRowid }) })}`;
           assert.isFalse(
             plan.some((row) => row.detail.includes("TEMP B-TREE")),
             plan.map((row) => row.detail).join("\n"),
@@ -243,7 +243,7 @@ it.layer(layerTest)("ThreadSearch", (it) => {
       ] as const) {
         const plan = yield* sql<{
           readonly detail: string;
-        }>`EXPLAIN QUERY PLAN ${ThreadSearch.messageHitsQuery(sql, { match, cjkMatch, substrings: "[]", shortSpellings: "[]", hitLimit: 2000, projectIds: '["project"]', excludedThreadIds: "[]" })}`;
+        }>`EXPLAIN QUERY PLAN ${ThreadSearch.messageHitsQuery(sql, { match, cjkMatch, substrings: "[]", shortSpellings: "[]", hitLimit: 2000, projectIds: '["project"]', excludedThreadIds: "[]", updatedSince: null })}`;
         const details = plan.map((row) => row.detail);
         assert.isTrue(
           details.some((detail) =>
@@ -272,7 +272,7 @@ it.layer(layerTest)("ThreadSearch", (it) => {
       const sql = yield* SqlClient.SqlClient;
       const plan = yield* sql<{
         readonly detail: string;
-      }>`EXPLAIN QUERY PLAN ${ThreadSearch.messageHitsQuery(sql, { match: '"needle"', cjkMatch: null, substrings: "[]", shortSpellings: "[]", hitLimit: 2000, projectIds: null, excludedThreadIds: "[]" })}`;
+      }>`EXPLAIN QUERY PLAN ${ThreadSearch.messageHitsQuery(sql, { match: '"needle"', cjkMatch: null, substrings: "[]", shortSpellings: "[]", hitLimit: 2000, projectIds: null, excludedThreadIds: "[]", updatedSince: null })}`;
       assert.isTrue(
         plan.some((row) =>
           row.detail.includes("orchestration_v2_projection_threads_active_shell_idx"),
@@ -287,7 +287,7 @@ it.layer(layerTest)("ThreadSearch", (it) => {
         readonly p1: number;
         readonly p3: number;
         readonly p4: string | null;
-      }>`EXPLAIN ${ThreadSearch.olderSettledTitleCandidatesQuery(sql, { before: "2026-06-01T00:00:00.000Z", projectIds: null })}`;
+      }>`EXPLAIN ${ThreadSearch.olderSettledTitleCandidatesQuery(sql, { before: "2026-06-01T00:00:00.000Z", projectIds: null, updatedSince: null })}`;
       const seekIndex = olderSettled.findIndex((row) => row.opcode === "DeferredSeek");
       assert.isAtLeast(seekIndex, 0);
       const seek = olderSettled[seekIndex]!;
@@ -1045,7 +1045,7 @@ it.layer(layerTest)("ThreadSearch.searchThreadsWithOlderSettledRows", (it) => {
         projections.apply,
         { discard: true },
       );
-      const run = (request: { readonly titlesOnly?: boolean }) =>
+      const run = (request: { readonly titlesOnly?: boolean; readonly updatedSince?: string }) =>
         ThreadSearch.searchThreadsWithOlderSettledRows({
           request: { query: "plover", olderSettledBefore: DateTime.formatIso(at(30)), ...request },
           search: search.search,
@@ -1105,6 +1105,30 @@ it.layer(layerTest)("ThreadSearch.searchThreadsWithOlderSettledRows", (it) => {
         [recent],
       );
       assert.deepEqual((yield* searchMessages([])).matches, []);
+
+      // A time range drops older threads before the limit, so 50 stale matches cannot hide one.
+      const fresh = ThreadId.make("thread:plover-fresh");
+      yield* Effect.forEach(
+        [
+          thread(fresh, project, { title: "Plover nest", settledAt: at(10) }),
+          message(fresh, "plover-fresh", "assistant", "about plovers", { minute: 40 }),
+        ],
+        projections.apply,
+        { discard: true },
+      );
+      assert.notInclude(
+        (yield* searchMessages()).matches.map((match) => match.threadId),
+        fresh,
+      );
+      const ranged = yield* run({ updatedSince: DateTime.formatIso(at(20)) });
+      assert.deepEqual(
+        ranged.matches.map((match) => match.threadId),
+        [fresh],
+      );
+      assert.deepEqual(
+        ranged.threads?.map((row) => row.id),
+        [fresh],
+      );
     }),
   );
 });

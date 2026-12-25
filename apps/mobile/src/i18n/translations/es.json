@@ -938,6 +938,7 @@
   "4e5476e3ca5fb3ab": ["Nuevo hilo · ", ["environment"]],
   "02158996aa76f7f1": "Buscando…",
   "df1e5baf4cfc5d73": "No se pudo buscar en los mensajes",
+  "d3cd458da3cbbe01": "No hay hilos que coincidan en este periodo.",
   "12f9d264060c664a": "En mensajes",
   "97d101d919c70e1e": "Buscando mensajes…",
   "6e8122bde65de7f1": "Buscar comandos, proyectos e hilos…",
@@ -8271,6 +8272,10 @@
   "983f531acc51c3c2": "¿Por qué se me pregunta esto?",
   "2f74dfe54d8347e3": "El acceso completo omite las aprobaciones, pero una regla de preguntar en los ajustes del propio agente coincide con esta acción, así que sigue preguntando. Quita o restringe esa regla para dejar de ver estas solicitudes.",
   "ec72bcb7a2beb08b": "El acceso completo omite las aprobaciones, pero el agente sigue deteniéndose en algunas comprobaciones de seguridad propias que ningún ajuste puede omitir, como una eliminación cuya ruta no puede verificar. T3 Code no puede desactivarlas, así que revisa la solicitud y apruébala si es lo que esperas.",
+  "700f43c9c88215ac": "Cualquier fecha",
+  "4f43eaa80a159d43": "Último día",
+  "ca0b72c59161a994": "Última semana",
+  "4ceacfbd750ec6e9": "Último mes",
   "1c7d050a23500052": [
     [
       "count",

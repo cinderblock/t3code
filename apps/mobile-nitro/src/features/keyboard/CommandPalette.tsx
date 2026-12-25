@@ -12,10 +12,14 @@ import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   claimThreadOpen,
   filterSearchableThreads,
+  isThreadActiveSince,
   nextShownOrder,
+  THREAD_ACTIVITY_RANGES,
+  threadActivityRangeStart,
   threadSearchSubject,
   type EnvironmentThreadSearchMatch,
   type ShownOrder,
+  type ThreadActivityRange,
 } from "@t3tools/client-runtime/state/thread-search";
 import {
   type EnvironmentId,
@@ -81,6 +85,7 @@ import { launchingChatsAtom, withLaunchingThreads } from "../../state/threadOutb
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
+import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { useTheme } from "../../ui/theme.ts";
@@ -111,6 +116,7 @@ export const commandPaletteOpenAtom = Atom.make(false).pipe(
 
 const queryAtom = Atom.make("").pipe(Atom.keepAlive);
 const openedAtAtom = Atom.make(0).pipe(Atom.keepAlive);
+const threadRangeAtom = Atom.make<ThreadActivityRange>("any").pipe(Atom.keepAlive);
 const selectionAtom = Atom.make<string | null>(null).pipe(Atom.keepAlive);
 
 const ACTION_ICONS: Readonly<Record<string, string>> = {
@@ -302,6 +308,8 @@ function OpenCommandPaletteContent() {
   const bottomInset = useBottomInset();
   const query = useAtomValue(queryAtom);
   const now = useAtomValue(openedAtAtom);
+  const threadRange = useAtomValue(threadRangeAtom);
+  const activeSince = threadActivityRangeStart(query.startsWith(">") ? "any" : threadRange, now);
   const activeRoute = useAtomValue(activeNavigationRouteAtom);
   const presentations = [...useAtomValue(environmentPresentations.presentationsAtom).values()];
   const projects = useAtomValue(environmentProjects.projectsAtom);
@@ -355,11 +363,10 @@ function OpenCommandPaletteContent() {
     [labelByEnvironmentId, presentations.length, searchEnvironmentIds],
   );
 
-  const search = useThreadSearch(
-    searchEnvironmentIds,
-    query.startsWith(">") ? "" : query,
-    environmentLabels ? { environmentLabels } : {},
-  );
+  const search = useThreadSearch(searchEnvironmentIds, query.startsWith(">") ? "" : query, {
+    ...(environmentLabels === undefined ? {} : { environmentLabels }),
+    ...(activeSince === null ? {} : { updatedSince: activeSince }),
+  });
 
   const draftEnvironmentId = activeRoute.name === "NewChat" ? (draft?.environmentId ?? null) : null;
   const triageEnvironmentId = pickTriageEnvironment({
@@ -621,7 +628,9 @@ function OpenCommandPaletteContent() {
         };
       });
 
-    const threadItems: CommandPaletteItem[] = filterSearchableThreads(threads).map((thread) => {
+    const threadItems: CommandPaletteItem[] = filterSearchableThreads(
+      threads.filter((thread) => isThreadActiveSince(thread, activeSince)),
+    ).map((thread) => {
       const project = projectByKey.get(scopedKey(thread.environmentId, thread.projectId));
       const environment =
         labelByEnvironmentId.get(thread.environmentId) ?? String(thread.environmentId);
@@ -657,8 +666,10 @@ function OpenCommandPaletteContent() {
         (right.threadSearch ? threadRecentUse(right.threadSearch) : 0) -
         (left.threadSearch ? threadRecentUse(left.threadSearch) : 0),
     );
-    return [...actions, ...projectItems, ...threadItems];
+    // Only threads have an activity time, so a range lists nothing else.
+    return activeSince === null ? [...actions, ...projectItems, ...threadItems] : threadItems;
   }, [
+    activeSince,
     activeThread,
     activeThreadRef,
     boringSidebarEnabled,
@@ -692,7 +703,8 @@ function OpenCommandPaletteContent() {
   const [shownOrder, setShownOrder] = useState<ShownOrder | null>(null);
   const messageOrder = nextShownOrder(
     shownOrder,
-    search.query,
+    // Another range is another list, so rows of the last one do not hold their places.
+    `${activeSince ?? ""}:${search.query}`,
     rankedMessageKeys,
     PALETTE_MESSAGE_LIMIT,
     { locked: selection !== null || search.isSettled },
@@ -827,7 +839,9 @@ function OpenCommandPaletteContent() {
             ? m(msg("Searching…"))
             : search.failed
               ? m(msg("Couldn't search messages"))
-              : m(msg("No results")),
+              : activeSince !== null
+                ? m(msg("No matching threads in this time range."))
+                : m(msg("No results")),
           footer: false,
         },
       });
@@ -866,7 +880,16 @@ function OpenCommandPaletteContent() {
       }
     }
     return rows;
-  }, [contentMatchByKey, m, query, results, search.failed, search.isPending, selectedIndex]);
+  }, [
+    activeSince,
+    contentMatchByKey,
+    m,
+    query,
+    results,
+    search.failed,
+    search.isPending,
+    selectedIndex,
+  ]);
 
   useEffect(() => {
     dataSource.replaceData(listItems);
@@ -908,6 +931,22 @@ function OpenCommandPaletteContent() {
             layout={{ flex: 1, height: 34 }}
           />
         </View>
+        {query.startsWith(">") ? null : (
+          <View layout={{ paddingLeft: 20, paddingRight: 20, paddingBottom: 10 }}>
+            <SegmentedControl
+              options={THREAD_ACTIVITY_RANGES.map((range) => ({
+                value: range.value,
+                label: m(range.label),
+              }))}
+              selected={threadRange}
+              onSelect={(range) => {
+                appAtomRegistry.set(threadRangeAtom, range);
+                appAtomRegistry.set(selectionAtom, null);
+              }}
+              compact
+            />
+          </View>
+        )}
         <List
           dataSource={dataSource}
           renderers={renderers}
@@ -965,6 +1004,7 @@ export function handleCommandPaletteKey(command: HardwareKeyboardCommand): boole
 export function openCommandPalette(): void {
   if (appAtomRegistry.get(commandPaletteOpenAtom)) return;
   appAtomRegistry.set(queryAtom, "");
+  appAtomRegistry.set(threadRangeAtom, "any");
   appAtomRegistry.set(selectionAtom, null);
   appAtomRegistry.set(openedAtAtom, Date.now());
   appAtomRegistry.set(commandPaletteOpenAtom, true);

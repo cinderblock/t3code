@@ -3788,6 +3788,10 @@
   "983f531acc51c3c2": "Warum werde ich das gefragt?",
   "2f74dfe54d8347e3": "Vollzugriff überspringt Genehmigungen, aber eine Nachfrageregel in den Einstellungen des Agenten trifft auf diese Aktion zu, daher fragt er trotzdem. Entferne diese Regel oder schränke sie ein, um diese Nachfragen zu beenden.",
   "ec72bcb7a2beb08b": "Vollzugriff überspringt Genehmigungen, aber der Agent hält trotzdem für einige eigene Sicherheitsprüfungen an, die keine Einstellung überspringen kann, etwa beim Löschen eines Pfads, den er nicht prüfen kann. T3 Code kann diese nicht abschalten. Prüfe also die Anfrage und genehmige sie, wenn sie deinen Erwartungen entspricht.",
+  "700f43c9c88215ac": "Beliebige Zeit",
+  "4f43eaa80a159d43": "Letzter Tag",
+  "ca0b72c59161a994": "Letzte Woche",
+  "4ceacfbd750ec6e9": "Letzter Monat",
   "1c7d050a23500052": [
     [
       "count",
@@ -6939,6 +6943,7 @@
   "769c0da063acca07": "Drücke Enter, um diesen Ordner zu erstellen und als Projekt hinzuzufügen.",
   "265b5694c307f960": "Thread-Nachrichten werden durchsucht…",
   "e51036642a853dac": "Thread-Nachrichten konnten nicht durchsucht werden.",
+  "d3cd458da3cbbe01": "Keine passenden Threads in diesem Zeitraum.",
   "1fe6afb5ec4534b7": "Einrichtung erforderlich",
   "f94fbc833a41a38e": [
     "Neuer Thread in",
@@ -6990,6 +6995,7 @@
   "26561a1523aa23d3": "Darstellung ändern",
   "5e351fc3c9f2c301": "Design-Editor umschalten",
   "02c340f8d0bb7649": "Aktuell",
+  "6f7afa24cd7fc7c1": "Thread-Aktivität",
   "2f385da7651ca4b1": ["Berechtigungen: ", ["label"]],
   "f0d4573b2e03e2a7": "Berechtigungen",
   "6443f220f6574402": ["Vorschau von ", ["path"]],

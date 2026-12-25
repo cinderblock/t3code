@@ -3753,6 +3753,10 @@
   "983f531acc51c3c2": "Por que estou recebendo esta pergunta?",
   "2f74dfe54d8347e3": "O acesso total ignora as aprovações, mas uma regra de pergunta nas configurações do próprio agente corresponde a esta ação, então ele ainda pergunta. Remova ou restrinja essa regra para parar esses pedidos.",
   "ec72bcb7a2beb08b": "O acesso total ignora as aprovações, mas o agente ainda para em algumas verificações de segurança próprias que nenhuma configuração ignora, como uma exclusão cujo caminho ele não consegue verificar. O T3 Code não consegue desativá-las, então confira a solicitação e aprove se for o que você espera.",
+  "700f43c9c88215ac": "Qualquer data",
+  "4f43eaa80a159d43": "Último dia",
+  "ca0b72c59161a994": "Última semana",
+  "4ceacfbd750ec6e9": "Último mês",
   "1c7d050a23500052": [
     [
       "count",
@@ -6872,6 +6876,7 @@
   "769c0da063acca07": "Pressione Enter para criar esta pasta e adicioná-la como projeto.",
   "265b5694c307f960": "Pesquisando nas mensagens das threads…",
   "e51036642a853dac": "Não foi possível pesquisar nas mensagens das threads.",
+  "d3cd458da3cbbe01": "Nenhuma thread correspondente neste período.",
   "1fe6afb5ec4534b7": "Configuração necessária",
   "f94fbc833a41a38e": [
     "Nova thread em",
@@ -6923,6 +6928,7 @@
   "26561a1523aa23d3": "Mudar aparência",
   "5e351fc3c9f2c301": "Alternar editor de temas",
   "02c340f8d0bb7649": "Atual",
+  "6f7afa24cd7fc7c1": "Atividade da thread",
   "2f385da7651ca4b1": ["Permissões: ", ["label"]],
   "f0d4573b2e03e2a7": "Permissões",
   "6443f220f6574402": ["Pré-visualizar ", ["path"]],

@@ -9,9 +9,11 @@ import {
   type OrchestrationV2ThreadFamily,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { msg } from "gt-i18n";
 import { AsyncResult, Atom } from "effect/reactivity";
 import {
   foldSearchQuery,
@@ -24,7 +26,35 @@ import { foldLatinDiacritics } from "@t3tools/shared/path";
 import { threadSearchPullRequests } from "@t3tools/shared/threadPullRequests";
 
 import type { EnvironmentThreadShell } from "./models.ts";
-import { getThreadSortTimestamp } from "./threadSort.ts";
+import { getThreadSortTimestamp, resolveThreadActivityTimestamp } from "./threadSort.ts";
+
+/** The command palettes' time filter: how recently a listed thread was active. */
+export type ThreadActivityRange = "any" | "day" | "week" | "month";
+
+export const THREAD_ACTIVITY_RANGES = [
+  { value: "any", label: msg("Any time") },
+  { value: "day", label: msg("Past day") },
+  { value: "week", label: msg("Past week") },
+  { value: "month", label: msg("Past month") },
+] as const satisfies ReadonlyArray<{ readonly value: ThreadActivityRange; readonly label: string }>;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const RANGE_MS = { day: DAY_MS, week: 7 * DAY_MS, month: 30 * DAY_MS } as const;
+
+/** Where a range starts, or null for any time. Pass a fixed `now`: the start keys the search. */
+export function threadActivityRangeStart(range: ThreadActivityRange, now: number): string | null {
+  return range === "any" ? null : DateTime.formatIso(DateTime.makeUnsafe(now - RANGE_MS[range]));
+}
+
+/** Whether the activity time a thread row shows is at or after `since`. */
+export function isThreadActiveSince(
+  thread: Parameters<typeof resolveThreadActivityTimestamp>[0],
+  since: string | null,
+): boolean {
+  if (since === null) return true;
+  const activeAt = resolveThreadActivityTimestamp(thread);
+  return activeAt !== null && Date.parse(activeAt) >= Date.parse(since);
+}
 
 /**
  * This client's own thread opens. Recents and palette ranking read them before the server echo
@@ -207,6 +237,8 @@ export const ThreadSearchScope = Schema.Struct({
   ),
   environmentLabels: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   titlesOnly: Schema.optionalKey(Schema.Boolean),
+  /** Leaves out threads the server last updated before this. */
+  updatedSince: Schema.optionalKey(Schema.String),
 });
 export type ThreadSearchScope = typeof ThreadSearchScope.Type;
 
@@ -308,6 +340,7 @@ export function createThreadSearchResultsAtomFamily<E>(options: {
           options.getSearchAtom(environmentId, {
             query,
             ...(envProjectIds === undefined ? {} : { projectIds: envProjectIds }),
+            ...(scope.updatedSince === undefined ? {} : { updatedSince: scope.updatedSince }),
             ...(before === null
               ? {}
               : {

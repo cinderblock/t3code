@@ -106,6 +106,7 @@ const SearchRequest = Schema.Struct({
   projectIds: Schema.NullOr(TokenList),
   /** Threads the caller already lists, left out before the hit limit. */
   excludedThreadIds: TokenList,
+  updatedSince: Schema.NullOr(Schema.String),
 });
 const SearchRow = Schema.Struct({
   messageId: MessageId,
@@ -212,7 +213,7 @@ function buildMessageSearch(
   query: string,
   hasIndex: boolean,
   hasCjkIndex: boolean,
-): Omit<typeof SearchRequest.Type, "projectIds" | "excludedThreadIds"> | null {
+): Omit<typeof SearchRequest.Type, "projectIds" | "excludedThreadIds" | "updatedSince"> | null {
   const { long, short, words, exact } = messageSearchTokens(query);
   if (long.length === 0) return null;
   const quoted = (tokens: ReadonlyArray<string>) =>
@@ -407,7 +408,15 @@ export function buildSearchSnippet(text: string, matchStart: number): string {
 // JSON array, in decodeOlderSettledFields order, so each row's payload is parsed once.
 export const olderSettledTitleCandidatesQuery = (
   sql: SqlClient.SqlClient,
-  { before, projectIds }: { readonly before: string; readonly projectIds: string | null },
+  {
+    before,
+    projectIds,
+    updatedSince,
+  }: {
+    readonly before: string;
+    readonly projectIds: string | null;
+    readonly updatedSince: string | null;
+  },
 ) => sql`
   SELECT
     threads.thread_id AS id,
@@ -424,6 +433,7 @@ export const olderSettledTitleCandidatesQuery = (
     AND (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.settledAt') END) < ${before}
     AND ${searchableThreadCondition(sql, "threads")}
     AND projects.deleted_at IS NULL
+    ${updatedSince === null ? sql`` : sql`AND threads.updated_at >= ${updatedSince}`}
     ${projectIds === null ? sql`` : sql`AND threads.project_id IN (SELECT value FROM json_each(${projectIds}))`}
 `;
 
@@ -441,6 +451,7 @@ export const messageHitsQuery = (
     hitLimit,
     projectIds,
     excludedThreadIds,
+    updatedSince,
   }: typeof SearchRequest.Encoded,
 ) => {
   const index = sql.literal(
@@ -472,6 +483,7 @@ export const messageHitsQuery = (
       ON projects.project_id = threads.project_id
     WHERE ${searchableThreadCondition(sql, "threads")}
       AND projects.deleted_at IS NULL
+      ${updatedSince === null ? sql`` : sql`AND threads.updated_at >= ${updatedSince}`}
       ${projectIds === null ? sql`` : sql`AND threads.project_id IN (SELECT value FROM json_each(${projectIds}))`}
       AND threads.thread_id NOT IN (SELECT value FROM json_each(${excludedThreadIds}))
   `;
@@ -643,7 +655,7 @@ export class ThreadSearch extends Context.Service<
     /** Message text matches, for clients that rank their own thread list. */
     readonly search: (
       input: OrchestrationSearchThreadsInput &
-        Pick<OrchestrationV2SearchThreadsInput, "projectIds">,
+        Pick<OrchestrationV2SearchThreadsInput, "projectIds" | "updatedSince">,
     ) => Effect.Effect<OrchestrationSearchThreadsResult, ThreadSearchError>;
     /**
      * Title, branch, pull request, and project matches ranked as the command
@@ -663,6 +675,8 @@ export class ThreadSearch extends Context.Service<
       readonly projectIds?: ReadonlyArray<ProjectId> | undefined;
       /** The caller's name for this environment, which its palette also matches. */
       readonly environmentLabel?: string | undefined;
+      readonly updatedSince?: string | undefined;
+      /** Message hits, already limited to `updatedSince`. */
       readonly messageThreadIds: ReadonlyArray<ThreadId>;
     }) => Effect.Effect<ReadonlyArray<ThreadId>, ThreadSearchError>;
   }
@@ -892,6 +906,7 @@ export const make = Effect.gen(function* () {
     Request: Schema.Struct({
       before: Schema.String,
       projectIds: Schema.NullOr(TokenList),
+      updatedSince: Schema.NullOr(Schema.String),
     }),
     Result: OlderSettledTitleRow,
     execute: (request) => olderSettledTitleCandidatesQuery(sql, request),
@@ -933,6 +948,7 @@ export const make = Effect.gen(function* () {
   const searchMessages = Effect.fn("ThreadSearch.search")(function* (
     input: OrchestrationSearchThreadsInput & {
       readonly projectIds: ReadonlyArray<ProjectId> | null;
+      readonly updatedSince?: string | undefined;
       /** Threads the caller already lists, which must not use up the limit. */
       readonly excludedThreadIds?: ReadonlySet<ThreadId>;
       /** Off for an agent's search, which has no use for the user's picks. */
@@ -967,6 +983,7 @@ export const make = Effect.gen(function* () {
           ...messageSearch,
           projectIds: input.projectIds,
           excludedThreadIds: [...(input.excludedThreadIds ?? [])],
+          updatedSince: input.updatedSince ?? null,
         });
       }),
     );
@@ -1217,6 +1234,7 @@ export const make = Effect.gen(function* () {
     readonly before: string;
     readonly projectIds: ReadonlyArray<ProjectId> | undefined;
     readonly environmentLabel: string | null;
+    readonly updatedSince: string | undefined;
     readonly subjects: ReadonlyArray<OlderSettledSubject>;
   } | null = null;
   const olderSettledSubject = (
@@ -1270,13 +1288,17 @@ export const make = Effect.gen(function* () {
 
   const searchOlderSettled: ThreadSearch["Service"]["searchOlderSettled"] = Effect.fn(
     "ThreadSearch.searchOlderSettled",
-  )(function* ({ query, before, projectIds, environmentLabel, messageThreadIds }) {
+  )(function* ({ query, before, projectIds, environmentLabel, updatedSince, messageThreadIds }) {
     const normalizedQuery = foldSearchQuery(query);
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     const label = environmentLabel ?? null;
     const found = yield* read(
       Effect.gen(function* () {
-        const readRows = olderSettledTitleCandidates({ before, projectIds: projectIds ?? null });
+        const readRows = olderSettledTitleCandidates({
+          before,
+          projectIds: projectIds ?? null,
+          updatedSince: updatedSince ?? null,
+        });
         const [connection, depth] = Option.getOrThrow(
           yield* Effect.serviceOption(sql.transactionService),
         );
@@ -1294,7 +1316,8 @@ export const make = Effect.gen(function* () {
           cached.writes === version.writes &&
           cached.before === before &&
           sameScope(cached.projectIds, projectIds) &&
-          cached.environmentLabel === label
+          cached.environmentLabel === label &&
+          cached.updatedSince === updatedSince
         ) {
           return { subjects: cached.subjects };
         }
@@ -1322,6 +1345,7 @@ export const make = Effect.gen(function* () {
                 before,
                 projectIds: projectIds && [...projectIds],
                 environmentLabel: label,
+                updatedSince,
                 subjects: candidates,
               }
             : null;
@@ -1386,6 +1410,7 @@ export const searchThreadsWithOlderSettledRows = Effect.fn(
     before: olderSettledBefore,
     projectIds: request.projectIds,
     environmentLabel,
+    updatedSince: request.updatedSince,
     messageThreadIds: messages.matches.map((match) => match.threadId),
   });
   const older = yield* loadOlderSettledThreadsPage({

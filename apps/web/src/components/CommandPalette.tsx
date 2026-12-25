@@ -279,6 +279,8 @@ import {
   CommandPaletteThreadQueryContext,
   useCommandPaletteThreadItems,
 } from "./CommandPaletteThreadItems";
+import { CommandPaletteThreadRange } from "./CommandPaletteThreadRange";
+import type { ThreadActivityRange } from "@t3tools/client-runtime/state/thread-search";
 import { useCommandPaletteSettingsItems } from "./CommandPaletteSettingsItems";
 import { useCommandPaletteThemeItems } from "./CommandPaletteThemeItems";
 import {
@@ -676,6 +678,12 @@ function OpenCommandPaletteDialog(props: {
   });
   const currentView = viewStack.at(-1)?.view ?? null;
   const threadSearchQuery = currentView === null && !isActionsOnly ? deferredQuery : "";
+  // Starts at any time on each open, so a forgotten range never hides threads.
+  const [pickedThreadRange, setPickedThreadRange] = useState<ThreadActivityRange>("any");
+  const isLinkedThreadSearch =
+    linkedThreadSearch?.linkedThreads !== undefined && deferredQuery === linkedThreadSearch.query;
+  const canFilterThreads = currentView === null && !isActionsOnly && !isLinkedThreadSearch;
+  const threadRange = canFilterThreads ? pickedThreadRange : "any";
   const [previousThreadSearchQuery, setPreviousThreadSearchQuery] = useState(threadSearchQuery);
   if (previousThreadSearchQuery !== threadSearchQuery) {
     setPreviousThreadSearchQuery(threadSearchQuery);
@@ -1202,6 +1210,7 @@ function OpenCommandPaletteDialog(props: {
   } = useCommandPaletteThreadItems({
     activeThread: activeThread ?? null,
     threadSearchQuery,
+    activityRange: threadRange,
     hasInteractedWithResults:
       threadSearchQuery.length > 0 && interactedSearchQuery === threadSearchQuery,
   });
@@ -1217,7 +1226,7 @@ function OpenCommandPaletteDialog(props: {
         (right.threadSearch ? threadRecentUse(right.threadSearch) : 0) -
         (left.threadSearch ? threadRecentUse(left.threadSearch) : 0),
     )
-    .slice(0, RECENT_THREAD_LIMIT);
+    .slice(0, threadRange === "any" ? RECENT_THREAD_LIMIT : undefined);
 
   const pushPaletteView = useStableCallback((view: CommandPaletteView): void => {
     viewGeneration.current += 1;
@@ -2314,7 +2323,12 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  const rootGroups = buildRootGroups({ actionItems, recentThreadItems }, messages);
+  // Only threads have an activity time, so a range lists nothing else.
+  const listsOnlyThreads = threadRange !== "any";
+  const rootGroups = buildRootGroups(
+    { actionItems: listsOnlyThreads ? [] : actionItems, recentThreadItems },
+    messages,
+  );
   const sourceSelectionViewValue =
     addProjectEnvironmentId === null ? null : `sources:${addProjectEnvironmentId}`;
   const activeGroups =
@@ -2346,8 +2360,6 @@ function OpenCommandPaletteDialog(props: {
                   ? changeAppearanceItem.groups
                   : (currentView?.groups ?? rootGroups);
 
-  const isLinkedThreadSearch =
-    linkedThreadSearch?.linkedThreads !== undefined && deferredQuery === linkedThreadSearch.query;
   const searchedGroups = filterCommandPaletteGroups(
     {
       activeGroups,
@@ -2357,12 +2369,14 @@ function OpenCommandPaletteDialog(props: {
         ? {
             allOptions: {
               rootGroups,
-              nestedItems: buildNestedSearchItems(actionItems, deferredQuery),
+              nestedItems: listsOnlyThreads
+                ? []
+                : buildNestedSearchItems(actionItems, deferredQuery),
             },
           }
         : {}),
-      projectSearchItems: projectSearchItems,
-      settingsSearchItems,
+      projectSearchItems: listsOnlyThreads ? [] : projectSearchItems,
+      settingsSearchItems: listsOnlyThreads ? [] : settingsSearchItems,
       threadSearchItems:
         isLinkedThreadSearch && linkedThreadSearch?.linkedThreads
           ? buildLinkedThreadActionItems(
@@ -3784,6 +3798,18 @@ function OpenCommandPaletteDialog(props: {
       autoHighlight={autoHighlightsFirstRow ? "always" : false}
       footerActionLabel={footerActionLabel}
       footerTrailing={footerTrailing}
+      filters={
+        canFilterThreads && paletteMode === "root" && workspaceFolder === null ? (
+          <CommandPaletteThreadRange
+            range={pickedThreadRange}
+            onRangeChange={(range) => {
+              setPickedThreadRange(range);
+              setInteractedSearchQuery(null);
+              clearTypedHighlight();
+            }}
+          />
+        ) : undefined
+      }
       inputAccessory={inputAccessory}
       inputProps={{
         className:
@@ -3911,7 +3937,9 @@ function OpenCommandPaletteDialog(props: {
                     ? { emptyStateMessage: gt`Searching thread messages…` }
                     : isThreadSearchFailed
                       ? { emptyStateMessage: gt`Couldn't search thread messages.` }
-                      : {})}
+                      : listsOnlyThreads
+                        ? { emptyStateMessage: gt`No matching threads in this time range.` }
+                        : {})}
         />
       </CommandPaletteThreadQueryContext>
     </CommandPaletteContent>

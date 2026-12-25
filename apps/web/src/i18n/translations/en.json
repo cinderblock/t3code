@@ -3666,6 +3666,10 @@
   "983f531acc51c3c2": "Why am I being asked this?",
   "2f74dfe54d8347e3": "Full access skips approvals, but an ask rule in the agent's own settings matches this action, so it still asks. Remove or narrow that rule to stop these prompts.",
   "ec72bcb7a2beb08b": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. T3 Code can't turn these off, so check the request and approve it if it's what you expect.",
+  "700f43c9c88215ac": "Any time",
+  "4f43eaa80a159d43": "Past day",
+  "ca0b72c59161a994": "Past week",
+  "4ceacfbd750ec6e9": "Past month",
   "1c7d050a23500052": [
     [
       "count",
@@ -6736,6 +6740,7 @@
   "769c0da063acca07": "Press Enter to create this folder and add it as a project.",
   "265b5694c307f960": "Searching thread messages…",
   "e51036642a853dac": "Couldn't search thread messages.",
+  "d3cd458da3cbbe01": "No matching threads in this time range.",
   "1fe6afb5ec4534b7": "Setup Required",
   "f94fbc833a41a38e": [
     "New thread in",
@@ -6787,6 +6792,7 @@
   "26561a1523aa23d3": "Change appearance",
   "5e351fc3c9f2c301": "Toggle theme editor",
   "02c340f8d0bb7649": "Current",
+  "6f7afa24cd7fc7c1": "Thread activity",
   "2f385da7651ca4b1": ["Permissions: ", ["label"]],
   "f0d4573b2e03e2a7": "Permissions",
   "6443f220f6574402": ["Preview ", ["path"]],

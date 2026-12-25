@@ -4,9 +4,13 @@ import { uuidv4 } from "../../lib/uuid";
 import { useNavigation } from "@react-navigation/native";
 import {
   filterSearchableThreads,
+  isThreadActiveSince,
   nextShownOrder,
+  THREAD_ACTIVITY_RANGES,
+  threadActivityRangeStart,
   type EnvironmentThreadSearchMatch,
   type ShownOrder,
+  type ThreadActivityRange,
 } from "@t3tools/client-runtime/state/thread-search";
 import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@t3tools/contracts";
 import {
@@ -39,6 +43,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { RowPressable } from "../../components/ui/RowPressable";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { cn } from "../../lib/cn";
@@ -247,6 +252,7 @@ export function CommandPalette(props: {
 }) {
   const navigation = useNavigation();
   const gt = useGT();
+  const messages = useMessages();
   const selectTab = useSelectWorkspaceTab();
   const { themeVariables } = useAppearancePreferences();
   const selectDetail = useSelectWorkspaceDetail();
@@ -268,6 +274,8 @@ export function CommandPalette(props: {
   const [query, setQuery] = useState("");
   // Ranking is relative to when the palette opened, so rows do not reorder as time passes.
   const [now] = useState(() => Date.now());
+  const [threadRange, setThreadRange] = useState<ThreadActivityRange>("any");
+  const activeSince = threadActivityRangeStart(query.startsWith(">") ? "any" : threadRange, now);
   const [selection, setSelection] = useState<string | null>(null);
   const [visible, setVisible] = useState(true);
   const pendingAction = useRef<(() => void) | null>(null);
@@ -299,11 +307,10 @@ export function CommandPalette(props: {
         : undefined,
     [environments.length, savedConnectionsById, searchEnvironmentIds],
   );
-  const search = useThreadSearch(
-    searchEnvironmentIds,
-    query.startsWith(">") ? "" : query,
-    environmentLabels === undefined ? {} : { environmentLabels },
-  );
+  const search = useThreadSearch(searchEnvironmentIds, query.startsWith(">") ? "" : query, {
+    ...(environmentLabels === undefined ? {} : { environmentLabels }),
+    ...(activeSince === null ? {} : { updatedSince: activeSince }),
+  });
   // Without providers, so a provider status push leaves the palette alone.
   const serverConfigs = useAtomValue(environmentPresentations.serverConfigsAtom);
   const startTriage = useStartTriage();
@@ -550,7 +557,9 @@ export function CommandPalette(props: {
             }),
         };
       });
-    const threadItems: CommandPaletteItem[] = filterSearchableThreads(threads).map((thread) => {
+    const threadItems: CommandPaletteItem[] = filterSearchableThreads(
+      threads.filter((thread) => isThreadActiveSince(thread, activeSince)),
+    ).map((thread) => {
       const project = projectByKey.get(scopedProjectKey(thread.environmentId, thread.projectId));
       const environment =
         savedConnectionsById[thread.environmentId]?.environmentLabel ?? thread.environmentId;
@@ -586,9 +595,11 @@ export function CommandPalette(props: {
         (right.threadSearch ? threadRecentUse(right.threadSearch) : 0) -
         (left.threadSearch ? threadRecentUse(left.threadSearch) : 0),
     );
-    return [...actions, ...projectItems, ...threadItems];
+    // Only threads have an activity time, so a range lists nothing else.
+    return activeSince === null ? [...actions, ...projectItems, ...threadItems] : threadItems;
   }, [
     selectTab,
+    activeSince,
     activeThread,
     activeThreadRef,
     boringSidebarEnabled,
@@ -627,7 +638,8 @@ export function CommandPalette(props: {
   const [shownOrder, setShownOrder] = useState<ShownOrder | null>(null);
   const messageOrder = nextShownOrder(
     shownOrder,
-    search.query,
+    // Another range is another list, so rows of the last one do not hold their places.
+    `${activeSince ?? ""}:${search.query}`,
     rankedMessageKeys,
     PALETTE_MESSAGE_LIMIT,
     { locked: selection !== null || search.isSettled },
@@ -810,6 +822,22 @@ export function CommandPalette(props: {
                     }}
                   />
                 </View>
+                {query.startsWith(">") ? null : (
+                  <SegmentedControl
+                    className="mt-2"
+                    options={THREAD_ACTIVITY_RANGES.map((range) => ({
+                      value: range.value,
+                      label: messages(range.label),
+                    }))}
+                    selected={threadRange}
+                    onSelect={(range) => {
+                      setThreadRange(range);
+                      setSelection(null);
+                      listRef.current?.scrollToOffset({ offset: 0, animated: false });
+                    }}
+                    size="compact"
+                  />
+                )}
               </View>
               {/* oxlint-disable-next-line t3code/require-registered-list-scroll -- The palette is a modal with no navigation header to register with. */}
               <LegendList
@@ -831,7 +859,9 @@ export function CommandPalette(props: {
                       ? gt`Searching…`
                       : search.failed
                         ? gt`Couldn't search messages`
-                        : gt`No results`}
+                        : activeSince !== null
+                          ? gt`No matching threads in this time range.`
+                          : gt`No results`}
                   </Text>
                 }
                 // Message results from slower environments may still arrive below.

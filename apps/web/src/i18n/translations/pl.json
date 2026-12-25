@@ -4431,6 +4431,10 @@
   "983f531acc51c3c2": "Dlaczego dostaję to pytanie?",
   "2f74dfe54d8347e3": "Pełny dostęp pomija zatwierdzenia, ale reguła pytania we własnych ustawieniach agenta pasuje do tej akcji, więc nadal pyta. Usuń lub zawęź tę regułę, aby te monity zniknęły.",
   "ec72bcb7a2beb08b": "Pełny dostęp pomija zatwierdzenia, ale agent nadal zatrzymuje się na kilka własnych sprawdzeń bezpieczeństwa, których żadne ustawienie nie może pominąć, na przykład usunięcie, którego ścieżki nie może zweryfikować. T3 Code nie może ich wyłączyć, więc sprawdź żądanie i zatwierdź je, jeśli jest takie, jakiego się spodziewasz.",
+  "700f43c9c88215ac": "Dowolny czas",
+  "4f43eaa80a159d43": "Ostatni dzień",
+  "ca0b72c59161a994": "Ostatni tydzień",
+  "4ceacfbd750ec6e9": "Ostatni miesiąc",
   "1c7d050a23500052": [
     [
       "count",
@@ -7602,6 +7606,7 @@
   "769c0da063acca07": "Naciśnij Enter, aby utworzyć ten folder i dodać go jako projekt.",
   "265b5694c307f960": "Przeszukiwanie wiadomości wątku…",
   "e51036642a853dac": "Nie udało się przeszukać wiadomości wątku.",
+  "d3cd458da3cbbe01": "Brak pasujących wątków w tym okresie.",
   "1fe6afb5ec4534b7": "Wymagana konfiguracja",
   "f94fbc833a41a38e": [
     "Nowy wątek w",
@@ -7657,6 +7662,7 @@
   "26561a1523aa23d3": "Zmień wygląd",
   "5e351fc3c9f2c301": "Przełącz edytor motywów",
   "02c340f8d0bb7649": "Bieżący",
+  "6f7afa24cd7fc7c1": "Aktywność wątku",
   "2f385da7651ca4b1": ["Uprawnienia: ", ["label"]],
   "f0d4573b2e03e2a7": "Uprawnienia",
   "6443f220f6574402": ["Podgląd ", ["path"]],

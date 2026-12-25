@@ -3776,6 +3776,10 @@
   "983f531acc51c3c2": "Pourquoi cette question ?",
   "2f74dfe54d8347e3": "L’accès complet ignore les approbations, mais une règle « ask » dans les paramètres de l’agent correspond à cette action ; il demande donc quand même. Supprimez ou restreignez cette règle pour ne plus voir ces demandes.",
   "ec72bcb7a2beb08b": "L’accès complet ignore les approbations, mais l’agent s’arrête quand même pour quelques contrôles de sécurité qui lui sont propres et qu’aucun paramètre ne peut ignorer, comme une suppression dont il ne peut pas vérifier le chemin. T3 Code ne peut pas les désactiver ; vérifiez donc la demande et approuvez-la si elle correspond à ce que vous attendez.",
+  "700f43c9c88215ac": "Toutes les dates",
+  "4f43eaa80a159d43": "Dernier jour",
+  "ca0b72c59161a994": "Dernière semaine",
+  "4ceacfbd750ec6e9": "Dernier mois",
   "1c7d050a23500052": [
     [
       "count",
@@ -6913,6 +6917,7 @@
   "769c0da063acca07": "Appuyez sur Enter pour créer ce dossier et l’ajouter comme projet.",
   "265b5694c307f960": "Recherche dans les messages des fils…",
   "e51036642a853dac": "Impossible de rechercher dans les messages des fils.",
+  "d3cd458da3cbbe01": "Aucun fil correspondant sur cette période.",
   "1fe6afb5ec4534b7": "Configuration requise",
   "f94fbc833a41a38e": [
     "Nouveau fil dans",
@@ -6964,6 +6969,7 @@
   "26561a1523aa23d3": "Changer l’apparence",
   "5e351fc3c9f2c301": "Afficher/masquer l’éditeur de thème",
   "02c340f8d0bb7649": "Actuel",
+  "6f7afa24cd7fc7c1": "Activité du fil",
   "2f385da7651ca4b1": ["Autorisations : ", ["label"]],
   "f0d4573b2e03e2a7": "Autorisations",
   "6443f220f6574402": ["Aperçu de ", ["path"]],
