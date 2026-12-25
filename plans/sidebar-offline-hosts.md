@@ -1,5 +1,9 @@
 # Sidebar: a host that isn't syncing shows as offline, not as cached threads
 
+> **2026-12-24:** the host row is gone. The offline mark now sits in upstream's environment list in
+> the project menu; the thread list still leaves out offline hosts' cached threads. See
+> [sidebar-host-filter.md](./sidebar-host-filter.md).
+
 ## Goal
 
 Requested 2026-12-08. The desktop on noook showed BlackHole's threads from an IndexedDB shell

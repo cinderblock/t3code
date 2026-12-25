@@ -8764,10 +8764,6 @@
   "8df5e79b235d946a": ["Ponowne generowanie… (", ["count"], ")"],
   "d5c00487eb087c4c": ["Wygeneruj ponownie tytuły (", ["count"], ")"],
   "b94750dcbef2bb4d": ["Odepnij (", ["count"], ")"],
-  "d1570deb8c5c5c07": ["Show only ", ["host"]],
-  "5b03853418e1380e": ["Show ", ["host"]],
-  "051067687fd7afe7": ["Hide ", ["host"]],
-  "e5424465194976e9": "Show all hosts",
   "652b166e9c350086": "Oczekuje na zatwierdzenie",
   "1fa6718f54a57470": "Oczekuje na dane",
   "058666c8064ee0d4": "Prośba gościa",
@@ -8842,9 +8838,6 @@
   "5e26a7ec14a66804": ["Usunąć wątek \\\"", ["title"], "\\\"?"],
   "58be89b53188dea6": "To trwale czyści historię konwersacji tego wątku.",
   "2713f967f437f01d": "Nie udało się usunąć wątku",
-  "d6bad2e5407e54ec": "Filter threads by host",
-  "fb0b1774b6ff4c89": ["Show all hosts (", ["count"], " hidden)"],
-  "9138d3e02eebbf85": "All",
   "8a9d471fccef2641": "offline",
   "2a75a0477e58f02c": ["Projekty: ", ["projects"]],
   "1a29b7be3584c6a5": ["Filter threads by project: hiding ", ["projects"]],
@@ -8871,36 +8864,6 @@
       {
         "one": [["count"], " thread hidden by the project filter"],
         "other": [["count"], " threads hidden by the project filter"]
-      }
-    ]
-  ],
-  "3670d674c713f476": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread in these projects hidden by the host filter"],
-        "other": [["count"], " threads in these projects hidden by the host filter"]
-      }
-    ]
-  ],
-  "25cc43455149aad9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread in ", ["project"], " hidden by the host filter"],
-        "other": [["count"], " threads in ", ["project"], " hidden by the host filter"]
-      }
-    ]
-  ],
-  "a1bd507e1285a7bd": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread hidden by the host filter"],
-        "other": [["count"], " threads hidden by the host filter"]
       }
     ]
   ],
@@ -8942,7 +8905,6 @@
   "08ff4b5e32bc46b8": "Brak pasujących projektów.",
   "6392f9e0f61ae70c": "Nie ma jeszcze projektów",
   "19df05d390e2c3ae": "Pokaż wszystkie projekty",
-  "8d06b699b4fdb14b": "Show all hosts",
   "2c9a9539e606d4fd": "Brak wątków w wybranych środowiskach",
   "84fa7d3765db7e84": "Nie ma jeszcze wątków",
   "5a1318ba39deca58": [

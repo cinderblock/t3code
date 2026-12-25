@@ -8690,10 +8690,6 @@
   "8df5e79b235d946a": ["Генерация… (", ["count"], ")"],
   "d5c00487eb087c4c": ["Сгенерировать названия заново (", ["count"], ")"],
   "b94750dcbef2bb4d": ["Открепить (", ["count"], ")"],
-  "d1570deb8c5c5c07": ["Показать только ", ["host"]],
-  "5b03853418e1380e": ["Показать ", ["host"]],
-  "051067687fd7afe7": ["Скрыть ", ["host"]],
-  "e5424465194976e9": "Показать все хосты",
   "652b166e9c350086": "Ждёт подтверждения",
   "1fa6718f54a57470": "Ждёт ввода",
   "058666c8064ee0d4": "Запрос гостя",
@@ -8768,9 +8764,6 @@
   "5e26a7ec14a66804": ["Удалить тред «", ["title"], "»?"],
   "58be89b53188dea6": "История беседы этого треда будет удалена безвозвратно.",
   "2713f967f437f01d": "Не удалось удалить тред",
-  "d6bad2e5407e54ec": "Фильтр тредов по хосту",
-  "fb0b1774b6ff4c89": ["Показать все хосты (скрыто: ", ["count"], ")"],
-  "9138d3e02eebbf85": "Все",
   "8a9d471fccef2641": "не в сети",
   "2a75a0477e58f02c": ["Проекты: ", ["projects"]],
   "1a29b7be3584c6a5": ["Фильтр тредов по проекту: скрыто ", ["projects"]],
@@ -8797,36 +8790,6 @@
       {
         "one": [["count"], " thread hidden by the project filter"],
         "other": [["count"], " threads hidden by the project filter"]
-      }
-    ]
-  ],
-  "3670d674c713f476": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread in these projects hidden by the host filter"],
-        "other": [["count"], " threads in these projects hidden by the host filter"]
-      }
-    ]
-  ],
-  "25cc43455149aad9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread in ", ["project"], " hidden by the host filter"],
-        "other": [["count"], " threads in ", ["project"], " hidden by the host filter"]
-      }
-    ]
-  ],
-  "a1bd507e1285a7bd": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread hidden by the host filter"],
-        "other": [["count"], " threads hidden by the host filter"]
       }
     ]
   ],
@@ -8868,7 +8831,6 @@
   "08ff4b5e32bc46b8": "Нет подходящих проектов.",
   "6392f9e0f61ae70c": "Проектов пока нет",
   "19df05d390e2c3ae": "Показать все проекты",
-  "8d06b699b4fdb14b": "Показать все хосты",
   "2c9a9539e606d4fd": "В выбранных окружениях нет тредов",
   "84fa7d3765db7e84": "Тредов пока нет",
   "5a1318ba39deca58": [

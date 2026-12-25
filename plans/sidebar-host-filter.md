@@ -1,5 +1,13 @@
 # Sidebar host filter (show/hide threads per environment)
 
+> **Replaced, 2026-12-24.** The host row, its counts, and show-only (solo) are gone. The sidebar uses
+> upstream's environment filter (#25069) in the project menu, plus one small fork addition: an
+> **offline** mark beside a disconnected environment (`SidebarEnvironmentFilter.tsx`). The user
+> chose this knowing it drops one-click toggling, thread counts, and solo. Kept: hiding projects, the
+> label focus row, and leaving out offline hosts' cached threads. `uiStateStore.ts` still reads the
+> old `sidebarHiddenEnvironmentIds` once, for machines that haven't run a build since 2026-12-21.
+> The rest of this file is history. Don't re-port the row in a merge.
+
 ## Goal
 
 Below the **All projects** scope combobox in the web sidebar, add a row of

@@ -4,7 +4,7 @@ Use a separate thread for each task. Choose **New worktree** when a task needs i
 
 ## Filter the thread list
 
-On web and desktop, open **Projects** beside Search. If you have multiple environments, expand **All environments** and uncheck the ones you want to hide. This also hides their drafts and search results. Check **All environments** to show everything again.
+On web and desktop, open **Projects** beside Search. If you have multiple environments, expand **All environments** and uncheck the ones you want to hide. This also hides their drafts and search results. Check **All environments** to show everything again. An environment marked **offline** isn't connected, so its threads stay off the list until it reconnects.
 
 The app remembers your choices on this device. New environments appear by default. If you hide the last environment that contains your selected project, the filter switches to **All projects**. If you uncheck every environment, the app remembers the project and restores it when you select an environment that contains it.
 
@@ -48,8 +48,7 @@ If a turn fails because its workspace folder is missing, T3 pauses sending and s
 ### Filter the list
 
 - **Projects** (web/desktop): The picker above the thread list scopes the sidebar to one project; `Shift`-click to add more. To hide a project and keep the rest, `Alt`-click it (`Option` on macOS), press `Alt+Enter` on it, click its eye button, or right-click one of its threads and choose **Hide**. Hidden projects stay in the picker, struck through, so you can bring them back the same way. **All projects** clears both. The scope is remembered across restarts.
-- **Hosts**: With more than one environment connected, host buttons below the project picker show each host's matching thread count. Click a host to hide its threads, or `Alt`-click (or right-click → **Show only**) to see it alone; repeat to restore. **All** shows every host. Host filters are per browser or device; the mobile app has its own environment filter.
-- If a filter hides everything, the list says how many threads it hides and offers to show them all.
+- If hidden projects leave the list empty, it says how many threads they hide and offers to show them all.
 
 ### Focus on one label
 

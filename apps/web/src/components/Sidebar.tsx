@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { type M, msg, T, useGT, useMessages, plural, part, Var } from "gt-react";
+import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
 import { attachSidebarTree } from "../lib/sidebarTree";
 import { type EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
@@ -11,7 +11,6 @@ import {
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { requestThreadBlock } from "./BlockThreadDialog";
-import { SidebarFilterRow } from "./sidebar/SidebarFilterRow";
 import { SidebarFocusBar } from "./sidebar/SidebarFocusBar";
 import { resolveListedThreadFocus, threadFocusFromSettings } from "../threadFocus";
 import { useAtomValue } from "@effect/atom-react";
@@ -92,15 +91,7 @@ import {
 } from "@t3tools/contracts";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
 
-import {
-  ArrowUpLeftIcon,
-  ChevronDownIcon,
-  EyeIcon,
-  EyeOffIcon,
-  PlusIcon,
-  ServerIcon,
-  WifiOffIcon,
-} from "lucide-react";
+import { ArrowUpLeftIcon, ChevronDownIcon, EyeIcon, PlusIcon } from "lucide-react";
 import {
   memo,
   useEffect,
@@ -238,9 +229,6 @@ import {
   sidebarFolderExpansionKeys,
   buildBulkTitleRegenerationContextMenuItem,
   buildBulkUnpinContextMenuItem,
-  buildSidebarHostContextMenuItems,
-  buildSidebarHostFilterEntries,
-  countSidebarThreadsByEnvironment,
   deleteSelectedThreadEntries,
   isSidebarNestedLinkClick,
   isTrailingDoubleClick,
@@ -257,7 +245,6 @@ import {
   isCardSection,
   resolveSidebarDropTarget,
   resolveSidebarDropVerb,
-  resolveSidebarHiddenEnvironmentIds,
   resolveSidebarThreadSection,
   resolveSidebarReorderableThreadKeys,
   shouldCreateNewThreadInCurrentProject,
@@ -300,8 +287,6 @@ import { titleRegenerationToast } from "./threadTitleRegenerationToast";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import { resolveBlockCurrentThreadState } from "../lib/threadBlock";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
-import { Toggle } from "./ui/toggle";
-import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { blockConfirmationShortcut, isInsideKeybindingCapture } from "../shortcuts/dispatcher";
 import { Button } from "./ui/button";
 import { SidebarContent, SidebarGroup, SidebarMenuButton, useSidebarMobile } from "./ui/sidebar";
@@ -1163,13 +1148,9 @@ function isOptimisticDropReleased(input: {
 }
 
 // Build maps in a hook so the compiler can prove they are frozen and cache them.
-function useSidebarLookups(excludedIds: readonly EnvironmentId[]) {
+function useSidebarLookups(excludedEnvironmentIds: ReadonlySet<EnvironmentId>) {
   const projects = useProjects();
   const environments = useEnvironmentIdentities();
-  const excludedEnvironmentIds = resolveSidebarHiddenEnvironmentIds({
-    hiddenEnvironmentIds: excludedIds,
-    environmentIds: environments.map((environment) => environment.environmentId),
-  });
   const allServerConfigs = useServerConfigEnvironmentIds();
   const serverConfigs =
     excludedEnvironmentIds.size === 0
@@ -1177,8 +1158,6 @@ function useSidebarLookups(excludedIds: readonly EnvironmentId[]) {
       : new Set([...allServerConfigs].filter((id) => !excludedEnvironmentIds.has(id)));
   const providerEntriesByEnvironment = useAtomValue(sidebarProviderEntriesAtom);
   const projectGroups = useSidebarProjectGroups(excludedEnvironmentIds);
-  // The host row counts what each hidden host would add, so it needs their projects too.
-  const allProjectGroups = useSidebarProjectGroups();
   const groupingSettings = useClientSettings(selectProjectGroupingSettings);
   const projectIconFallbacksByKey = useAtomValue(projectIconFallbacksByKeyAtom(groupingSettings));
   const environmentLabelById = new Map(
@@ -1203,11 +1182,9 @@ function useSidebarLookups(excludedIds: readonly EnvironmentId[]) {
   );
   return {
     environments,
-    excludedEnvironmentIds,
     projects,
     serverConfigs,
     projectGroups,
-    allProjectGroups,
     environmentLabelById,
     providerEntriesByEnvironment,
     projectByKey,
@@ -1269,19 +1246,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const gt = useGT();
   const messages = useMessages();
   const excludedIds = useUiStateStore((store) => store.sidebarExcludedEnvironmentIds);
+  const excludedEnvironmentIds = new Set(excludedIds);
   const {
     environments,
-    excludedEnvironmentIds,
     projects,
     serverConfigs,
     projectGroups,
-    allProjectGroups,
     environmentLabelById,
     providerEntriesByEnvironment,
     projectByKey,
     projectDisplayNameByKey,
     projectIconFallbacksByKey,
-  } = useSidebarLookups(excludedIds);
+  } = useSidebarLookups(excludedEnvironmentIds);
   const blockingEnvironmentIds = useEnvironmentIdsWithCapability("threadBlocking");
   const priorityEnvironmentIds = useEnvironmentIdsWithCapability("threadPriority");
   const delegatedUnderParent = useDelegatedUnderParent();
@@ -1577,16 +1553,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const projectScopeKeys = revealWidensScope ? [] : chosenProjectScopeKeys;
   const hiddenProjectScopeKeys =
     revealWidensScope || projectScopeKeys.length > 0 ? [] : chosenHiddenProjectScopeKeys;
-  const projectScopeKey = JSON.stringify([
-    projectScopeKeys,
-    hiddenProjectScopeKeys,
-    [...excludedEnvironmentIds],
-  ]);
+  const projectScopeKey = JSON.stringify([projectScopeKeys, hiddenProjectScopeKeys, excludedIds]);
   const changeEnvironmentFilter = useStableCallback((next: ReadonlySet<EnvironmentId>) => {
-    const catalogIds = environments.map((environment) => environment.environmentId);
     const keys = filterSidebarProjectScopeKeysByEnvironment({
       groups: projectGroups,
-      environmentIds: catalogIds,
+      environmentIds: environments.map((environment) => environment.environmentId),
       keys: persistedProjectScopeKeys,
       settings: projectGroupingSettings,
       excludedEnvironmentIds: next,
@@ -1595,11 +1566,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setSearchHighlightKey(null);
     scrollSidebarToTop(sidebarContentRef.current);
     useUiStateStore.setState({
-      // A hidden host missing from the catalog stays hidden for when it returns, until "All".
-      sidebarExcludedEnvironmentIds:
-        next.size === 0
-          ? []
-          : [...next, ...excludedIds.filter((id) => !next.has(id) && !catalogIds.includes(id))],
+      sidebarExcludedEnvironmentIds: [...next],
       sidebarProjectScopeKeys: [...keys],
     });
   });
@@ -1843,93 +1810,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       scopedProjectGroups.length > 0 ||
       (group.pinned && !group.archived && !hiddenProjectScopeKeys.includes(group.projectKey)),
   });
-
-  // Per-host thread counts inside the current scope feed the host row and the
-  // "hidden by host filter" empty state, so the numbers the user sees always
-  // describe rows the list would otherwise show.
-  const everyHostScopeInput = { ...projectScopeInput, groups: allProjectGroups };
-  const everyHostHiddenProjectKeys = resolveSidebarProjectScope({
-    ...everyHostScopeInput,
-    keys: persistedHiddenProjectScopeKeys,
-  }).scopedProjectKeys;
-  const everyHostProjectKeys = revealWidensScope
-    ? null
-    : (resolveSidebarProjectScope({ ...everyHostScopeInput, keys: persistedProjectScopeKeys })
-        .scopedProjectKeys ??
-      (everyHostHiddenProjectKeys === null
-        ? null
-        : new Set([...projectByKey.keys()].filter((key) => !everyHostHiddenProjectKeys.has(key)))));
-  const hostFilter = buildSidebarHostFilterEntries({
-    environments,
-    primaryEnvironmentId,
-    hiddenEnvironmentIds: excludedEnvironmentIds,
-    offlineEnvironmentIds,
-    threadCountByEnvironmentId: countSidebarThreadsByEnvironment({
-      threads: allThreads,
-      scopedProjectKeys: everyHostProjectKeys,
-    }),
-  });
-  const setEnvironmentHidden = (environmentId: EnvironmentId, hidden: boolean) => {
-    const next = new Set(excludedEnvironmentIds);
-    if (hidden) next.add(environmentId);
-    else next.delete(environmentId);
-    changeEnvironmentFilter(next);
-  };
-  const showAllEnvironments = () => changeEnvironmentFilter(new Set());
-  // Soloing the host that is already alone restores the rest, so the gesture is its own undo.
-  const soloEnvironment = (environmentId: EnvironmentId) =>
-    changeEnvironmentFilter(
-      new Set(
-        hostFilter.soloEnvironmentId === environmentId
-          ? []
-          : environments
-              .map((environment) => environment.environmentId)
-              .filter((id) => id !== environmentId),
-      ),
-    );
-  // Right-click on a host toggle: the modifier-free way to solo a host, for
-  // touch (long-press) and keyboard (context-menu key) users.
-  const handleHostContextMenu = (
-    entry: {
-      readonly environmentId: EnvironmentId;
-      readonly label: string;
-      readonly hidden: boolean;
-    },
-    position: { x: number; y: number },
-  ) => {
-    void (async () => {
-      const api = readLocalApi();
-      if (!api) return;
-      const clicked = await settlePromise(() =>
-        api.contextMenu.show(
-          buildSidebarHostContextMenuItems({
-            label: entry.label,
-            hidden: entry.hidden,
-            isSolo: hostFilter.soloEnvironmentId === entry.environmentId,
-            anyHidden: excludedEnvironmentIds.size > 0,
-          }),
-          position,
-        ),
-      );
-      if (clicked._tag === "Failure") return;
-      switch (clicked.value) {
-        case "solo":
-          soloEnvironment(entry.environmentId);
-          break;
-        case "hide":
-          setEnvironmentHidden(entry.environmentId, true);
-          break;
-        case "show":
-          setEnvironmentHidden(entry.environmentId, false);
-          break;
-        case "show-all":
-          showAllEnvironments();
-          break;
-        case null:
-          break;
-      }
-    })();
-  };
 
   const setThreadGroups = useSetThreadGroups();
   const { outlines, groupOutlines, groupOutlinesByGroup, toggleGroup, orderedThreadKeys } =
@@ -2923,10 +2803,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       blockedThreads.length +
       snoozedThreads.length ===
       0 &&
-    (settledCount === 0 ||
-      scopedProjectGroups.length > 0 ||
-      hiddenProjectThreadCount > 0 ||
-      hostFilter.hiddenThreadCount > 0);
+    (settledCount === 0 || scopedProjectGroups.length > 0 || hiddenProjectThreadCount > 0);
   const showEmptyState = useComposerDraftStore(
     (store) =>
       canShowEmptyState &&
@@ -4387,7 +4264,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             }}
           >
             <SidebarThreadHeader
-              hasProjects={projects.length > 0 || excludedEnvironmentIds.size > 0}
+              hasProjects={projects.length > 0 || excludedIds.length > 0}
               projectScope={
                 <SidebarProjectScopeMenu
                   environments={environments}
@@ -4425,94 +4302,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
             />
-            {projects.length > 0 && hostFilter.entries.length > 1 ? (
-              // Host toggles: pressed means shown. "All" is a reset, pressed
-              // while nothing is hidden; the row's status carries the hidden
-              // total so a filtered-away host is never silent.
-              <SidebarFilterRow
-                label={gt`Filter threads by host`}
-                icon={<ServerIcon />}
-                status={
-                  hostFilter.hiddenThreadCount > 0 ? (
-                    <span className="text-warning-foreground">
-                      <T>
-                        <Var>{hostFilter.hiddenThreadCount}</Var> hidden
-                      </T>
-                    </span>
-                  ) : null
-                }
-              >
-                <Toggle
-                  variant="chip"
-                  size="chip"
-                  pressed={excludedEnvironmentIds.size === 0}
-                  onPressedChange={(pressed) => {
-                    if (pressed) showAllEnvironments();
-                  }}
-                  aria-label={
-                    hostFilter.hiddenThreadCount > 0
-                      ? gt`Show all hosts (${{ count: hostFilter.hiddenThreadCount }} hidden)`
-                      : gt`Show all hosts`
-                  }
-                >
-                  {gt({ context: "show every host" })`All`}
-                </Toggle>
-                {hostFilter.entries.map(({ environment, threadCount, hidden, offline }) => (
-                  <Toggle
-                    key={environment.environmentId}
-                    variant="chip"
-                    size="chip"
-                    pressed={!hidden}
-                    onPressedChange={(pressed, eventDetails) => {
-                      // Alt-click solos the host (the DAW convention); a second
-                      // Alt-click on the soloed host restores all.
-                      if (eventDetails.event instanceof MouseEvent && eventDetails.event.altKey) {
-                        soloEnvironment(environment.environmentId);
-                        return;
-                      }
-                      setEnvironmentHidden(environment.environmentId, !pressed);
-                    }}
-                    onContextMenu={(event) => {
-                      event.preventDefault();
-                      handleHostContextMenu(
-                        {
-                          environmentId: environment.environmentId,
-                          label: environment.label,
-                          hidden,
-                        },
-                        { x: event.clientX, y: event.clientY },
-                      );
-                    }}
-                    aria-label={
-                      offline
-                        ? `${environment.label}: ${gt({ context: "host not syncing" })`offline`}${hidden ? ", hidden" : ""}`
-                        : `${environment.label}: ${threadCount} ${
-                            threadCount === 1 ? "thread" : "threads"
-                          }${hidden ? ", hidden" : ""}`
-                    }
-                  >
-                    {hidden ? (
-                      <EyeOffIcon />
-                    ) : offline ? (
-                      <WifiOffIcon />
-                    ) : (
-                      <EnvironmentMachineIcon
-                        kind={environmentMachineById.get(environment.environmentId) ?? "server"}
-                        className="size-3.5"
-                      />
-                    )}
-                    <span className="min-w-0 truncate">{environment.label}</span>
-                    {offline ? (
-                      <span className="opacity-70">
-                        {gt({ context: "host not syncing" })`offline`}
-                      </span>
-                    ) : (
-                      <span className="tabular-nums opacity-70">{threadCount}</span>
-                    )}
-                  </Toggle>
-                ))}
-              </SidebarFilterRow>
-            ) : null}
             {projectGroups.length > 0 ? <SidebarFocusBar focusState={focusState} /> : null}
           </SidebarGroup>
         }
@@ -4707,24 +4496,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   >
                     <EyeIcon className="-mx-0.5 size-3" />
                     <T>Show all projects</T>
-                  </button>
-                </>
-              ) : hostFilter.hiddenThreadCount > 0 ? (
-                <>
-                  <span>
-                    {scopedProjectGroups.length > 1
-                      ? gt`${plural({ count: hostFilter.hiddenThreadCount }, { one: part`${{ count: hostFilter.hiddenThreadCount }} thread in these projects hidden by the host filter`, other: part`${{ count: hostFilter.hiddenThreadCount }} threads in these projects hidden by the host filter` })}`
-                      : scopedProjectGroups[0]
-                        ? gt`${plural({ count: hostFilter.hiddenThreadCount }, { one: part`${{ count: hostFilter.hiddenThreadCount }} thread in ${{ project: scopedProjectGroups[0].displayName }} hidden by the host filter`, other: part`${{ count: hostFilter.hiddenThreadCount }} threads in ${{ project: scopedProjectGroups[0].displayName }} hidden by the host filter` })}`
-                        : gt`${plural({ count: hostFilter.hiddenThreadCount }, { one: part`${{ count: hostFilter.hiddenThreadCount }} thread hidden by the host filter`, other: part`${{ count: hostFilter.hiddenThreadCount }} threads hidden by the host filter` })}`}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={showAllEnvironments}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
-                  >
-                    <EyeIcon className="-mx-0.5 size-3" />
-                    <T>Show all hosts</T>
                   </button>
                 </>
               ) : scopedProjectGroups.length > 0 ? (

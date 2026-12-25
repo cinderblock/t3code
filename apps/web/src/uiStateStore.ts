@@ -43,8 +43,6 @@ export interface UiProjectState {
   // Project scope keys the sidebar hides. Never overlaps sidebarProjectScopeKeys:
   // choosing a project unhides it, and hiding one drops it from the choice.
   sidebarHiddenProjectScopeKeys: string[];
-  // Hosts whose threads the sidebar hides, set by the host row and the project menu. A
-  // hide-list, so a newly connected host shows by default.
   sidebarExcludedEnvironmentIds: EnvironmentId[];
 }
 

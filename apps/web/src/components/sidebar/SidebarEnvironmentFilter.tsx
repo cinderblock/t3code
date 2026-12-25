@@ -1,8 +1,10 @@
 import type { EnvironmentId, EnvironmentMachineKind } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react";
-import { ChevronDownIcon, ChevronUpIcon, ServerIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon, ServerIcon, WifiOffIcon } from "lucide-react";
 import { useId, useState } from "react";
 
+import { offlineShellEnvironmentIdsAtom } from "../../state/shell";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Checkbox } from "../ui/checkbox";
 
@@ -22,6 +24,8 @@ export function SidebarEnvironmentFilter(props: {
   const allSelected = props.selectedCount === props.environments.length;
   const [expanded, setExpanded] = useState(!allSelected);
   const panelId = useId();
+  // The thread list leaves out an offline environment's cached threads; this says why.
+  const offlineEnvironmentIds = useAtomValue(offlineShellEnvironmentIdsAtom);
 
   return (
     <div className="shrink-0 border-t border-border/70 p-1">
@@ -90,6 +94,12 @@ export function SidebarEnvironmentFilter(props: {
               </span>
               {environment.environmentId === props.primaryEnvironmentId ? (
                 <span className="text-xs text-muted-foreground">{gt`This machine`}</span>
+              ) : null}
+              {offlineEnvironmentIds.has(environment.environmentId) ? (
+                <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                  <WifiOffIcon aria-hidden className="size-3" />
+                  {gt({ context: "host not syncing" })`offline`}
+                </span>
               ) : null}
             </label>
           ))}

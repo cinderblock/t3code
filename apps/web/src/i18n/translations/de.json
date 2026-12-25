@@ -8056,10 +8056,6 @@
   "8df5e79b235d946a": ["Wird neu erzeugt… (", ["count"], ")"],
   "d5c00487eb087c4c": ["Titel neu erzeugen (", ["count"], ")"],
   "b94750dcbef2bb4d": ["Loslösen (", ["count"], ")"],
-  "d1570deb8c5c5c07": ["Nur ", ["host"], " anzeigen"],
-  "5b03853418e1380e": [["host"], " anzeigen"],
-  "051067687fd7afe7": [["host"], " ausblenden"],
-  "e5424465194976e9": "Alle Hosts anzeigen",
   "652b166e9c350086": "Genehmigung ausstehend",
   "1fa6718f54a57470": "Wartet auf Eingabe",
   "058666c8064ee0d4": "Gastanfrage",
@@ -8130,9 +8126,6 @@
   "5e26a7ec14a66804": ["Thread „", ["title"], "“ löschen?"],
   "58be89b53188dea6": "Dadurch wird der Gesprächsverlauf dieses Threads dauerhaft gelöscht.",
   "2713f967f437f01d": "Thread konnte nicht gelöscht werden",
-  "d6bad2e5407e54ec": "Threads nach Host filtern",
-  "fb0b1774b6ff4c89": ["Alle Hosts anzeigen (", ["count"], " ausgeblendet)"],
-  "9138d3e02eebbf85": "Alle",
   "8a9d471fccef2641": "offline",
   "2a75a0477e58f02c": ["Projekte: ", ["projects"]],
   "1a29b7be3584c6a5": ["Threads nach Projekt filtern: ", ["projects"], " ausgeblendet"],
@@ -8159,36 +8152,6 @@
       {
         "one": [["count"], " thread hidden by the project filter"],
         "other": [["count"], " threads hidden by the project filter"]
-      }
-    ]
-  ],
-  "3670d674c713f476": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread in these projects hidden by the host filter"],
-        "other": [["count"], " threads in these projects hidden by the host filter"]
-      }
-    ]
-  ],
-  "25cc43455149aad9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread in ", ["project"], " hidden by the host filter"],
-        "other": [["count"], " threads in ", ["project"], " hidden by the host filter"]
-      }
-    ]
-  ],
-  "a1bd507e1285a7bd": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread hidden by the host filter"],
-        "other": [["count"], " threads hidden by the host filter"]
       }
     ]
   ],
@@ -8228,7 +8191,6 @@
   "08ff4b5e32bc46b8": "Keine passenden Projekte.",
   "6392f9e0f61ae70c": "Noch keine Projekte",
   "19df05d390e2c3ae": "Alle Projekte anzeigen",
-  "8d06b699b4fdb14b": "Alle Hosts anzeigen",
   "2c9a9539e606d4fd": "Keine Threads in den ausgewählten Umgebungen",
   "84fa7d3765db7e84": "Noch keine Threads",
   "5a1318ba39deca58": [
