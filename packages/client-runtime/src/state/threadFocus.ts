@@ -45,18 +45,20 @@ export function labelChoices(
  * A thread's own labels, when it has any, replace its project's labels, so a `personal`
  * thread can live in a `work` project.
  */
-function makeFocusMembership(
+function makeLabelMembership(
   projects: ReadonlyArray<FocusProject>,
-  label: string,
+  labels: ReadonlyArray<string>,
 ): (thread: FocusThread) => boolean {
+  const matches = (own: ReadonlyArray<string> | undefined) =>
+    own?.some((label) => labels.includes(label)) === true;
   const labelled = new Set(
     projects
-      .filter((project) => project.labels?.includes(label) === true)
+      .filter((project) => matches(project.labels))
       .map((project) => projectKey(project.environmentId, project.id)),
   );
   return (thread) =>
     thread.tags !== undefined && thread.tags.length > 0
-      ? thread.tags.includes(label)
+      ? matches(thread.tags)
       : labelled.has(projectKey(thread.environmentId, thread.projectId));
 }
 
@@ -94,6 +96,8 @@ export function isWaitingOnUser(thread: WaitingThread, now: string): boolean {
 }
 
 export interface ResolvedThreadFocus<T> {
+  /** The focused label, or null while only hidden labels filter. */
+  readonly label: string | null;
   readonly isVisible: (thread: T) => boolean;
   /** Nothing in focus waits for the user, so other threads are let through. */
   readonly bleeding: boolean;
@@ -101,28 +105,33 @@ export interface ResolvedThreadFocus<T> {
 
 /**
  * `threads` is every listed thread; `waiting` the ones that need the user now (see
- * `isWaitingOnUser`). Focus bleeds through when none of those is in focus. Null when nothing
- * carries the label, since focusing on it would hide everything and leave no label to pick
- * to undo it.
+ * `isWaitingOnUser`). Focus bleeds through when none of those is in focus. A hidden label wins
+ * over focus, punch-through and bleed-through. Focus is off for a label nothing carries, since it
+ * would hide everything and leave no label to pick to undo it. Null when nothing filters.
  */
 export function resolveThreadFocus<T extends FocusThread>(input: {
-  readonly focus: ThreadFocus;
+  readonly focus: ThreadFocus | null;
+  readonly hiddenLabels: ReadonlyArray<string>;
   readonly projects: ReadonlyArray<FocusProject>;
   readonly threads: ReadonlyArray<T>;
   readonly waiting: ReadonlyArray<T>;
 }): ResolvedThreadFocus<T> | null {
-  const { label } = input.focus;
-  if (
-    !input.projects.some((project) => project.labels?.includes(label) === true) &&
-    !input.threads.some((thread) => thread.tags?.includes(label) === true)
-  ) {
-    return null;
+  const carried = (label: string) =>
+    input.projects.some((project) => project.labels?.includes(label) === true) ||
+    input.threads.some((thread) => thread.tags?.includes(label) === true);
+  const focus = input.focus !== null && carried(input.focus.label) ? input.focus : null;
+  if (focus === null && input.hiddenLabels.length === 0) return null;
+  const isExcluded = makeLabelMembership(input.projects, input.hiddenLabels);
+  if (focus === null) {
+    return { label: null, bleeding: false, isVisible: (thread) => !isExcluded(thread) };
   }
-  const inFocus = makeFocusMembership(input.projects, label);
-  const bleeding = input.focus.bleedThrough && !input.waiting.some(inFocus);
+  const inFocus = makeLabelMembership(input.projects, [focus.label]);
+  const bleeding =
+    focus.bleedThrough && !input.waiting.some((thread) => inFocus(thread) && !isExcluded(thread));
   return {
+    label: focus.label,
     bleeding,
     isVisible: (thread) =>
-      focusPlacement(thread, inFocus(thread), input.focus, bleeding) !== "hidden",
+      !isExcluded(thread) && focusPlacement(thread, inFocus(thread), focus, bleeding) !== "hidden",
   };
 }

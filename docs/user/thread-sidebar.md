@@ -50,7 +50,7 @@ If a turn fails because its workspace folder is missing, T3 pauses sending and s
 - **Projects** (web/desktop): The picker above the thread list scopes the sidebar to one project; `Shift`-click to add more. To hide a project and keep the rest, `Alt`-click it (`Option` on macOS), press `Alt+Enter` on it, click its eye button, or right-click one of its threads and choose **Hide**. Hidden projects stay in the picker, struck through, so you can bring them back the same way. **All projects** clears both. The scope is remembered across restarts.
 - If hidden projects leave the list empty, it says how many threads they hide and offers to show them all.
 
-### Focus on one label
+### Filter by label
 
 Label projects (**Settings → project → Labels**) or threads (the **Organize** section of thread details); a thread's own labels replace its project's. Agents can label them too. Once anything has a label, label buttons appear above the thread list: click one to show only its threads, and **All** to stop. You can also search the command palette for **Focus on** a label, or bind **Sidebar: Focus on Last Label** in [Keybindings](./keybindings.md).
 
@@ -58,7 +58,9 @@ Label projects (**Settings → project → Labels**) or threads (the **Organize*
 - **Low** priority threads stay hidden while you focus.
 - When nothing in the focused label needs you, other threads show too and the row reads **clear** (**Settings → General → Focus: show other threads when clear**).
 
-The open thread always stays in the list. Threads focus hides make no sound, toast, or notification. Focus is remembered per browser or device.
+To leave a label out instead, `Alt`-click its button (`Option` on macOS), press `Alt+Enter` on it, or search the command palette for **Hide** and the label. You can hide several, and combine them with a focused label. Hidden labels stay in the row, struck through; click one to bring its threads back, or **All** to clear everything. A thread with a hidden label stays out whatever its priority or other labels.
+
+The open thread always stays in the list. Threads these filters hide make no sound, toast, or notification. Both are remembered per browser or device.
 
 ### Working section (beta)
 

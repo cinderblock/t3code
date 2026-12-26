@@ -46,7 +46,7 @@ import {
   type ThreadNotificationKind,
   type ThreadNotificationObservation,
 } from "./ThreadNotificationCoordinator.logic";
-import { resolveListedThreadFocus, threadFocusFromSettings } from "../threadFocus";
+import { labelFilterFromSettings, resolveListedLabelFilter } from "../threadFocus";
 import { isThreadPoppedOut, isThreadPopoutFocused, revealThreadPopout } from "../threadPopoutStore";
 import { toastManager } from "./ui/toast";
 import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
@@ -149,13 +149,13 @@ export function startThreadNotifications(
     const opened = threadKey({ environmentId, threadId });
     closeToasts((key) => key === opened);
   };
-  // Focus silences the threads it hides from the sidebar, except the open one.
+  // The label filter silences the threads it hides from the sidebar, except the open one.
   const focusHiddenKeys = (): ReadonlySet<string> => {
-    const focus = threadFocusFromSettings(getClientSettings());
-    if (focus === null) return NO_KEYS;
+    const filter = labelFilterFromSettings(getClientSettings());
+    if (filter === null) return NO_KEYS;
     const threads = registry.get(environmentThreadShells.quietThreadShellsAtom);
-    const resolved = resolveListedThreadFocus(
-      focus,
+    const resolved = resolveListedLabelFilter(
+      filter,
       registry.get(environmentProjects.projectsAtom),
       threads,
       registry.get(environmentThreadShells.delegatedUnderParentAtom),

@@ -12,7 +12,11 @@ import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { requestThreadBlock } from "./BlockThreadDialog";
 import { SidebarFocusBar } from "./sidebar/SidebarFocusBar";
-import { resolveListedThreadFocus, threadFocusFromSettings } from "../threadFocus";
+import {
+  labelFilterFromSettings,
+  resolveListedLabelFilter,
+  type LabelFilter,
+} from "../threadFocus";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
@@ -74,7 +78,6 @@ import {
   type EnvironmentProject,
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
-import type { ThreadFocus } from "@t3tools/client-runtime/state/thread-focus";
 import {
   parseScopedThreadKey,
   scopeBlockerRef,
@@ -678,9 +681,9 @@ function useSidebarThreads(input: {
       ? settledTail.count
       : THREAD_LIST_SETTLED_INITIAL_COUNT;
 
-  const focus = useSidebarFocus();
+  const labelFilter = useSidebarLabelFilter();
   const projects = useProjects();
-  const { partition, focusState } = applySidebarFocus(
+  const { partition, focusState } = applySidebarLabelFilter(
     partitionSidebarThreads({
       threads,
       scopedProjectKeys,
@@ -696,7 +699,7 @@ function useSidebarThreads(input: {
       sortActiveBySend: folderGroups !== null,
       clockKey: `${snoozeWakeClock}:${inboxReturnsVersion}`,
     }),
-    focus,
+    labelFilter,
     projects,
     threads,
     delegatedUnderParent,
@@ -862,33 +865,35 @@ function useSidebarThreads(input: {
   };
 }
 
-function useSidebarFocus(): ThreadFocus | null {
+function useSidebarLabelFilter(): LabelFilter | null {
   const sidebarFocusEnabled = useClientSettings((s) => s.sidebarFocusEnabled);
   const sidebarFocusLabel = useClientSettings((s) => s.sidebarFocusLabel);
   const sidebarFocusPunchThrough = useClientSettings((s) => s.sidebarFocusPunchThrough);
   const sidebarFocusBleedThrough = useClientSettings((s) => s.sidebarFocusBleedThrough);
-  return threadFocusFromSettings({
+  const sidebarHiddenLabels = useClientSettings((s) => s.sidebarHiddenLabels);
+  return labelFilterFromSettings({
     sidebarFocusEnabled,
     sidebarFocusLabel,
     sidebarFocusPunchThrough,
     sidebarFocusBleedThrough,
+    sidebarHiddenLabels,
   });
 }
 
-/** Drops the threads focus hides from every section; the open thread's row always stays. */
-function applySidebarFocus(
+/** Drops the threads the label filter hides from every section; the open thread's row always stays. */
+function applySidebarLabelFilter(
   partition: ReturnType<typeof partitionSidebarThreads>,
-  focus: ThreadFocus | null,
+  filter: LabelFilter | null,
   projects: ReadonlyArray<EnvironmentProject>,
   threads: ReadonlyArray<EnvironmentThreadShell>,
   delegatedUnderParent: ReadonlySet<string>,
   routeRowThreadKey: string | null,
 ) {
   const resolved =
-    focus === null
+    filter === null
       ? null
-      : resolveListedThreadFocus(focus, projects, threads, delegatedUnderParent);
-  if (focus === null || resolved === null) return { partition, focusState: null };
+      : resolveListedLabelFilter(filter, projects, threads, delegatedUnderParent);
+  if (resolved === null) return { partition, focusState: null };
   let hiddenCount = 0;
   const keep = (list: readonly EnvironmentThreadShell[]) => {
     const kept = list.filter(
@@ -908,7 +913,7 @@ function applySidebarFocus(
       snoozedThreads: keep(partition.snoozedThreads),
       settledThreads: keep(partition.settledThreads),
     },
-    focusState: { label: focus.label, bleeding: resolved.bleeding, hiddenCount },
+    focusState: { label: resolved.label, bleeding: resolved.bleeding, hiddenCount },
   };
 }
 

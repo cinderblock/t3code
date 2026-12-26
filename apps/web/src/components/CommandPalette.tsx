@@ -75,6 +75,8 @@ import {
   CornerLeftUpIcon,
   FileSearchIcon,
   FolderGit2Icon,
+  EyeIcon,
+  EyeOffIcon,
   FolderIcon,
   FolderPlusIcon,
   InboxIcon,
@@ -116,7 +118,7 @@ import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
-import { useLabelChoices } from "../threadFocus";
+import { focusOnLabel, setLabelHidden, useLabelChoices } from "../threadFocus";
 import { useActiveCopyReferenceTarget } from "../hooks/useActiveCopyReferenceTarget";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { copyActiveReference, resolveActiveReferenceCopyTarget } from "../lib/copyThreadReference";
@@ -2232,6 +2234,24 @@ function OpenCommandPaletteDialog(props: {
     });
   }
   for (const label of focusLabels) {
+    const hidden = clientSettings.sidebarHiddenLabels.includes(label);
+    actionItems.push({
+      kind: "action",
+      value: `action:sidebar-label-hidden:${label}`,
+      searchTerms: ["hide", "show", "exclude", "filter out", "label", "tag", label],
+      title: hidden ? gt`Stop hiding ${{ label }}` : gt`Hide ${{ label }}`,
+      description: hidden
+        ? gt`Show threads with this label, or in projects with it`
+        : gt`Leave out threads with this label, or in projects with it`,
+      icon: hidden ? (
+        <EyeIcon className={ITEM_ICON_CLASS} />
+      ) : (
+        <EyeOffIcon className={ITEM_ICON_CLASS} />
+      ),
+      run: async () => {
+        await setLabelHidden(label, !hidden);
+      },
+    });
     if (label === focusedLabel) continue;
     actionItems.push({
       kind: "action",
@@ -2241,7 +2261,7 @@ function OpenCommandPaletteDialog(props: {
       description: gt`Show only threads with this label, or in projects with it`,
       icon: <CrosshairIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
-        await updateClientSettings({ sidebarFocusEnabled: true, sidebarFocusLabel: label });
+        await focusOnLabel(label);
       },
     });
   }

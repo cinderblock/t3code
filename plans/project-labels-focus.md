@@ -59,6 +59,10 @@ Requested 2026-11-06. Four asks in one message:
     one add or remove per command), so there is one label system per thread. A thread with any
     labels of its own uses those **instead of** its project's labels, so a `personal` thread in a
     `work` project leaves `work` focus. Agents add and remove them through `t3_thread_organize`.
+11. (2026-12-26) **Labels can be hidden**, several at once (`sidebarHiddenLabels`, per device).
+    Alt-click or Alt+Enter on a chip, or **Hide <label>** in the palette. A hidden label wins over
+    focus, punch-through and bleed-through. Hiding the focused label ends focus, focusing on a
+    hidden one shows it again, and **All** clears both. Notifications follow the same rule.
 
 ## Plan / steps
 

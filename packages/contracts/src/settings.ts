@@ -690,6 +690,10 @@ export const ClientSettingsSchema = Schema.Struct({
   sidebarFocusPunchThrough: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Other threads show while nothing in focus waits for the user; low priority stays hidden. */
   sidebarFocusBleedThrough: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** Fork: threads with any of these labels stay out of the sidebar, focused or not. */
+  sidebarHiddenLabels: Schema.Array(Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
   sidebarThreadGroupTint: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   sidebarProjectGroupingMode: SidebarProjectGroupingMode.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_PROJECT_GROUPING_MODE)),

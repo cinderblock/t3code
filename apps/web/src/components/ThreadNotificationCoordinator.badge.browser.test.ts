@@ -92,6 +92,7 @@ vi.mock(import("../hooks/useSettings"), async (original) => ({
     notificationsOnlyWhenNeeded: state.onlyWhenNeeded,
     sidebarProjectGroupingMode: "repository",
     sidebarProjectGroupingOverrides: {},
+    sidebarHiddenLabels: [],
   })) as never,
 }));
 vi.mock(import("../threadNotifications"), async (original) => ({

@@ -1,11 +1,17 @@
 import { msg, mSource, T, useGT, Var } from "gt-react";
-import { TagIcon } from "lucide-react";
+import { EyeOffIcon, TagIcon } from "lucide-react";
 
-import { getClientSettings, updateClientSettings } from "../../hooks/useSettings";
+import {
+  getClientSettings,
+  updateClientSettings,
+  useClientSettings,
+} from "../../hooks/useSettings";
 import type { MessageResolver } from "../../i18n/messages";
-import { useLabelChoices } from "../../threadFocus";
+import { cn, isMacPlatform } from "../../lib/utils";
+import { focusOnLabel, setLabelHidden, useLabelChoices } from "../../threadFocus";
 import { toastManager } from "../ui/toast";
 import { Toggle } from "../ui/toggle";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SidebarFilterRow } from "./SidebarFilterRow";
 
 /** Turns focus on with the last label, or off. */
@@ -23,7 +29,7 @@ export function toggleSidebarFocus(m: MessageResolver = mSource) {
     });
     return;
   }
-  void updateClientSettings({ sidebarFocusEnabled: true });
+  void focusOnLabel(settings.sidebarFocusLabel);
   toastManager.add({
     id: "sidebar-focus",
     title: m(msg`Focused on ${{ label: settings.sidebarFocusLabel }}`),
@@ -32,22 +38,25 @@ export function toggleSidebarFocus(m: MessageResolver = mSource) {
 }
 
 export interface SidebarFocusState {
-  readonly label: string;
+  /** The focused label, or null while only hidden labels filter. */
+  readonly label: string | null;
   /** Nothing in focus waits for the user, so other threads are showing. */
   readonly bleeding: boolean;
   readonly hiddenCount: number;
 }
 
-/** Focus the thread list on one label. Shown once any project or thread has a label. */
+/** Focus the thread list on one label, or hide labels from it. Shown once any project or thread has a label. */
 export function SidebarFocusBar(props: { readonly focusState: SidebarFocusState | null }) {
   const gt = useGT();
   const labels = useLabelChoices();
+  const hiddenLabels = useClientSettings((s) => s.sidebarHiddenLabels);
   if (labels.length === 0) return null;
   const state = props.focusState;
   const focused = state?.label ?? null;
+  const altKey = isMacPlatform(navigator.platform) ? "Option" : "Alt";
   return (
     <SidebarFilterRow
-      label={gt`Focus on a label`}
+      label={gt`Filter by label`}
       icon={<TagIcon />}
       status={
         state === null ? null : state.bleeding ? (
@@ -66,39 +75,62 @@ export function SidebarFocusBar(props: { readonly focusState: SidebarFocusState 
       <Toggle
         variant="chip"
         size="chip"
-        pressed={focused === null}
+        pressed={focused === null && !labels.some((label) => hiddenLabels.includes(label))}
         aria-label={gt`Show every project`}
         onPressedChange={(pressed) => {
-          if (pressed) void updateClientSettings({ sidebarFocusEnabled: false });
+          if (pressed) {
+            void updateClientSettings({ sidebarFocusEnabled: false, sidebarHiddenLabels: [] });
+          }
         }}
       >
         {gt({ context: "show threads with any label" })`All`}
       </Toggle>
       {labels.map((label) => {
         const active = focused === label;
+        const hidden = hiddenLabels.includes(label);
         return (
-          <Toggle
-            key={label}
-            variant="chip"
-            size="chip"
-            pressed={active}
-            aria-label={
-              !active || state === null
-                ? gt`Focus on ${{ label }}`
-                : state.bleeding
-                  ? gt`Focused on ${{ label }}; nothing there needs you, so other threads show`
-                  : gt`Focused on ${{ label }}; ${{ count: state.hiddenCount }} other threads hidden`
-            }
-            onPressedChange={(pressed) =>
-              void updateClientSettings(
-                pressed
-                  ? { sidebarFocusEnabled: true, sidebarFocusLabel: label }
-                  : { sidebarFocusEnabled: false },
-              )
-            }
-          >
-            <span className="min-w-0 truncate">{label}</span>
-          </Toggle>
+          <Tooltip key={label}>
+            <TooltipTrigger
+              render={
+                <Toggle
+                  variant="chip"
+                  size="chip"
+                  pressed={active}
+                  aria-label={
+                    hidden
+                      ? gt`${{ label }} is hidden; show it again`
+                      : !active || state === null
+                        ? gt`Focus on ${{ label }}`
+                        : state.bleeding
+                          ? gt`Focused on ${{ label }}; nothing there needs you, so other threads show`
+                          : gt`Focused on ${{ label }}; ${{ count: state.hiddenCount }} other threads hidden`
+                  }
+                  onKeyDown={(event) => {
+                    // A keyboard click drops the modifier.
+                    if (!event.altKey || event.key !== "Enter") return;
+                    event.preventDefault();
+                    if (!event.repeat) void setLabelHidden(label, !hidden);
+                  }}
+                  onPressedChange={(pressed, { event }) => {
+                    if (hidden) void setLabelHidden(label, false);
+                    else if ("altKey" in event && event.altKey) void setLabelHidden(label, true);
+                    else if (pressed) void focusOnLabel(label);
+                    else void updateClientSettings({ sidebarFocusEnabled: false });
+                  }}
+                >
+                  {hidden ? <EyeOffIcon aria-hidden className="text-warning-foreground" /> : null}
+                  <span className={cn("min-w-0 truncate", hidden && "line-through")}>{label}</span>
+                </Toggle>
+              }
+            />
+            <TooltipPopup side="bottom">
+              {hidden
+                ? gt`Click to show these threads again`
+                : active
+                  ? gt`Click to stop focusing · ${{ altKey }}-click to hide`
+                  : gt`Click to focus · ${{ altKey }}-click to hide`}
+            </TooltipPopup>
+          </Tooltip>
         );
       })}
     </SidebarFilterRow>

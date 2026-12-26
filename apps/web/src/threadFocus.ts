@@ -12,6 +12,7 @@ import {
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import type { ClientSettings } from "@t3tools/contracts/settings";
 
+import { getClientSettings, updateClientSettings } from "./hooks/useSettings";
 import { useProjects } from "./state/entities";
 import { environmentThreadShells } from "./state/threads";
 
@@ -21,9 +22,41 @@ type FocusSettings = Pick<
   | "sidebarFocusLabel"
   | "sidebarFocusPunchThrough"
   | "sidebarFocusBleedThrough"
+  | "sidebarHiddenLabels"
 >;
 
-export function threadFocusFromSettings(settings: FocusSettings): ThreadFocus | null {
+/** What the sidebar's label row filters by: one focused label, and labels to leave out. */
+export interface LabelFilter {
+  readonly focus: ThreadFocus | null;
+  readonly hiddenLabels: ReadonlyArray<string>;
+}
+
+export function labelFilterFromSettings(settings: FocusSettings): LabelFilter | null {
+  const focus = focusFromSettings(settings);
+  const hiddenLabels = settings.sidebarHiddenLabels;
+  return focus === null && hiddenLabels.length === 0 ? null : { focus, hiddenLabels };
+}
+
+/** Focuses on a label, showing it again if it was hidden. */
+export function focusOnLabel(label: string): Promise<void> {
+  return updateClientSettings({
+    sidebarFocusEnabled: true,
+    sidebarFocusLabel: label,
+    sidebarHiddenLabels: getClientSettings().sidebarHiddenLabels.filter((other) => other !== label),
+  });
+}
+
+/** Hides threads with a label, or shows them again. Hiding the focused label ends focus. */
+export function setLabelHidden(label: string, hidden: boolean): Promise<void> {
+  const settings = getClientSettings();
+  const others = settings.sidebarHiddenLabels.filter((other) => other !== label);
+  return updateClientSettings({
+    sidebarHiddenLabels: hidden ? [...others, label] : others,
+    ...(hidden && settings.sidebarFocusLabel === label ? { sidebarFocusEnabled: false } : {}),
+  });
+}
+
+function focusFromSettings(settings: FocusSettings): ThreadFocus | null {
   return settings.sidebarFocusEnabled && settings.sidebarFocusLabel !== null
     ? {
         label: settings.sidebarFocusLabel,
@@ -34,11 +67,11 @@ export function threadFocusFromSettings(settings: FocusSettings): ThreadFocus | 
 }
 
 /**
- * Focus over every thread the sidebar lists in its own row, whatever the sidebar's project or
- * host filter, so the sidebar and notifications agree on what focus hides.
+ * The label filter over every thread the sidebar lists in its own row, whatever the sidebar's project or
+ * host filter, so the sidebar and notifications agree on what it hides.
  */
-export function resolveListedThreadFocus(
-  focus: ThreadFocus,
+export function resolveListedLabelFilter(
+  filter: LabelFilter,
   projects: ReadonlyArray<EnvironmentProject>,
   threads: ReadonlyArray<EnvironmentThreadShell>,
   delegatedUnderParent: ReadonlySet<string>,
@@ -54,7 +87,7 @@ export function resolveListedThreadFocus(
   );
   const now = new Date().toISOString();
   return resolveThreadFocus({
-    focus,
+    ...filter,
     projects,
     threads: listed,
     waiting: listed.filter((thread) => isWaitingOnUser(thread, now)),

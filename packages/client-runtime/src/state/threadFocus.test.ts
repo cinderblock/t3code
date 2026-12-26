@@ -61,6 +61,7 @@ describe("focusPlacement", () => {
 describe("resolveThreadFocus", () => {
   it("hides other threads while a focus thread waits", () => {
     const resolved = resolveThreadFocus({
+      hiddenLabels: [],
       focus,
       projects,
       threads: none,
@@ -74,6 +75,7 @@ describe("resolveThreadFocus", () => {
 
   it("lets other threads through once nothing in focus waits", () => {
     const resolved = resolveThreadFocus({
+      hiddenLabels: [],
       focus,
       projects,
       threads: none,
@@ -86,6 +88,7 @@ describe("resolveThreadFocus", () => {
 
   it("matches labels per environment", () => {
     const resolved = resolveThreadFocus({
+      hiddenLabels: [],
       focus: { ...focus, bleedThrough: false },
       projects,
       threads: none,
@@ -97,6 +100,7 @@ describe("resolveThreadFocus", () => {
 
   it("uses a thread's own labels instead of its project's", () => {
     const resolved = resolveThreadFocus({
+      hiddenLabels: [],
       focus: { ...focus, bleedThrough: false },
       projects,
       threads: none,
@@ -109,6 +113,7 @@ describe("resolveThreadFocus", () => {
 
   it("a waiting thread labelled away from focus lets others through", () => {
     const resolved = resolveThreadFocus({
+      hiddenLabels: [],
       focus,
       projects,
       threads: none,
@@ -119,15 +124,53 @@ describe("resolveThreadFocus", () => {
 
   it("turns off for a label nothing carries", () => {
     const gone = { ...focus, label: "gone" };
-    expect(resolveThreadFocus({ focus: gone, projects, threads: none, waiting: none })).toBeNull();
     expect(
       resolveThreadFocus({
         focus: gone,
+        hiddenLabels: [],
+        projects,
+        threads: none,
+        waiting: none,
+      }),
+    ).toBeNull();
+    expect(
+      resolveThreadFocus({
+        focus: gone,
+        hiddenLabels: [],
         projects,
         threads: [thread("garden", null, "local", ["gone"])],
         waiting: none,
       }),
     ).not.toBeNull();
+  });
+});
+
+describe("hidden labels", () => {
+  const resolve = (
+    hiddenLabels: ReadonlyArray<string>,
+    withFocus: typeof focus | null = null,
+    waiting: Thread[] = none,
+  ) => resolveThreadFocus({ focus: withFocus, hiddenLabels, projects, threads: none, waiting });
+
+  it("hides every thread with one of the labels, whatever its priority", () => {
+    const resolved = resolve(["home", "errands"]);
+    expect(resolved?.label).toBeNull();
+    expect(resolved?.isVisible(thread("garden", 1))).toBe(false);
+    expect(resolved?.isVisible(thread("work-app", null, "local", ["errands", "work"]))).toBe(false);
+    expect(resolved?.isVisible(thread("garden", null, "local", ["work"]))).toBe(true);
+    expect(resolved?.isVisible(thread("work-app", -1, "linked"))).toBe(true);
+  });
+
+  it("wins over focus, and a hidden waiting thread does not hold others back", () => {
+    const both = thread("work-app", null, "local", ["work", "home"]);
+    const resolved = resolve(["home"], focus, [both]);
+    expect(resolved?.isVisible(both)).toBe(false);
+    expect(resolved?.bleeding).toBe(true);
+    expect(resolved?.isVisible(thread("garden", 1))).toBe(false);
+  });
+
+  it("is off with nothing hidden and no focus", () => {
+    expect(resolve([])).toBeNull();
   });
 });
 
