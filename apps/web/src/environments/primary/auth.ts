@@ -166,11 +166,31 @@ type ServerAuthGateState =
 
 let bootstrapPromise: Promise<ServerAuthGateState> | null = null;
 let resolvedAuthenticatedGateState: ServerAuthGateState | null = null;
-// Set when this page load paired with a credential, so the app can offer a passkey.
-let pairedWithCredential = false;
+const PAIRED_BEFORE_RELOAD_KEY = "t3code:paired-before-reload";
+// True when this page load follows a pairing, so the app can offer a passkey. The pairing page
+// reloads once paired; reading its mark only at startup keeps the outgoing page from using it up.
+let pairedWithCredential = takePairedBeforeReload();
 let explicitPairingRequested = false;
 const AUTH_SESSION_ESTABLISH_TIMEOUT_MS = 2_000;
 const AUTH_SESSION_ESTABLISH_STEP_MS = 100;
+
+function takePairedBeforeReload(): boolean {
+  try {
+    const paired = window.sessionStorage.getItem(PAIRED_BEFORE_RELOAD_KEY) !== null;
+    window.sessionStorage.removeItem(PAIRED_BEFORE_RELOAD_KEY);
+    return paired;
+  } catch {
+    return false;
+  }
+}
+
+function markPairedBeforeReload() {
+  try {
+    window.sessionStorage.setItem(PAIRED_BEFORE_RELOAD_KEY, "1");
+  } catch {
+    // Without storage only the passkey offer is lost; Settings can still add one.
+  }
+}
 
 export function peekPairingTokenFromUrl(): string | null {
   return getPairingTokenFromUrl(new URL(window.location.href));
@@ -380,7 +400,7 @@ export async function submitServerAuthCredential(credential: string): Promise<vo
   resolvedAuthenticatedGateState = null;
   await exchangeBootstrapCredential(trimmedCredential);
   await completeBrowserSessionSignIn();
-  pairedWithCredential = true;
+  markPairedBeforeReload();
   stripPairingTokenFromUrl();
 }
 
