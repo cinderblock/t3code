@@ -7,6 +7,7 @@ import type {
   ServerProviderUsageWindow,
   UsageHistorySample,
 } from "@t3tools/contracts";
+import { percentOfPace, type PaceOptions } from "@t3tools/shared/usageLimits";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 
@@ -19,6 +20,7 @@ import {
   formatPercent,
   seriesStyle,
   type SeriesStyle,
+  spreadLabels,
   windowHours,
   windowLongLabel,
   windowScopeName,
@@ -32,6 +34,9 @@ const PAD_RIGHT = 8;
 const PAD_TOP = 8;
 const PAD_BOTTOM = 18;
 const PLOT_HEIGHT = CHART_HEIGHT - PAD_TOP - PAD_BOTTOM;
+const PACE_LABEL_GAP = 11;
+/** Past this share of the plot, labels beside "now" no longer fit on its right. */
+const PACE_LABEL_FLIP = 0.6;
 /**
  * Without a reset time the domain is anchored on "now", which changes every
  * render. Rounding it keeps the history query key — and so the cached read —
@@ -200,6 +205,48 @@ function PaceLine(props: {
   );
 }
 
+/** Each series' percent of even pace, beside its line's end. */
+function PaceLabels(props: {
+  labels: ReadonlyArray<{
+    id: string;
+    usedPercent: number;
+    pace: number;
+    text: string;
+    color: string;
+  }>;
+  nowX: number;
+  width: number;
+}) {
+  const { labels, nowX, width } = props;
+  const flipped = nowX > PAD_LEFT + PACE_LABEL_FLIP * plotWidth(width);
+  const floor = percentToY(0) - 3;
+  // Usage climbs to "now" from below, so above is clear on the left. On the right only the pace
+  // line needs avoiding.
+  const baselines = spreadLabels(
+    labels.map(({ usedPercent, pace }) => {
+      const y = percentToY(usedPercent);
+      if (flipped) return y - 6;
+      return pace > 100 ? y - 2 : Math.min(y + 8, floor);
+    }),
+    PACE_LABEL_GAP,
+  );
+  return labels.map(({ id, text, color }, index) => (
+    <text
+      key={id}
+      x={flipped ? nowX - 6 : nowX + 7}
+      y={baselines[index]}
+      textAnchor={flipped ? "end" : "start"}
+      fill={color}
+      stroke="var(--color-background)"
+      strokeWidth={3}
+      strokeLinejoin="round"
+      className="text-3xs font-medium tabular-nums [paint-order:stroke]"
+    >
+      {text}
+    </text>
+  ));
+}
+
 /** The line a series draws in the chart, for a legend beside it. */
 export function SeriesSwatch({ index, color }: { index: number; color: string }) {
   const style = seriesStyle(index, color);
@@ -228,11 +275,12 @@ export function UsageHistoryChart(props: {
   windows: ReadonlyArray<ServerProviderUsageWindow>;
   /** How long before the reset queued work may have spent everything. */
   drainMs: number;
+  paceOptions: PaceOptions;
   /** The strip's clock, so the chart's "now" ticks with the meters. */
   nowMs: number;
   color: string;
 }) {
-  const { environmentId, instanceId, windows, drainMs, nowMs, color } = props;
+  const { environmentId, instanceId, windows, drainMs, paceOptions, nowMs, color } = props;
   const gt = useGT();
   const messages = useMessages();
   const [hoverX, setHoverX] = useState<number | null>(null);
@@ -265,6 +313,24 @@ export function UsageHistoryChart(props: {
   const hoverTimeMs =
     hoverX === null ? null : startMs + ((hoverX - PAD_LEFT) / plotWidth(width)) * (endMs - startMs);
   const nowX = timeToX(nowMs, domain);
+  const paceLabels = windows.flatMap((window, index) => {
+    const pace = percentOfPace(window, nowMs, { ...paceOptions, drainMs });
+    if (pace === null) return [];
+    return {
+      id: window.id,
+      usedPercent: window.usedPercent,
+      pace,
+      text: gt`${{ percent: pace }}% of pace`,
+      color: seriesStyle(index, color).color,
+    };
+  });
+  const ariaWindows = windows
+    .map((window) => {
+      const label = windowLongLabel(window, messages);
+      const pace = paceLabels.find(({ id }) => id === window.id);
+      return pace ? `${label} (${pace.text})` : label;
+    })
+    .join(", ");
 
   return (
     <svg
@@ -272,7 +338,7 @@ export function UsageHistoryChart(props: {
       viewBox={`0 0 ${width} ${CHART_HEIGHT}`}
       className="w-full"
       role="img"
-      aria-label={gt`${{ windows: windows.map((window) => windowLongLabel(window, messages)).join(", ") }} usage history`}
+      aria-label={gt`${{ windows: ariaWindows }} usage history`}
       onMouseMove={(event) => {
         const rect = event.currentTarget.getBoundingClientRect();
         const x = ((event.clientX - rect.left) / rect.width) * width;
@@ -380,6 +446,8 @@ export function UsageHistoryChart(props: {
           hoverTimeMs={hoverTimeMs}
         />
       ))}
+      {/* The hovered reading takes their place. */}
+      {hoverTimeMs === null ? <PaceLabels labels={paceLabels} nowX={nowX} width={width} /> : null}
     </svg>
   );
 }

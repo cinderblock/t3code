@@ -869,6 +869,7 @@ function LimitChart({
         instanceId={account.instanceId}
         windows={windows}
         drainMs={drainMs}
+        paceOptions={paceOptions}
         nowMs={now}
         color={color}
       />

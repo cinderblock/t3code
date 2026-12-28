@@ -1045,6 +1045,20 @@ export function paceRemainingPercent(
   return elapsed === null ? null : Math.round((1 - elapsed) * 100);
 }
 
+/** Below this, whole-point readings make used-over-expected swing wildly. */
+const PACE_RATIO_MIN_EXPECTED = 0.02;
+
+/** Usage as a percent of what even pace expects by `now`: 100 is on pace, more is ahead. */
+export function percentOfPace(
+  window: ServerProviderUsageWindow,
+  now: number,
+  pace?: PaceOptions,
+): number | null {
+  const elapsed = elapsedShare(window, now, pace);
+  if (elapsed === null || elapsed < PACE_RATIO_MIN_EXPECTED) return null;
+  return Math.round(window.usedPercent / elapsed);
+}
+
 export type LimitPace = "ahead" | "on" | "under";
 
 export function paceOf(

@@ -12,6 +12,7 @@ import {
   oldestUsageCheckMs,
   sendLaterWindowKinds,
   sortWindowsForDisplay,
+  spreadLabels,
   usageIsStale,
   usageRefreshDue,
   windowScopeName,
@@ -243,6 +244,10 @@ describe("reset-credit pace restarts", () => {
     expect(earlyRestartTimes(samples, resetMs, week)).toEqual([
       Date.parse("2026-11-16T02:22:00.000Z"),
     ]);
+  });
+
+  it("keeps close chart labels apart and in order", () => {
+    expect(spreadLabels([100, 40, 98, 95], 10)).toEqual([100, 40, 90, 80]);
   });
 
   it("jumps to each restart's own starting point", () => {

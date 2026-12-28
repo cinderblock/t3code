@@ -114,6 +114,17 @@ export function evenPacePoints(
   return points;
 }
 
+/** Baselines for labels stacked beside one another: nudged up until `gap` apart, in input order. */
+export function spreadLabels(baselines: ReadonlyArray<number>, gap: number): number[] {
+  const placed = [...baselines];
+  const fromBottom = baselines.map((_, index) => index).sort((a, b) => placed[b]! - placed[a]!);
+  for (let rank = 1; rank < fromBottom.length; rank += 1) {
+    const index = fromBottom[rank]!;
+    placed[index] = Math.min(placed[index]!, placed[fromBottom[rank - 1]!]! - gap);
+  }
+  return placed;
+}
+
 export interface LimitGroup {
   readonly key: string;
   /** Null for a lone `other` window, whose own label says what it is. */

@@ -20,6 +20,7 @@ import {
   exhaustedUsageWindow,
   paceOf,
   paceRemainingPercent,
+  percentOfPace,
   duePaceStart,
   usageLimitDisplayPercent,
   resolveNewThreadModelSelection,
@@ -243,6 +244,10 @@ describe("pace", () => {
     expect(elapsedShare(restarted, now)).toBeCloseTo(1 / 3);
     expect(paceRemainingPercent(restarted, now)).toBe(67);
     expect(elapsedShare(restarted, now, { restartsOnReset: false })).toBeCloseTo(0.6);
+    expect(percentOfPace({ ...restarted, usedPercent: 20 }, now)).toBe(60);
+    expect(
+      percentOfPace({ ...restarted, usedPercent: 1 }, Date.parse(restarted.restartedAt!)),
+    ).toBe(null);
   });
 
   it("starts pace again once per period, and only when usage is ahead", () => {
