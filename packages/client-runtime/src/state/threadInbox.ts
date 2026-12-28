@@ -51,25 +51,26 @@ export function isThreadRunWorking(thread: WorkingThreadInput): boolean {
   return !(thread.interactionMode === "plan" && thread.hasActionableProposedPlan && runSettled);
 }
 
-export type InboxShelf = "working" | "scheduled";
+/** Where an idle thread waits for an unsent message: its own send time, or something holding it back. */
+export type WaitingShelf = "scheduled" | "held";
+export type InboxShelf = "working" | WaitingShelf;
 
 /**
- * The shelf a thread sits on instead of the inbox. Real work wins over a scheduled message,
+ * The shelf a thread sits on instead of the inbox. Real work wins over an unsent message,
  * which starts no run, so idle checks (restarts, updates) never see it. A failed run stays
- * scheduled (a message queued after a usage cap is the common case); a request for the user
+ * shelved (a message queued after a usage cap is the common case); a request for the user
  * does not.
  */
 export function resolveThreadShelf(
   thread: WorkingThreadInput & Partial<Pick<EnvironmentThreadShell, "pendingGuestMessageCount">>,
-  scheduled: boolean,
+  waiting: WaitingShelf | null,
 ): InboxShelf | null {
   if (isThreadWorking(thread)) return "working";
-  return scheduled &&
-    !thread.hasPendingApprovals &&
+  return !thread.hasPendingApprovals &&
     !thread.hasPendingUserInput &&
     thread.pendingSubagentRequest == null &&
     (thread.pendingGuestMessageCount ?? 0) === 0
-    ? "scheduled"
+    ? waiting
     : null;
 }
 
@@ -403,7 +404,7 @@ export function createInboxReturnTracker() {
     getSnapshot: () => version,
     observe(
       threads: readonly TrackedInboxThread[] | null,
-      isScheduled?: (thread: ThreadKeyInput) => boolean,
+      waitingShelf?: (thread: ThreadKeyInput) => WaitingShelf | null,
     ): {
       readonly shelf: (thread: WorkingThreadInput & ThreadKeyInput) => InboxShelf | null;
       readonly isWorking: (thread: WorkingThreadInput & ThreadKeyInput) => boolean;
@@ -442,7 +443,7 @@ export function createInboxReturnTracker() {
           else seenExisting += 1;
         }
         const from = previous?.shelf ?? null;
-        const actual = resolveThreadShelf(thread, isScheduled?.(thread) === true);
+        const actual = resolveThreadShelf(thread, waitingShelf?.(thread) ?? null);
         const hasPlacement = actual !== null || from !== null;
         const archivedAt = hasPlacement ? (thread.archivedAt ?? null) : null;
         const deletedAt = hasPlacement ? (thread.deletedAt ?? null) : null;
@@ -461,7 +462,7 @@ export function createInboxReturnTracker() {
         let pending: { deadline: number; completedAt: number | null } | null = null;
         let completedAt: number | null = null;
         // Only shelf placement is held: execution state and attention requests stay authoritative.
-        // Leaving Working holds even onto Scheduled, and a sent message holds until its run starts.
+        // Leaving Working holds even onto a waiting shelf, and a sent message holds until its run starts.
         if (previous !== undefined && from !== null && from !== actual && actual !== "working") {
           // Use the same completion time before and after reload. The grace delays display only.
           // Background work can return without a new completion, so keep its observed return time.
@@ -476,10 +477,10 @@ export function createInboxReturnTracker() {
             thread.hasPendingUserInput ||
             thread.pendingSubagentRequest != null ||
             (thread.pendingGuestMessageCount ?? 0) > 0;
-          // A failure or plan it sat in Scheduled with is no news when its message goes out.
+          // A failure or plan it waited with is no news when its message goes out.
           const actionable =
             asksUser ||
-            (from !== "scheduled" &&
+            (from === "working" &&
               ((thread.interactionMode === "plan" && thread.hasActionableProposedPlan) ||
                 thread.runtime?.lastError != null ||
                 thread.latestRun?.status === "failed"));

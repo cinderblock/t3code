@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { ServerProvider } from "@t3tools/contracts";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+import type { QueuedMessage, ServerProvider } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 
-import { usageResetsForInstance } from "./quota.ts";
+import { usageResetsForInstance, waitingThreadShelves } from "./quota.ts";
 
 const makeProvider = (
   instanceId: string,
@@ -110,5 +110,40 @@ describe("usageResetsForInstance", () => {
   it("has no resets for an instance without published limits", () => {
     expect(usageResetsForInstance([makeProvider("codex")], "codex")).toEqual({});
     expect(usageResetsForInstance([], "claude")).toEqual({});
+  });
+});
+
+describe("waitingThreadShelves", () => {
+  const at = { type: "at", at: "2026-10-28T09:00:00.000Z" } as const;
+  const pace = { type: "pace" } as const;
+  const message = (
+    threadId: string,
+    trigger: QueuedMessage["trigger"],
+    overrides: Partial<Pick<QueuedMessage, "status" | "paceHeldSince">> = {},
+  ) => ({ threadId: ThreadId.make(threadId), status: "pending" as const, trigger, ...overrides });
+
+  it("splits messages with a send time from ones something holds back", () => {
+    const shelves = waitingThreadShelves("env", [
+      message("timed", at),
+      message("pace", pace),
+      message("reset", { type: "window-reset", accountKey: "claude", windowId: "five_hour" }),
+      message("other-thread", {
+        type: "thread",
+        threadId: ThreadId.make("timed"),
+        until: "finished",
+      }),
+      message("due-but-over-pace", at, { paceHeldSince: "2026-10-28T09:00:05.000Z" }),
+      message("both", pace),
+      message("both", at),
+      message("sent", at, { status: "sent" }),
+    ]);
+    expect(Object.fromEntries(shelves)).toEqual({
+      "env:timed": "scheduled",
+      "env:pace": "held",
+      "env:reset": "held",
+      "env:other-thread": "held",
+      "env:due-but-over-pace": "held",
+      "env:both": "held",
+    });
   });
 });

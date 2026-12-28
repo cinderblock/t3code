@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { queuedMessageShelf } from "@t3tools/client-runtime/state/quota";
 import {
   AuthProvidersManageScope,
   type EnvironmentId,
@@ -110,7 +111,8 @@ function describePendingMessage(
 
 /**
  * Rows above the composer for the active thread's queued messages. Pending rows can send now,
- * retarget their trigger, or go back to the composer. Failed rows, and cancelled rows nobody took
+ * retarget their trigger, or go back to the composer. One with its own send time asks before it
+ * goes early. Failed rows, and cancelled rows nobody took
  * back such as an agent's cancel, can requeue, send now, go back to the composer, or be dismissed.
  */
 export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
@@ -156,6 +158,7 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
   // Attachments download before the cancel, so a click can take a while to land.
   const [takingBackMessageId, setTakingBackMessageId] = useState<string | null>(null);
   const [sendingNowMessageId, setSendingNowMessageId] = useState<string | null>(null);
+  const [confirmingEarlyMessageId, setConfirmingEarlyMessageId] = useState<string | null>(null);
   const [requeueingMessageId, setRequeueingMessageId] = useState<string | null>(null);
   const [refreshingInstanceId, setRefreshingInstanceId] = useState<ProviderInstanceId | null>(null);
   const takeBack = useStableCallback((message: QueuedMessage) => {
@@ -175,6 +178,7 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
       requeueingMessageId !== null
     )
       return;
+    setConfirmingEarlyMessageId(null);
     setSendingNowMessageId(message.id);
     void sendNowQueuedMessage({ environmentId, input: { id: message.id } }).finally(() =>
       setSendingNowMessageId(null),
@@ -329,6 +333,28 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
           <span className="text-muted-foreground">
             <T>Sending…</T>
           </span>
+        ) : confirmingEarlyMessageId === message.id &&
+          queuedMessageShelf(message) === "scheduled" ? (
+          // Keep scheduled comes first, so a second click where Send now was changes nothing.
+          <>
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setConfirmingEarlyMessageId(null)}
+            >
+              <T>Keep scheduled</T>
+            </Button>
+            <Button
+              size="xs"
+              variant="ghost-muted"
+              disabled={busy}
+              onClick={() => sendNow(message)}
+            >
+              <ArrowUpIcon />
+              <T>Send early</T>
+            </Button>
+          </>
         ) : (
           <>
             {canSignIn && provider !== null ? (
@@ -358,7 +384,11 @@ export const QueuedMessagesPanel = memo(function QueuedMessagesPanel(props: {
               size="xs"
               variant="ghost-muted"
               disabled={busy}
-              onClick={() => sendNow(message)}
+              onClick={() =>
+                queuedMessageShelf(message) === "scheduled"
+                  ? setConfirmingEarlyMessageId(message.id)
+                  : sendNow(message)
+              }
             >
               <ArrowUpIcon />
               <T>Send now</T>

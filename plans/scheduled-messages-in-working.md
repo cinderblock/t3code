@@ -85,3 +85,26 @@ idle restart that applies a T3 Code update.
 - Tests: `ThreadSettlementService.test.ts` "never settles a thread holding a send-later
   message" (fails without the change, verified), `PendingQueuedThreads.test.ts` (SQL).
 - Takes effect after the server restarts.
+
+## Split into Scheduled and Held (user asked 2026-12-28)
+
+- User: timed threads and threads held back "usually for quota reasons" must not share a section, and
+  timed ones are "too easy to accidentally send manually".
+- **Scheduled**: the message has its own send time (`at`). **Held**: every other trigger (pace, window
+  reset, headroom, another thread), and a timed message that came due and is held for pace
+  (`paceHeldSince`). A thread with both kinds is Held. Rule: `queuedMessageShelf` in client-runtime
+  `state/quota.ts`.
+- One setting still controls both (`sidebarScheduledShelfEnabled`, now "Scheduled and Held sections").
+- **Send now** on a timed message asks first (**Keep scheduled** / **Send early**). Nothing sits where
+  the first click landed, so a double click does nothing. Checked in the real app with a throwaway scenario.
+- Mobile has neither section (threads stay in Working); its row label reads Scheduled or Held.
+- Not covered: over-pace sends from the official mobile app. See `ISSUES.md`.
+
+### Why agents use send-later instead of T3's scheduled tasks for one-off checks
+
+- `t3_send_later` (2026-10-30) is the tool described for "once"; `schedule_task` is for repeating work.
+- One-time scheduled tasks do clean up: since upstream `17c142588b0` (2026-11-17) a task deletes itself
+  after its turn completes. Older finished ones, and ones whose run failed, stay in Settings.
+- Send-later waits for usage pace, merges late messages into one turn, keeps the thread from
+  auto-settling, and shows in the thread. A scheduled task's run skips the pace gate (`Orchestrator.ts`,
+  `queuesBehindPaceHeld`), and its thread doesn't appear in Scheduled.

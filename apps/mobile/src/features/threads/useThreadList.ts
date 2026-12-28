@@ -21,7 +21,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../../state/olderSettledShelf";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
-import { useScheduledThreadKeys } from "../../state/scheduled-messages";
+import { useWaitingThreadShelves } from "../../state/scheduled-messages";
 import {
   buildThreadListItems,
   buildThreadListRowItems,
@@ -154,11 +154,12 @@ function visibleReorderEnvironmentIdsForMask(
  */
 function observeInbox(
   threads: Parameters<typeof threadListInboxReturns.observe>[0],
-  scheduledThreadKeys: ReadonlySet<string>,
+  waitingShelves: ReturnType<typeof useWaitingThreadShelves>,
   _expiredGraceVersion: number,
 ) {
-  return threadListInboxReturns.observe(threads, (thread) =>
-    scheduledThreadKeys.has(`${thread.environmentId}:${thread.id}`),
+  return threadListInboxReturns.observe(
+    threads,
+    (thread) => waitingShelves.get(`${thread.environmentId}:${thread.id}`) ?? null,
   );
 }
 
@@ -197,7 +198,7 @@ export function useThreadList(input: {
   const messages = useMessages();
   const { threads, workingShelfEnabled, projectFolders = null } = input;
   const activeReorderDisabled = workingShelfEnabled || projectFolders !== null;
-  const scheduledThreadKeys = useScheduledThreadKeys(threads.map((thread) => thread.environmentId));
+  const waitingShelves = useWaitingThreadShelves(threads.map((thread) => thread.environmentId));
   const layoutTime = useMemo(
     () => threadListLayoutTime({ threads, now: input.now, searchQuery: input.searchQuery }),
     [threads, input.now, input.searchQuery],
@@ -211,10 +212,10 @@ export function useThreadList(input: {
     () =>
       observeInbox(
         workingShelfEnabled && projectFolders === null ? threads : null,
-        scheduledThreadKeys,
+        waitingShelves,
         inboxVersion,
       ),
-    [threads, workingShelfEnabled, projectFolders, scheduledThreadKeys, inboxVersion],
+    [threads, workingShelfEnabled, projectFolders, waitingShelves, inboxVersion],
   );
   // Section order does not depend on reorder permissions, so host readiness updates skip re-sorting.
   const orderedReorderSections = useMemo(
@@ -318,7 +319,7 @@ export function useThreadList(input: {
         projectFolders,
         inboxReturnAt: inbox.returnedAt,
         inboxSortDirections: input.inboxSortDirections,
-        // Mobile has no Scheduled section, so a send-later message keeps its thread in Working.
+        // Mobile has no Scheduled or Held section, so a send-later message keeps its thread in Working.
         isWorking: (thread) => inbox.shelf(thread) !== null,
         snoozedShelfExpanded: input.snoozedShelfExpanded,
         settledShelfExpanded: input.settledShelfExpanded,

@@ -565,7 +565,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       : []),
     ...(settings.sidebarScheduledShelfEnabled !==
     DEFAULT_UNIFIED_SETTINGS.sidebarScheduledShelfEnabled
-      ? [gt`Scheduled section`]
+      ? [gt`Scheduled and Held sections`]
       : []),
     ...(settings.sidebarFocusPunchThrough !== DEFAULT_UNIFIED_SETTINGS.sidebarFocusPunchThrough
       ? [gt`Focus: high priority shows through`]
@@ -1115,12 +1115,12 @@ export function GeneralSettingsPanel() {
         {settings.sidebarWorkingShelfEnabled ? (
           <SettingsRow
             {...setting("scheduled-section")}
-            description={gt`Idle threads with a send-later message get a Scheduled section; working ones stay in Working. The boring sidebar keeps them in folders. A send-later message never holds off a restart or update.`}
+            description={gt`Idle threads with a timed message go in Scheduled. Ones waiting on usage or another thread go in Held. Working threads stay in Working, and the boring sidebar keeps all threads in folders. Scheduled and Held messages never delay a restart or update.`}
             resetAction={
               settings.sidebarScheduledShelfEnabled !==
               DEFAULT_UNIFIED_SETTINGS.sidebarScheduledShelfEnabled ? (
                 <SettingResetButton
-                  ariaLabel={gt`Reset Scheduled section to default`}
+                  ariaLabel={gt`Reset Scheduled and Held sections to default`}
                   onClick={() =>
                     updateSettings({
                       sidebarScheduledShelfEnabled:
@@ -1136,7 +1136,7 @@ export function GeneralSettingsPanel() {
                 onCheckedChange={(checked) =>
                   updateSettings({ sidebarScheduledShelfEnabled: Boolean(checked) })
                 }
-                aria-label={gt`Scheduled section`}
+                aria-label={gt`Scheduled and Held sections`}
               />
             }
           />

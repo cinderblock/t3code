@@ -44,6 +44,7 @@ import {
   createInboxReturnTracker,
   resolveThreadShelf,
   inboxActiveOrder,
+  type WaitingShelf,
 } from "@t3tools/client-runtime/state/thread-inbox";
 import {
   createMemoizedSettledThreadSorter,
@@ -186,7 +187,7 @@ import { environmentPresentations } from "../state/presentation";
 import {
   commonSnoozeUsageResets,
   readThreadSnoozeUsageResets,
-  scheduledThreadKeysAtom,
+  waitingThreadShelvesAtom,
 } from "../state/quota";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { offlineShellEnvironmentIdsAtom } from "../state/shell";
@@ -474,6 +475,7 @@ const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
 const BLOCKED_SHELF_EXPANDED_KEY = "t3code:sidebar:blocked-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
+const HELD_SHELF_EXPANDED_KEY = "t3code:sidebar:held-expanded";
 const SCHEDULED_SHELF_EXPANDED_KEY = "t3code:sidebar:scheduled-expanded";
 
 const inboxReturns = createInboxReturnTracker();
@@ -503,7 +505,7 @@ interface SidebarThreadPartitionInput {
   readonly connectedEnvironmentIds: readonly EnvironmentId[];
   readonly optimisticDrop: SidebarOptimisticDrop | null;
   readonly workingShelfEnabled: boolean;
-  readonly scheduledThreadKeys: ReadonlySet<string>;
+  readonly waitingShelves: ReadonlyMap<string, WaitingShelf>;
   readonly inboxSortDirections: SidebarInboxSortDirections;
   /** Boring mode: folders list active threads by the user's latest message. */
   readonly sortActiveBySend: boolean;
@@ -627,11 +629,11 @@ function useSidebarThreads(input: {
   const workingShelfSetting = useClientSettings((s) => s.sidebarWorkingShelfEnabled);
   const workingShelfEnabled = workingShelfSetting && folderGroups === null;
   const scheduledShelfEnabled = useClientSettings((s) => s.sidebarScheduledShelfEnabled);
-  // Boring mode keeps scheduled threads in their folders; their rows still read Scheduled.
-  const scheduledThreadKeys = useAtomValue(
+  // Boring mode keeps these threads in their folders; their rows still read Scheduled or Held.
+  const waitingShelves = useAtomValue(
     workingShelfSetting && scheduledShelfEnabled
-      ? scheduledThreadKeysAtom([...serverConfigs.keys()].join(","))
-      : scheduledThreadKeysAtom(""),
+      ? waitingThreadShelvesAtom([...serverConfigs.keys()].join(","))
+      : waitingThreadShelvesAtom(""),
   );
   const inboxSortDirections = useClientSettings((s) => s.sidebarInboxSortDirections);
   const inboxReturnsVersion = useSyncExternalStore(
@@ -657,6 +659,11 @@ function useSidebarThreads(input: {
   );
   const [workingShelfExpanded, setWorkingShelfExpanded] = useLocalStorage(
     WORKING_SHELF_EXPANDED_KEY,
+    false,
+    Schema.Boolean,
+  );
+  const [heldShelfExpanded, setHeldShelfExpanded] = useLocalStorage(
+    HELD_SHELF_EXPANDED_KEY,
     false,
     Schema.Boolean,
   );
@@ -694,7 +701,7 @@ function useSidebarThreads(input: {
       connectedEnvironmentIds,
       optimisticDrop,
       workingShelfEnabled,
-      scheduledThreadKeys,
+      waitingShelves,
       inboxSortDirections,
       sortActiveBySend: folderGroups !== null,
       clockKey: `${snoozeWakeClock}:${inboxReturnsVersion}`,
@@ -710,6 +717,7 @@ function useSidebarThreads(input: {
     pinnedThreads,
     activeThreads,
     workingThreads,
+    heldThreads,
     scheduledThreads,
     blockedThreads,
     snoozedThreads,
@@ -751,6 +759,9 @@ function useSidebarThreads(input: {
   const visibleBlockedThreads = blockedShelfExpanded
     ? blockedThreads
     : routeThreadOnly(blockedThreads, shelfRouteThreadKey);
+  const visibleHeldThreads = heldShelfExpanded
+    ? heldThreads
+    : routeThreadOnly(heldThreads, routeRowThreadKey);
   const visibleScheduledThreads = scheduledShelfExpanded
     ? scheduledThreads
     : routeThreadOnly(scheduledThreads, routeRowThreadKey);
@@ -787,6 +798,7 @@ function useSidebarThreads(input: {
       ? activeThreads
       : projectFolders.flatMap((folder) => folder.threads)),
     ...visibleWorkingThreads,
+    ...visibleHeldThreads,
     ...visibleScheduledThreads,
     ...visibleBlockedThreads,
     ...visibleSnoozedThreads,
@@ -797,6 +809,7 @@ function useSidebarThreads(input: {
     [pinnedThreads, "pinned"],
     [activeThreads, "active"],
     [workingThreads, "working"],
+    [heldThreads, "held"],
     [scheduledThreads, "scheduled"],
     [blockedThreads, "blocked"],
     [snoozedThreads, "snoozed"],
@@ -809,11 +822,12 @@ function useSidebarThreads(input: {
     focusState,
     workingShelfEnabled,
     threads,
-    scheduledThreadKeys,
+    waitingShelves,
     searchableThreads: [
       ...pinnedThreads,
       ...activeThreads,
       ...workingThreads,
+      ...heldThreads,
       ...scheduledThreads,
       ...blockedThreads,
       ...snoozedThreads,
@@ -837,6 +851,8 @@ function useSidebarThreads(input: {
     toggleSnoozedShelf: () => setSnoozedShelfExpanded((value) => !value),
     workingShelfExpanded,
     toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
+    heldShelfExpanded,
+    toggleHeldShelf: () => setHeldShelfExpanded((value) => !value),
     scheduledShelfExpanded,
     toggleScheduledShelf: () => setScheduledShelfExpanded((value) => !value),
     projectFolders,
@@ -854,6 +870,7 @@ function useSidebarThreads(input: {
     visibleBlockedThreads,
     visibleSnoozedThreads,
     visibleWorkingThreads,
+    visibleHeldThreads,
     visibleScheduledThreads,
     orderedThreadKeys: orderedThreads.map(threadShellKey),
     threadByKey: new Map(orderedThreads.map((thread) => [threadShellKey(thread), thread] as const)),
@@ -908,6 +925,7 @@ function applySidebarLabelFilter(
       pinnedThreads: keep(partition.pinnedThreads),
       activeThreads: keep(partition.activeThreads),
       workingThreads: keep(partition.workingThreads),
+      heldThreads: keep(partition.heldThreads),
       scheduledThreads: keep(partition.scheduledThreads),
       blockedThreads: keep(partition.blockedThreads),
       snoozedThreads: keep(partition.snoozedThreads),
@@ -927,7 +945,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     serverConfigs,
     optimisticDrop,
     workingShelfEnabled,
-    scheduledThreadKeys,
+    waitingShelves,
     inboxSortDirections,
     sortActiveBySend,
   } = input;
@@ -936,20 +954,21 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     scopedProjectKeys,
     delegatedUnderParent,
   }).filter((thread) => !offlineEnvironmentIds.has(thread.environmentId));
-  const isScheduled = (thread: Pick<EnvironmentThreadShell, "environmentId" | "id">) =>
-    scheduledThreadKeys.has(`${thread.environmentId}:${thread.id}`);
-  const inboxObservation = inboxReturns.observe(workingShelfEnabled ? threads : null, isScheduled);
+  const waitingShelf = (thread: Pick<EnvironmentThreadShell, "environmentId" | "id">) =>
+    waitingShelves.get(`${thread.environmentId}:${thread.id}`) ?? null;
+  const inboxObservation = inboxReturns.observe(workingShelfEnabled ? threads : null, waitingShelf);
   const pinned: EnvironmentThreadShell[] = [];
   const active: EnvironmentThreadShell[] = [];
   const working: EnvironmentThreadShell[] = [];
+  const held: EnvironmentThreadShell[] = [];
   const scheduled: EnvironmentThreadShell[] = [];
   const inbox = (thread: EnvironmentThreadShell, manuallyMoved = false) => {
     // A group stays in place while its members work, so its threads never wait on a shelf.
     if (!workingShelfEnabled || thread.group) return active;
     const shelf = manuallyMoved
-      ? resolveThreadShelf(thread, isScheduled(thread))
+      ? resolveThreadShelf(thread, waitingShelf(thread))
       : inboxObservation.shelf(thread);
-    return shelf === "working" ? working : shelf === "scheduled" ? scheduled : active;
+    return shelf === null ? active : { working, held, scheduled }[shelf];
   };
   const blocked: EnvironmentThreadShell[] = [];
   const snoozed: EnvironmentThreadShell[] = [];
@@ -1049,6 +1068,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
             getId: threadShellKey,
           }),
     workingThreads: sortWorkingThreadsBySend(working),
+    heldThreads: sortWorkingThreadsBySend(held),
     scheduledThreads: sortWorkingThreadsBySend(scheduled),
     blockedThreads: adjacentGroupMembers(
       blocked.toSorted((left, right) =>
@@ -1745,11 +1765,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   );
 
   const {
-    scheduledThreadKeys,
+    waitingShelves,
     pinnedThreads,
     draggableThreadKeys,
     activeThreads,
     workingThreads,
+    heldThreads,
     scheduledThreads,
     blockedThreads,
     snoozedThreads,
@@ -1773,6 +1794,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     toggleSnoozedShelf,
     workingShelfExpanded,
     toggleWorkingShelf,
+    heldShelfExpanded,
+    toggleHeldShelf,
     scheduledShelfExpanded,
     toggleScheduledShelf,
     projectFolders,
@@ -1782,6 +1805,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     visibleBlockedThreads,
     visibleSnoozedThreads,
     visibleWorkingThreads,
+    visibleHeldThreads,
     visibleScheduledThreads,
     orderedThreadKeys: allOrderedThreadKeys,
     threadByKey,
@@ -1823,6 +1847,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         ["pinned", pinnedThreads],
         ["active", projectFolders === null ? activeThreads : []],
         ["working", workingShelfExpanded ? visibleWorkingThreads : []],
+        ["held", heldShelfExpanded ? visibleHeldThreads : []],
         ["scheduled", scheduledShelfExpanded ? visibleScheduledThreads : []],
         ["blocked", blockedShelfExpanded ? visibleBlockedThreads : []],
         ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
@@ -2398,6 +2423,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectFolders !== null ||
     dragState?.contextDrag === true ||
     dragState?.activeSection === "working" ||
+    dragState?.activeSection === "held" ||
     dragState?.activeSection === "scheduled";
   const dragTargetSection = isContextDrag ? null : (dragState?.targetSection ?? null);
   const finishThreadDrag = (started: boolean) => {
@@ -2804,6 +2830,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     pinnedThreads.length +
       activeThreads.length +
       workingThreads.length +
+      heldThreads.length +
       scheduledThreads.length +
       blockedThreads.length +
       snoozedThreads.length ===
@@ -2860,6 +2887,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       pinnedThreads.length +
         activeThreads.length +
         workingThreads.length +
+        heldThreads.length +
         scheduledThreads.length +
         blockedThreads.length +
         snoozedThreads.length +
@@ -2878,6 +2906,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (workingThreads.length > 0) {
       items.push({ kind: "marker", marker: "working-header" });
       items.push(...rowsOf(visibleWorkingThreads, "working"));
+    }
+    if (heldThreads.length > 0) {
+      items.push({ kind: "marker", marker: "held-header" });
+      items.push(...rowsOf(visibleHeldThreads, "held"));
     }
     if (scheduledThreads.length > 0) {
       items.push({ kind: "marker", marker: "scheduled-header" });
@@ -2946,6 +2978,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const listMotionPass = { layoutKey: listMotionLayoutKey, animate: listMotionAnimate };
   const shelfLayoutKey = [
     workingShelfExpanded,
+    heldShelfExpanded,
     scheduledShelfExpanded,
     blockedShelfExpanded,
     snoozedShelfExpanded,
@@ -4663,9 +4696,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             dragState?.activeKey === threadKey && dragTargetSection === "pinned"
                           }
                           sweepAction={actionSweep?.keys.has(threadKey) ? actionSweep.action : null}
-                          scheduled={scheduledThreadKeys.has(
-                            `${thread.environmentId}:${thread.id}`,
-                          )}
+                          waitingShelf={
+                            waitingShelves.get(`${thread.environmentId}:${thread.id}`) ?? null
+                          }
                           blockedOnLabelText={
                             section === "blocked" && thread.blockedOn != null
                               ? blockedOnLabel(
@@ -4951,9 +4984,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             />,
                           );
                           break;
+                        case "held-header":
                         case "scheduled-header": {
-                          let scheduledWarning: string | null = null;
-                          for (const thread of scheduledThreads) {
+                          const held = item.marker === "held-header";
+                          const shelfThreads = held ? heldThreads : scheduledThreads;
+                          let pauseWarning: string | null = null;
+                          for (const thread of shelfThreads) {
                             const instanceId =
                               thread.runtime?.providerInstanceId ??
                               thread.modelSelection.instanceId;
@@ -4962,28 +4998,37 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 .get(thread.environmentId)
                                 ?.get(instanceId)?.scheduledPause ?? null;
                             if (pause === "unauthenticated") {
-                              scheduledWarning = gt({
+                              pauseWarning = gt({
                                 context: "sidebar section status: scheduled threads need sign-in",
                               })`Sign in`;
                               break;
                             }
                             if (pause === "unavailable") {
-                              scheduledWarning = gt({
+                              pauseWarning = gt({
                                 context: "sidebar section status: scheduled threads paused",
                               })`Paused`;
                             }
                           }
                           items.push(
                             <SidebarSectionHeader
-                              key="scheduled-shelf-header"
-                              marker="scheduled-header"
-                              className={cn(workingThreads.length === 0 && "mt-auto")}
-                              label={gt({ context: "sidebar section" })`Scheduled`}
-                              count={scheduledThreads.length}
-                              warning={scheduledWarning}
+                              key={held ? "held-shelf-header" : "scheduled-shelf-header"}
+                              marker={item.marker}
+                              className={cn(
+                                workingThreads.length + (held ? 0 : heldThreads.length) === 0 &&
+                                  "mt-auto",
+                              )}
+                              label={
+                                held
+                                  ? gt({
+                                      context: "sidebar section: threads held back by usage limits",
+                                    })`Held`
+                                  : gt({ context: "sidebar section" })`Scheduled`
+                              }
+                              count={shelfThreads.length}
+                              warning={pauseWarning}
                               toggle={{
-                                expanded: scheduledShelfExpanded,
-                                onToggle: toggleScheduledShelf,
+                                expanded: held ? heldShelfExpanded : scheduledShelfExpanded,
+                                onToggle: held ? toggleHeldShelf : toggleScheduledShelf,
                               }}
                             />,
                           );
@@ -4995,7 +5040,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               key="blocked-shelf-header"
                               marker="blocked-header"
                               className={cn(
-                                workingThreads.length + scheduledThreads.length === 0 && "mt-auto",
+                                workingThreads.length +
+                                  heldThreads.length +
+                                  scheduledThreads.length ===
+                                  0 && "mt-auto",
                               )}
                               label={gt({ context: "sidebar section" })`Blocked`}
                               count={blockedThreads.length}
@@ -5013,6 +5061,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               marker="snoozed-header"
                               className={cn(
                                 workingThreads.length +
+                                  heldThreads.length +
                                   scheduledThreads.length +
                                   blockedThreads.length ===
                                   0 && "mt-auto",
@@ -5033,6 +5082,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               marker="settled-header"
                               className={cn(
                                 workingThreads.length +
+                                  heldThreads.length +
                                   scheduledThreads.length +
                                   blockedThreads.length +
                                   snoozedThreads.length ===

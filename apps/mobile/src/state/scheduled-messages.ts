@@ -1,8 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   createUsageEnvironmentAtoms,
-  scheduledThreadKeys,
+  waitingThreadShelves,
 } from "@t3tools/client-runtime/state/quota";
+import type { WaitingShelf } from "@t3tools/client-runtime/state/thread-inbox";
 import type { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -12,15 +13,15 @@ import { mobilePreferencesAtom } from "./preferences";
 
 const usageEnvironment = createUsageEnvironmentAtoms(connectionAtomRuntime);
 
-const NO_SCHEDULED_THREADS: ReadonlySet<string> = new Set();
+const NO_WAITING_THREADS: ReadonlyMap<string, WaitingShelf> = new Map();
 
 /**
- * `${environmentId}:${threadId}` of threads holding a send-later message, across the
- * comma-joined environment ids. Used only for Working placement and the row status.
+ * How each thread with an unsent send-later message waits, by `${environmentId}:${threadId}`,
+ * across the comma-joined environment ids. Used only for Working placement and the row status.
  */
-const scheduledThreadKeysAtom = Atom.family((environmentIds: string) =>
-  Atom.make((get): ReadonlySet<string> => {
-    const keys = environmentIds
+const waitingThreadShelvesAtom = Atom.family((environmentIds: string) =>
+  Atom.make((get): ReadonlyMap<string, WaitingShelf> => {
+    const shelves = environmentIds
       .split(",")
       .filter((environmentId) => environmentId.length > 0)
       .flatMap((environmentId) => {
@@ -34,20 +35,20 @@ const scheduledThreadKeysAtom = Atom.family((environmentIds: string) =>
             ),
           ),
         );
-        return scheduledThreadKeys(environmentId, projection?.messages ?? []);
+        return [...waitingThreadShelves(environmentId, projection?.messages ?? [])];
       });
-    return keys.length === 0 ? NO_SCHEDULED_THREADS : new Set(keys);
-  }).pipe(Atom.withLabel(`mobile-scheduled-thread-keys:${environmentIds}`)),
+    return shelves.length === 0 ? NO_WAITING_THREADS : new Map(shelves);
+  }).pipe(Atom.withLabel(`mobile-waiting-thread-shelves:${environmentIds}`)),
 );
 
-const threadScheduledAtom = Atom.family((key: string) =>
-  Atom.make((get): boolean => {
+const threadWaitingShelfAtom = Atom.family((key: string) =>
+  Atom.make((get): WaitingShelf | null => {
     const [environmentId, threadId] = JSON.parse(key) as [string, string];
-    return get(scheduledThreadKeysAtom(environmentId)).has(`${environmentId}:${threadId}`);
-  }).pipe(Atom.withLabel(`mobile-thread-scheduled:${key}`)),
+    return get(waitingThreadShelvesAtom(environmentId)).get(`${environmentId}:${threadId}`) ?? null;
+  }).pipe(Atom.withLabel(`mobile-thread-waiting-shelf:${key}`)),
 );
 
-const notScheduledAtom = Atom.make(false);
+const notWaitingAtom = Atom.make((): WaitingShelf | null => null);
 
 function useScheduledMessagesWorking(): boolean {
   const preferences = useAtomValue(mobilePreferencesAtom);
@@ -58,25 +59,25 @@ function useScheduledMessagesWorking(): boolean {
   );
 }
 
-/** Threads in `environmentIds` that hold a send-later message, when the user counts those as working. */
-export function useScheduledThreadKeys(
+/** How threads in `environmentIds` with a send-later message wait, when the user counts those as working. */
+export function useWaitingThreadShelves(
   environmentIds: ReadonlyArray<EnvironmentId>,
-): ReadonlySet<string> {
+): ReadonlyMap<string, WaitingShelf> {
   const enabled = useScheduledMessagesWorking();
   return useAtomValue(
-    scheduledThreadKeysAtom(enabled ? [...new Set(environmentIds)].sort().join(",") : ""),
+    waitingThreadShelvesAtom(enabled ? [...new Set(environmentIds)].sort().join(",") : ""),
   );
 }
 
-/** Whether one row should read "Scheduled"; re-renders only when that answer changes. */
-export function useThreadScheduled(thread: {
+/** Whether one row should read "Scheduled" or "Held"; re-renders only when that answer changes. */
+export function useThreadWaitingShelf(thread: {
   readonly environmentId: EnvironmentId;
   readonly id: string;
-}): boolean {
+}): WaitingShelf | null {
   const enabled = useScheduledMessagesWorking();
   return useAtomValue(
     enabled
-      ? threadScheduledAtom(JSON.stringify([thread.environmentId, thread.id]))
-      : notScheduledAtom,
+      ? threadWaitingShelfAtom(JSON.stringify([thread.environmentId, thread.id]))
+      : notWaitingAtom,
   );
 }

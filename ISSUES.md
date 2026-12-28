@@ -395,6 +395,18 @@ expected `/compact` is missing and only the message itself is sent. Reproduce fr
 `vp test run src/queue/QueuedMessageFirstSend.test.ts`. If it isn't only the test, a message sent to a
 stale session replays the whole old context uncached, which costs usage.
 
+## Over-pace messages sent from a phone don't put the thread in Held
+
+Found 2026-12-28 by reading the code; no thread was in this state at the time. A message sent over the
+usage pace cap by an unmodified upstream client is held as a queued run (`queueHoldReason:
+"usage_pace"`), not as a send-later message. Thread shells leave held runs out (`presentedShellRunId`
+in `ProjectionStore.ts`), so clients can't tell, and the thread sits in Active looking idle.
+
+Reproduce: with an account over its pace cap, send to an idle thread from the official mobile app, then
+look at that thread in the desktop sidebar.
+
+Why it matters: the Held section is meant to show everything waiting on usage, and these are missing.
+
 ## Server, desktop, and mobile tests that fail on the fork but pass upstream
 
 Seen 2026-12-21 on Linux (sentinel), on `master` `0fe052f778b` and on the upstream merge after it;

@@ -13,6 +13,7 @@ import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import type { Atom } from "effect/reactivity";
 
+import type { WaitingShelf } from "./threadInbox.ts";
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
@@ -78,14 +79,30 @@ export function usageResetsForInstance(
   return { session: resetOf("session"), weekly: resetOf("weekly") };
 }
 
-/** `${environmentId}:${threadId}` for each thread holding a message still waiting to send. */
-export function scheduledThreadKeys(
+/** A message with its own send time is scheduled until that time passes and usage pace holds it. */
+export function queuedMessageShelf(
+  message: Pick<QueuedMessage, "trigger" | "paceHeldSince">,
+): WaitingShelf {
+  return message.trigger.type === "at" && message.paceHeldSince === undefined
+    ? "scheduled"
+    : "held";
+}
+
+/**
+ * The shelf for each thread with a message still waiting to send, by `${environmentId}:${threadId}`.
+ * Held wins over scheduled: it can go out at any moment, while a scheduled one has a known time.
+ */
+export function waitingThreadShelves(
   environmentId: string,
-  messages: ReadonlyArray<Pick<QueuedMessage, "threadId" | "status">>,
-): ReadonlyArray<string> {
-  return messages
-    .filter((message) => message.status === "pending")
-    .map((message) => `${environmentId}:${message.threadId}`);
+  messages: ReadonlyArray<Pick<QueuedMessage, "threadId" | "status" | "trigger" | "paceHeldSince">>,
+): ReadonlyMap<string, WaitingShelf> {
+  const shelves = new Map<string, WaitingShelf>();
+  for (const message of messages) {
+    if (message.status !== "pending") continue;
+    const key = `${environmentId}:${message.threadId}`;
+    if (shelves.get(key) !== "held") shelves.set(key, queuedMessageShelf(message));
+  }
+  return shelves;
 }
 
 export interface QueuedMessagesProjection {

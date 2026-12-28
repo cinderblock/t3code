@@ -41,27 +41,31 @@ function thread(id: string, working: boolean) {
 
 describe("resolveThreadShelf", () => {
   it("shelves a thread that has never run, waiting on its first message, as scheduled", () => {
-    expect(resolveThreadShelf(thread("new", false), true)).toBe("scheduled");
+    expect(resolveThreadShelf(thread("new", false), "scheduled")).toBe("scheduled");
   });
 
   it("shelves an idle or failed thread holding a scheduled message as scheduled", () => {
-    expect(resolveThreadShelf(thread("a", false), true)).toBe("scheduled");
-    expect(resolveThreadShelf(thread("a", false), false)).toBeNull();
+    expect(resolveThreadShelf(thread("a", false), "scheduled")).toBe("scheduled");
+    expect(resolveThreadShelf(thread("a", false), null)).toBeNull();
     const failed = {
       ...thread("a", true),
       runtime: { ...thread("a", true).runtime!, status: "failed" as const, lastError: "limit" },
     };
     expect(isThreadWorking(failed)).toBe(false);
-    expect(resolveThreadShelf(failed, true)).toBe("scheduled");
+    expect(resolveThreadShelf(failed, "scheduled")).toBe("scheduled");
+  });
+
+  it("shelves a thread whose message is held back as held, not scheduled", () => {
+    expect(resolveThreadShelf(thread("a", false), "held")).toBe("held");
   });
 
   it("keeps a working thread in Working even with a scheduled message", () => {
-    expect(resolveThreadShelf(thread("a", true), true)).toBe("working");
+    expect(resolveThreadShelf(thread("a", true), "scheduled")).toBe("working");
     const parked = {
       ...thread("a", true),
       runtime: { ...thread("a", true).runtime!, status: "idle" as const },
     };
-    expect(resolveThreadShelf(parked, true)).toBe("working");
+    expect(resolveThreadShelf(parked, "scheduled")).toBe("working");
   });
 
   it.each([
@@ -70,7 +74,7 @@ describe("resolveThreadShelf", () => {
     { pendingSubagentRequest: "approval" as const },
     { pendingGuestMessageCount: 1 },
   ])("returns a scheduled thread that needs the user: %j", (change) => {
-    expect(resolveThreadShelf({ ...thread("a", false), ...change }, true)).toBeNull();
+    expect(resolveThreadShelf({ ...thread("a", false), ...change }, "scheduled")).toBeNull();
   });
 });
 
@@ -109,36 +113,36 @@ describe("createInboxReturnTracker", () => {
     const tracker = createInboxReturnTracker();
     const idle = { ...thread("a", false), ...change };
     let scheduled = true;
-    const isScheduled = () => scheduled;
-    tracker.observe([idle], isScheduled);
+    const waiting = () => (scheduled ? ("scheduled" as const) : null);
+    tracker.observe([idle], waiting);
     scheduled = false;
-    const sent = tracker.observe([idle], isScheduled);
+    const sent = tracker.observe([idle], waiting);
     expect(sent.shelf(idle)).toBe("scheduled");
     expect(sent.returnedAt(idle)).toBeUndefined();
-    const started = tracker.observe([thread("a", true)], isScheduled);
+    const started = tracker.observe([thread("a", true)], waiting);
     expect(started.shelf(thread("a", true))).toBe("working");
     expect(started.returnedAt(idle)).toBeUndefined();
   });
 
   it("returns a scheduled thread at once when it asks the user something", () => {
     const tracker = createInboxReturnTracker();
-    tracker.observe([thread("a", false)], () => true);
+    tracker.observe([thread("a", false)], () => "scheduled");
     const asking = { ...thread("a", false), hasPendingUserInput: true };
-    expect(tracker.observe([asking], () => true).shelf(asking)).toBeNull();
+    expect(tracker.observe([asking], () => "scheduled").shelf(asking)).toBeNull();
   });
 
   it("shelves a scheduled thread until its message is no longer scheduled, then returns it", () => {
     const tracker = createInboxReturnTracker();
     let scheduled = true;
-    const isScheduled = () => scheduled;
-    const first = tracker.observe([thread("a", false)], isScheduled);
+    const waiting = () => (scheduled ? ("scheduled" as const) : null);
+    const first = tracker.observe([thread("a", false)], waiting);
     expect(first.shelf(thread("a", false))).toBe("scheduled");
     expect(first.isWorking(thread("a", false))).toBe(false);
     scheduled = false;
-    const sending = tracker.observe([thread("a", false)], isScheduled);
+    const sending = tracker.observe([thread("a", false)], waiting);
     expect(sending.shelf(thread("a", false))).toBe("scheduled");
     vi.advanceTimersByTime(2_000);
-    const returned = tracker.observe([thread("a", false)], isScheduled);
+    const returned = tracker.observe([thread("a", false)], waiting);
     expect(returned.shelf(thread("a", false))).toBeNull();
     expect(tracker.returnedAt(thread("a", false))).toBe(12_000);
   });
@@ -147,13 +151,13 @@ describe("createInboxReturnTracker", () => {
     const tracker = createInboxReturnTracker();
     const notify = vi.fn();
     tracker.subscribe(notify);
-    const isScheduled = () => true;
-    tracker.observe([thread("a", true)], isScheduled);
-    const held = tracker.observe([thread("a", false)], isScheduled);
+    const waiting = () => "scheduled" as const;
+    tracker.observe([thread("a", true)], waiting);
+    const held = tracker.observe([thread("a", false)], waiting);
     expect(held.shelf(thread("a", false))).toBe("working");
     vi.advanceTimersByTime(2_000);
     expect(notify).toHaveBeenCalledTimes(1);
-    const after = tracker.observe([thread("a", false)], isScheduled);
+    const after = tracker.observe([thread("a", false)], waiting);
     expect(after.shelf(thread("a", false))).toBe("scheduled");
     expect(after.returnedAt(thread("a", false))).toBeUndefined();
   });
@@ -161,11 +165,11 @@ describe("createInboxReturnTracker", () => {
   it("moves a scheduled thread straight to Working when its run starts", () => {
     const tracker = createInboxReturnTracker();
     let scheduled = true;
-    const isScheduled = () => scheduled;
-    tracker.observe([thread("a", false)], isScheduled);
+    const waiting = () => (scheduled ? ("scheduled" as const) : null);
+    tracker.observe([thread("a", false)], waiting);
     scheduled = false;
-    tracker.observe([thread("a", false)], isScheduled);
-    const running = tracker.observe([thread("a", true)], isScheduled);
+    tracker.observe([thread("a", false)], waiting);
+    const running = tracker.observe([thread("a", true)], waiting);
     expect(running.shelf(thread("a", true))).toBe("working");
     vi.advanceTimersByTime(2_000);
     expect(tracker.returnedAt(thread("a", true))).toBeUndefined();
@@ -173,10 +177,10 @@ describe("createInboxReturnTracker", () => {
 
   it("sends a scheduled thread straight back when it needs the user", () => {
     const tracker = createInboxReturnTracker();
-    const isScheduled = () => true;
-    tracker.observe([thread("a", false)], isScheduled);
+    const waiting = () => "scheduled" as const;
+    tracker.observe([thread("a", false)], waiting);
     const asked = { ...thread("a", false), hasPendingApprovals: true };
-    expect(tracker.observe([asked], isScheduled).shelf(asked)).toBeNull();
+    expect(tracker.observe([asked], waiting).shelf(asked)).toBeNull();
     expect(tracker.returnedAt(asked)).toBe(10_000);
   });
 

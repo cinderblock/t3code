@@ -76,8 +76,8 @@ describe("V2 client presentation", () => {
     expect(shell.runtime).toBeNull();
     expect(detail).toBeNull();
     expect(isThreadWorking(shell)).toBe(false);
-    expect(resolveThreadShelf(shell, true)).toBe("scheduled");
-    expect(resolveThreadShelf(shell, false)).toBeNull();
+    expect(resolveThreadShelf(shell, "scheduled")).toBe("scheduled");
+    expect(resolveThreadShelf(shell, null)).toBeNull();
 
     const parked = presentThreadShell(environmentId, {
       ...imported,
@@ -86,7 +86,7 @@ describe("V2 client presentation", () => {
       ],
     });
     expect(parked.runtime).toMatchObject({ status: "idle", activeRunId: null });
-    expect(resolveThreadShelf(parked, true)).toBe("working");
+    expect(resolveThreadShelf(parked, "scheduled")).toBe("working");
   });
 
   it.each([

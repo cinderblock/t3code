@@ -4,6 +4,7 @@ import {
   resolveThreadWorkingStartedAt,
 } from "@t3tools/client-runtime/state/models";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
+import type { WaitingShelf } from "@t3tools/client-runtime/state/thread-inbox";
 import { type ThreadListSection } from "@t3tools/client-runtime/state/thread-list";
 import {
   hasUnseenCompletion,
@@ -205,10 +206,10 @@ export function useRetainedValue<T>(key: string | null, value: T | null): T | nu
 export const animateSidebarLayoutChanges: AnimateLayoutChanges = (args) =>
   args.isSorting ? defaultAnimateLayoutChanges(args) : false;
 
-// Snoozed rows cannot accept drops without a wake time. Working and Scheduled placement follows the
-// thread's state, so those rows only drag out as chat context.
+// Snoozed rows cannot accept drops without a wake time. Working, Held and Scheduled placement follows
+// the thread's state, so those rows only drag out as chat context.
 
-export type SidebarSection = ThreadListSection | "scheduled" | "blocked";
+export type SidebarSection = ThreadListSection | WaitingShelf | "blocked";
 
 export const isCardSection = (section: SidebarSection) =>
   section !== "blocked" && section !== "snoozed" && section !== "settled";
@@ -249,6 +250,7 @@ export type SidebarListMarker =
   | "settled-placeholder"
   | "pinned-divider"
   | "working-header"
+  | "held-header"
   | "scheduled-header"
   | "blocked-header"
   | "snoozed-header"
@@ -289,6 +291,7 @@ function sectionAtSidebarSlot(items: readonly SidebarListItem[], index: number):
     if (item.kind !== "marker") continue;
     if (item.marker === "pinned-divider") section = "active";
     else if (item.marker === "working-header") section = "working";
+    else if (item.marker === "held-header") section = "held";
     else if (item.marker === "scheduled-header") section = "scheduled";
     else if (item.marker === "blocked-header") section = "blocked";
     else if (item.marker === "snoozed-header") section = "snoozed";
@@ -367,6 +370,7 @@ export function resolveSidebarDropTarget(
   const section = sectionAtSidebarSlot(moved, at);
   if (
     section === "working" ||
+    section === "held" ||
     section === "scheduled" ||
     section === "blocked" ||
     section === "snoozed"
@@ -385,6 +389,7 @@ export function resolveSidebarDropTarget(
       if (item.marker === "pinned-divider") currentSection = "active";
       else if (
         item.marker === "working-header" ||
+        item.marker === "held-header" ||
         item.marker === "scheduled-header" ||
         item.marker === "blocked-header" ||
         item.marker === "snoozed-header" ||
@@ -518,6 +523,7 @@ export function resolveSidebarDropVerb(
     to === null ||
     to === from ||
     to === "working" ||
+    to === "held" ||
     to === "scheduled" ||
     to === "blocked" ||
     to === "snoozed"
@@ -654,7 +660,12 @@ export function planSidebarThreadDrop(input: {
   } = input;
   // An unpinned member of a pinned group has a section other than its row's. Without this, a
   // drop back on its own place would pin it.
-  if (activeSection === "working" || activeSection === "scheduled" || target.stays)
+  if (
+    activeSection === "working" ||
+    activeSection === "held" ||
+    activeSection === "scheduled" ||
+    target.stays
+  )
     return { kind: "none" };
   if (input.supportsSettlement === false && (target.section === "settled" || activeSettled)) {
     return { kind: "none" };

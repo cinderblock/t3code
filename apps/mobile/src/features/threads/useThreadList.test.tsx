@@ -24,8 +24,8 @@ vi.mock("../../state/threads", () => ({
 vi.mock("../../state/atom-registry", () => ({ appAtomRegistry: undefined }));
 // The real hook reaches the connection runtime, which needs Expo.
 vi.mock("../../state/scheduled-messages", () => {
-  const none = new Set<string>();
-  return { useScheduledThreadKeys: () => none };
+  const none = new Map();
+  return { useWaitingThreadShelves: () => none };
 });
 
 it("reuses a large thread list across tab renders and updates when its inputs change", async () => {

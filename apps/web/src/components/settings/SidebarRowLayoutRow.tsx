@@ -800,7 +800,7 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 sweepAction={null}
                 snoozedUntil={null}
                 blockedOnLabelText={null}
-                scheduled={false}
+                waitingShelf={null}
                 wokeAt={sample.wokeAt}
                 isActive={sample.thread.id === selectedId}
                 isRouteThread={false}

@@ -695,13 +695,17 @@ describe("Working shelf (beta)", () => {
       row("a2", "active"),
       marker("working-header"),
       row("w1", "working"),
+      marker("held-header"),
+      row("h1", "held"),
       marker("scheduled-header"),
       row("q1", "scheduled"),
       marker("settled-header"),
       row("s1", "settled"),
     ];
 
-    it("never drops into the Scheduled shelf, and keeps it out of the inbox order", () => {
+    it("never drops into the Held or Scheduled shelf, and keeps them out of the inbox order", () => {
+      expect(resolveSidebarDropTarget(items, "a1", "h1")).toBeNull();
+      expect(resolveSidebarDropVerb("active", "held")).toBeNull();
       expect(resolveSidebarDropTarget(items, "a1", "q1")).toBeNull();
       expect(resolveSidebarDropVerb("active", "scheduled")).toBeNull();
     });
@@ -720,6 +724,9 @@ describe("Working shelf (beta)", () => {
       ["working", "w1", "pinned", "p1"],
       ["working", "w1", "active", "a2"],
       ["working", "w1", "settled", "s1"],
+      ["held", "h1", "pinned", "p1"],
+      ["held", "h1", "active", "a2"],
+      ["held", "h1", "settled", "s1"],
       ["scheduled", "q1", "pinned", "p1"],
       ["scheduled", "q1", "active", "a2"],
       ["scheduled", "q1", "settled", "s1"],

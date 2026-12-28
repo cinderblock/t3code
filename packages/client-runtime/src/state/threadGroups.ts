@@ -7,6 +7,7 @@ import {
   visibleThreadPullRequests,
 } from "../threadPullRequests.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
+import type { WaitingShelf } from "./threadInbox.ts";
 import type { ThreadListSection } from "./threadList.ts";
 
 type Grouped = { readonly group?: ThreadGroup | null | undefined };
@@ -74,7 +75,7 @@ type Pinnable = Grouped & {
 const NO_PIN_TARGETS: readonly never[] = [];
 
 /** The web sidebar also lists groups under its Scheduled and Blocked shelves. */
-type ThreadGroupSection = ThreadListSection | "scheduled" | "blocked";
+type ThreadGroupSection = ThreadListSection | WaitingShelf | "blocked";
 
 /** Pinning promotes snoozed and settled threads, so those group headings do not offer it. */
 export function threadGroupPinnable(section: ThreadGroupSection) {

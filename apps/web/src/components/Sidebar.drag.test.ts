@@ -369,7 +369,7 @@ describe("sidebar drag projection", () => {
     },
   );
 
-  it("keeps the Working and Scheduled shelves in place when a pin drops into Active", () => {
+  it("keeps the Working, Held and Scheduled shelves in place when a pin drops into Active", () => {
     const items = [
       pinnedHeader,
       thread("p", "pinned"),
@@ -378,6 +378,8 @@ describe("sidebar drag projection", () => {
       thread("a2", "active"),
       marker("working-header"),
       thread("w", "working"),
+      marker("held-header"),
+      thread("h", "held"),
       marker("scheduled-header"),
       thread("q", "scheduled"),
       settledHeader,
@@ -386,6 +388,8 @@ describe("sidebar drag projection", () => {
     const result = preview({ items, settledOrder: [], settledExpanded: false }, "p", "a1");
     expect(result.get(sidebarMarkerId("working-header"))).toEqual(stationary);
     expect(result.get("w")).toEqual(stationary);
+    expect(result.get(sidebarMarkerId("held-header"))).toEqual(stationary);
+    expect(result.get("h")).toEqual(stationary);
     expect(result.get(sidebarMarkerId("scheduled-header"))).toEqual(stationary);
     expect(result.get("q")).toEqual(stationary);
   });

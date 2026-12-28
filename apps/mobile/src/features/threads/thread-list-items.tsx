@@ -43,7 +43,7 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { canMarkThreadUnread } from "@t3tools/client-runtime/state/thread-selection";
 import { canSnooze, type SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
-import { inboxPriorityGroup } from "@t3tools/client-runtime/state/thread-inbox";
+import { inboxPriorityGroup, type WaitingShelf } from "@t3tools/client-runtime/state/thread-inbox";
 import { shouldRecedeThreadListRow } from "@t3tools/client-runtime/state/thread-status";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import type { MenuAction } from "@react-native-menu/menu";
@@ -162,7 +162,7 @@ import {
 } from "./threadList";
 import { QueuedMessageIcon } from "./queued-message-icon";
 import { useThreadSnoozeUsageResets } from "../../state/usage";
-import { useThreadScheduled } from "../../state/scheduled-messages";
+import { useThreadWaitingShelf } from "../../state/scheduled-messages";
 import { shouldFadeThreadRow } from "./thread-row-emphasis";
 import { ThreadSearchMatchExcerpt } from "./thread-search-match";
 import {
@@ -262,11 +262,19 @@ const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadListStatus, StatusLabel>> = {
     iconTintClassName: "accent-warning-foreground",
   },
 };
-const SCHEDULED_STATUS_LABEL: StatusLabel = {
-  label: msg({ context: "thread status, a message is scheduled" })`Scheduled`,
-  icon: "clock",
-  className: "text-foreground-muted",
-  iconTintClassName: "accent-foreground-muted",
+const WAITING_STATUS_LABELS: Record<WaitingShelf, StatusLabel> = {
+  scheduled: {
+    label: msg({ context: "thread status, a message is scheduled" })`Scheduled`,
+    icon: "clock",
+    className: "text-foreground-muted",
+    iconTintClassName: "accent-foreground-muted",
+  },
+  held: {
+    label: msg({ context: "thread status, a message is held back until usage allows it" })`Held`,
+    icon: "pause",
+    className: "text-foreground-muted",
+    iconTintClassName: "accent-foreground-muted",
+  },
 };
 // Android's Tabler glyphs fill 20 of their 24 units (the filled alarm only 18); SF Symbols and
 // Nitro's Pierre icons fill the whole box, so Android draws a size up to match them.
@@ -1601,10 +1609,10 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     ids.has(thread.environmentId),
   );
   const syncing = !props.preview && liveSyncing;
-  const scheduled = useThreadScheduled(thread);
+  const waitingShelf = useThreadWaitingShelf(thread);
   const statusEntry =
-    scheduled && (status === "ready" || status === "limited") && !isUnread && !showsWoke
-      ? SCHEDULED_STATUS_LABEL
+    waitingShelf !== null && (status === "ready" || status === "limited") && !isUnread && !showsWoke
+      ? WAITING_STATUS_LABELS[waitingShelf]
       : threadRowStatusLabel(status, {
           goalActive: thread.goal?.status === "active",
           // A completion read from rows that are still checking in can be old news.

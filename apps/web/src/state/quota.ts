@@ -1,8 +1,9 @@
 import {
   createUsageEnvironmentAtoms,
-  scheduledThreadKeys,
   usageResetsForInstance,
+  waitingThreadShelves,
 } from "@t3tools/client-runtime/state/quota";
+import type { WaitingShelf } from "@t3tools/client-runtime/state/thread-inbox";
 import type { SnoozeUsageResets } from "@t3tools/client-runtime/state/thread-settled";
 import type {
   EnvironmentId,
@@ -127,22 +128,25 @@ export const queuedMessagesAtom = Atom.family((environmentId: EnvironmentId) =>
   }).pipe(Atom.withLabel(`web-queued-messages:${environmentId}`)),
 );
 
-const NO_SCHEDULED_THREADS: ReadonlySet<string> = new Set();
+const NO_WAITING_THREADS: ReadonlyMap<string, WaitingShelf> = new Map();
 
 /**
- * `${environmentId}:${threadId}` of threads holding a send-later message, across the
- * comma-joined environment ids. Read by the sidebar's Scheduled placement only.
+ * The shelf of each thread with an unsent send-later message, by `${environmentId}:${threadId}`,
+ * across the comma-joined environment ids. Read by the sidebar's Scheduled and Held placement only.
  */
-export const scheduledThreadKeysAtom = Atom.family((environmentIds: string) =>
-  Atom.make((get): ReadonlySet<string> => {
-    const keys = environmentIds
+export const waitingThreadShelvesAtom = Atom.family((environmentIds: string) =>
+  Atom.make((get): ReadonlyMap<string, WaitingShelf> => {
+    const shelves = environmentIds
       .split(",")
       .filter((environmentId) => environmentId.length > 0)
-      .flatMap((environmentId) =>
-        scheduledThreadKeys(environmentId, get(queuedMessagesAtom(environmentId as EnvironmentId))),
-      );
-    return keys.length === 0 ? NO_SCHEDULED_THREADS : new Set(keys);
-  }).pipe(Atom.withLabel(`web-scheduled-thread-keys:${environmentIds}`)),
+      .flatMap((environmentId) => [
+        ...waitingThreadShelves(
+          environmentId,
+          get(queuedMessagesAtom(environmentId as EnvironmentId)),
+        ),
+      ]);
+    return shelves.length === 0 ? NO_WAITING_THREADS : new Map(shelves);
+  }).pipe(Atom.withLabel(`web-waiting-thread-shelves:${environmentIds}`)),
 );
 
 /**

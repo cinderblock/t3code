@@ -598,9 +598,13 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "scheduled-section",
-    title: msg("Scheduled section"),
+    title: msg("Scheduled and Held sections"),
     to: "/settings/general",
-    searchTerms: [msg("queued scheduled send later message waiting shelf sidebar idle reset")],
+    searchTerms: [
+      msg(
+        "queued scheduled held send later message waiting shelf sidebar idle reset usage pace quota",
+      ),
+    ],
   },
   {
     id: "focus-punch-through",

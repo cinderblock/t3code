@@ -1,7 +1,7 @@
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
-import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
+import { asLaunchingThread, type WaitingShelf } from "@t3tools/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
@@ -57,6 +57,7 @@ import {
   ClockIcon,
   FolderGit2Icon,
   GitBranchIcon,
+  HourglassIcon,
   PinIcon,
   PinOffIcon,
   SquarePenIcon,
@@ -732,6 +733,7 @@ const TOP_STATUS_ICONS = {
   request: UserFilledIcon,
   approval: ShieldAlertFilledIcon,
   failed: CircleAlertFilledIcon,
+  held: HourglassIcon,
   scheduled: ClockIcon,
   done: CircleCheckFilledIcon,
   woke: AlarmClockFilledIcon,
@@ -830,7 +832,7 @@ export function resolveThreadStatusPresentation(
                       : null;
 }
 
-const SHOWN_OVER_SCHEDULED: ReadonlySet<ThreadListStatus> = new Set([
+const SHOWN_OVER_WAITING_MESSAGE: ReadonlySet<ThreadListStatus> = new Set([
   "preparing",
   "working",
   "waiting",
@@ -841,8 +843,9 @@ const SHOWN_OVER_SCHEDULED: ReadonlySet<ThreadListStatus> = new Set([
   "failed",
 ]);
 
-function scheduledStatusPresentation(
+function waitingMessageStatusPresentation(
   gt: ReturnType<typeof useGT>,
+  shelf: WaitingShelf,
   pause: ScheduledProviderPauseReason,
 ) {
   return pause === "unauthenticated"
@@ -857,11 +860,19 @@ function scheduledStatusPresentation(
           icon: "waiting" as const,
           className: "text-warning-foreground",
         }
-      : {
-          label: gt({ context: "thread status: a message is scheduled" })`Scheduled`,
-          icon: "scheduled" as const,
-          className: "text-info-foreground",
-        };
+      : shelf === "held"
+        ? {
+            label: gt({
+              context: "thread status: a message is held back until usage allows it",
+            })`Held`,
+            icon: "held" as const,
+            className: "text-muted-foreground",
+          }
+        : {
+            label: gt({ context: "thread status: a message is scheduled" })`Scheduled`,
+            icon: "scheduled" as const,
+            className: "text-info-foreground",
+          };
 }
 
 /** Resolves a thread row's status and top-right badge; null `topStatus` leaves the slot to time. */
@@ -870,8 +881,10 @@ export function resolveSidebarThreadStatus(
   lastVisitedAt: string | undefined,
   wokeAt: string | null,
   gt: ReturnType<typeof useGT>,
-  /** Set while the row holds a send-later message: why its provider pauses it, or null. */
-  scheduledPause?: ScheduledProviderPauseReason,
+  /** The shelf of the row's unsent send-later message, if it has one. */
+  waitingShelf: WaitingShelf | null = null,
+  /** Why the provider pauses that message. */
+  scheduledPause: ScheduledProviderPauseReason = null,
 ) {
   const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
   const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
@@ -893,8 +906,8 @@ export function resolveSidebarThreadStatus(
           icon: "connection" as const,
           className: "text-muted-foreground",
         }
-      : scheduledPause !== undefined && !SHOWN_OVER_SCHEDULED.has(status) && !isWoke && !isUnread
-        ? scheduledStatusPresentation(gt, scheduledPause)
+      : waitingShelf !== null && !SHOWN_OVER_WAITING_MESSAGE.has(status) && !isWoke && !isUnread
+        ? waitingMessageStatusPresentation(gt, waitingShelf, scheduledPause)
         : resolveThreadStatusPresentation(gt, {
             status,
             goal: thread.goal?.status === "active",
@@ -965,8 +978,8 @@ type SidebarThreadRowProps = {
   snoozedUntil: string | null;
   /** Set on Blocked rows: names the thread this one waits on. */
   blockedOnLabelText: string | null;
-  /** Holds a send-later message and the Scheduled section is on. */
-  scheduled: boolean;
+  /** The shelf of its unsent send-later message, while the Scheduled and Held sections are on. */
+  waitingShelf: WaitingShelf | null;
   wokeAt: string | null;
   isActive: boolean;
   // Set on the active row only; scrolls it into view when a reveal is owed.
@@ -1189,7 +1202,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     lastVisitedAt,
     props.wokeAt,
     gt,
-    props.scheduled ? (providerEntry?.scheduledPause ?? null) : undefined,
+    props.waitingShelf,
+    providerEntry?.scheduledPause ?? null,
   );
   const shouldRecede = shouldRecedeThreadListRow({
     status,

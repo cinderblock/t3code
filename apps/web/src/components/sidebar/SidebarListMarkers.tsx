@@ -113,6 +113,7 @@ export function SidebarDragBoundary(props: {
 export function SidebarSectionHeader(props: {
   marker:
     | "working-header"
+    | "held-header"
     | "scheduled-header"
     | "blocked-header"
     | "snoozed-header"
@@ -120,7 +121,7 @@ export function SidebarSectionHeader(props: {
   label: string;
   /** A muted trailing count. */
   count: number;
-  /** Optional warning status shown beside the count (e.g. when scheduled threads wait on sign-in). */
+  /** Optional warning status shown beside the count (e.g. when held threads wait on sign-in). */
   warning?: string | null;
   className?: string;
   dragging?: boolean;
@@ -130,13 +131,15 @@ export function SidebarSectionHeader(props: {
   const shelf =
     props.marker === "working-header"
       ? "working"
-      : props.marker === "scheduled-header"
-        ? "scheduled"
-        : props.marker === "blocked-header"
-          ? "blocked"
-          : props.marker === "snoozed-header"
-            ? "snoozed"
-            : "settled";
+      : props.marker === "held-header"
+        ? "held"
+        : props.marker === "scheduled-header"
+          ? "scheduled"
+          : props.marker === "blocked-header"
+            ? "blocked"
+            : props.marker === "snoozed-header"
+              ? "snoozed"
+              : "settled";
   return (
     <SortableSidebarMarker
       marker={props.marker}
