@@ -255,13 +255,19 @@ function Copy-Text {
 function Show-Alert {
   Add-Type -AssemblyName System.Windows.Forms, System.Drawing
   $formAssembly = [Windows.Forms.Form].Assembly
-  $references = @($formAssembly.GetReferencedAssemblies().Name + $formAssembly.GetName().Name + 'System.Runtime')
+  $references = @('System.Windows.Forms')
+  # .NET splits WinForms' base types into further assemblies; .NET Framework does not.
+  if ($PSVersionTable.PSEdition -eq 'Core') {
+    $references = @($formAssembly.GetReferencedAssemblies().Name + $formAssembly.GetName().Name + 'System.Runtime')
+  }
   Add-Type -ReferencedAssemblies $references -TypeDefinition @'
 public class T3AlertForm : System.Windows.Forms.Form {
   protected override bool ShowWithoutActivation { get { return true; } }
 }
 '@
-  [void][Windows.Forms.Application]::SetHighDpiMode('PerMonitorV2')
+  # Application.SetHighDpiMode is missing from Windows PowerShell, which the idle watcher runs in.
+  Add-Type -Namespace T3 -Name AlertDpi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(System.IntPtr value);'
+  [void][T3.AlertDpi]::SetProcessDpiAwarenessContext([IntPtr](-4))
 
   $mono = [Drawing.Font]::new('Cascadia Mono', 9)
   if ($mono.Name -ne 'Cascadia Mono') { $mono = [Drawing.Font]::new('Consolas', 9.5) }
