@@ -53,7 +53,7 @@ param(
   # instead would leave no stamp, and the next launch would rebuild.
   [switch]$BuildOnly,
   # Before stopping the running app, wait until no thread is working or
-  # waiting on the user. Passed by restart-t3-when-idle.ps1, whose own idle
+  # waiting on the user, and nobody is using T3 Code. Passed by restart-t3-when-idle.ps1, whose own idle
   # check is minutes stale by the time an install and build have finished.
   [switch]$WaitForIdle
 )
@@ -255,11 +255,10 @@ function Wait-Until {
   $true
 }
 
-# Polls until nothing a restart would cut off (see t3-busy.mjs) has been seen
+# Polls until nothing a restart would interrupt (see Get-T3Busy) has been seen
 # for a full minute. No deadline: the caller asked not to interrupt work.
 function Wait-T3Idle {
   $database = Join-Path $env:USERPROFILE '.t3\userdata\statev2.sqlite'
-  $query = Join-Path $PSScriptRoot 't3-busy.mjs'
   $node = Get-VitePlusNode
   $idleSince = $null
   $last = ''

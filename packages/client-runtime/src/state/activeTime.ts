@@ -6,8 +6,11 @@ import { ACTIVITY_RECORD_MAX_INTERVALS } from "@t3tools/contracts";
 const ACTIVE_TIME_IDLE_MS = 5 * 60_000;
 /** Watching a reply stream needs no input, so a running thread waits longer. */
 const ACTIVE_TIME_STREAMING_IDLE_MS = 15 * 60_000;
-/** An open interval is sent this often, so a crash or a closed tab loses at most this much. */
-const ACTIVE_TIME_CHECKPOINT_MS = 5 * 60_000;
+/**
+ * An open interval is sent this often, so a crash or a closed tab loses at most this much, and
+ * scripts/t3-busy.mjs sees someone who just sat down this soon.
+ */
+const ACTIVE_TIME_CHECKPOINT_MS = 60_000;
 /** Unsent intervals kept per environment while it can't be reached. */
 const MAX_PENDING_PER_ENVIRONMENT = 500;
 // Route changes on load show a thread for a few milliseconds before settling on it.

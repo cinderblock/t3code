@@ -36,8 +36,27 @@ function Get-VitePlusPnpm {
   $null
 }
 
-# What a restart would cut off, from t3-busy.mjs, one object per item; wrap the
-# call in @(). Throws when the query fails, so callers can count that as busy.
+# Seconds since the last keyboard, mouse or touch input in this Windows session.
+function Get-SecondsSinceInput {
+  if (-not ('T3.LastInput' -as [type])) {
+    Add-Type -Namespace T3 -Name LastInput -MemberDefinition @'
+[StructLayout(LayoutKind.Sequential)] public struct Info { public uint cbSize; public uint dwTime; }
+[DllImport("user32.dll", SetLastError = true)] static extern bool GetLastInputInfo(ref Info info);
+public static double Seconds() {
+  Info info = new Info();
+  info.cbSize = (uint)Marshal.SizeOf(info);
+  if (!GetLastInputInfo(ref info)) throw new System.ComponentModel.Win32Exception();
+  return unchecked((uint)System.Environment.TickCount - info.dwTime) / 1000.0;
+}
+'@
+  }
+  [T3.LastInput]::Seconds()
+}
+
+# What a restart would interrupt, one object per item: what t3-busy.mjs lists,
+# and someone using this computer, whose window would close under them. The
+# database can't show that when the threads they use run on another machine.
+# Wrap the call in @(). Throws when the query fails, so callers can count that as busy.
 # Only stdout is parsed: node writes warnings (an ExperimentalWarning for
 # node:sqlite on some versions) to stderr. Windows PowerShell's ConvertFrom-Json
 # emits a JSON array as one object, hence the ForEach-Object.
@@ -54,6 +73,9 @@ function Get-T3Busy {
       throw "database query failed (exit $LASTEXITCODE): $((Get-Content $stderr.FullName -Raw))"
     }
     ($json -join "`n") | ConvertFrom-Json | ForEach-Object { $_ }
+    if ((Get-SecondsSinceInput) -lt 60) {
+      [pscustomobject]@{ status = 'in use'; title = 'keyboard or mouse on this computer' }
+    }
   } finally {
     Remove-Item $stderr.FullName -ErrorAction SilentlyContinue
   }

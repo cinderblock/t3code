@@ -6,8 +6,8 @@ Restart Windows at or after a time of day, once no T3 Code thread is working or 
 For an overnight reboot that must not cut off a running agent. Sleeps until
 -At (today, or straight on if that has already passed), then polls the live
 database READ-ONLY through t3-busy.mjs, the same check restart-t3-when-idle.ps1
-uses: runs queued or running and requests waiting on the user, across every
-project. Once the count has been zero for -QuietSeconds straight, and is still
+uses: runs started, requests waiting on the user, clients in use on any machine,
+and input on this one. Once the count has been zero for -QuietSeconds straight, and is still
 zero on one last check, it runs `shutdown /r`.
 
 The restart is forced: `shutdown /t` above 0 implies /f, so other apps close

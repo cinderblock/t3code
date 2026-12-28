@@ -1,11 +1,12 @@
 <#
 .SYNOPSIS
-Wait until no T3 Code thread is working or waiting, then relaunch through start-t3.ps1.
+Wait until no T3 Code thread is working or waiting and nobody is using T3 Code, then relaunch through start-t3.ps1.
 
 .DESCRIPTION
-For an update that needs a restart without cutting off a running agent. Polls
-the live database READ-ONLY (never written) for runs that have started and for
-requests waiting on the user, across every project. Once the count has
+For an update that needs a restart without cutting off a running agent or
+someone typing. Polls the live database READ-ONLY (never written) for runs that
+have started, requests waiting on the user, and clients in use on any machine,
+across every project, and Windows for input on this one. Once the count has
 been zero for -QuietSeconds straight, it starts start-t3.ps1 -WaitForIdle,
 which installs and builds, checks again that nothing started meanwhile (the
 build takes minutes), stops the running app and launches the new build.
