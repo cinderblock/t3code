@@ -60,7 +60,9 @@ Label projects (**Settings → project → Labels**) or threads (the **Organize*
 
 To leave a label out instead, `Alt`-click its button (`Option` on macOS), press `Alt+Enter` on it, or search the command palette for **Hide** and the label. You can hide several, and combine them with a focused label. Hidden labels stay in the row, struck through; click one to bring its threads back, or **All** to clear everything. A thread with a hidden label stays out whatever its priority or other labels.
 
-The open thread always stays in the list. Threads these filters hide make no sound, toast, or notification. Both are remembered per browser or device.
+While either filter is on, a **Done** button joins the row. Click it to also show finished threads you have not opened yet and everything in **Settled**, whatever their labels; click it again to filter them too. A finished thread is filtered again once you open it and move on. The command palette has the same switch: **Show done threads from every label**.
+
+The open thread always stays in the list. Threads these filters hide make no sound, toast, or notification, so with **Done** on you do hear when any of them finishes. All of this is remembered per browser or device.
 
 ### Working section (beta)
 

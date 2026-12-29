@@ -1,6 +1,11 @@
 import type { EnvironmentThreadShell } from "./models.ts";
 import { inboxPriorityGroup, isThreadWorking } from "./threadInbox.ts";
 import { effectiveBlocked, effectiveSnoozed, type ThreadSnoozeShell } from "./threadSettled.ts";
+import {
+  hasUnseenCompletion,
+  resolveThreadListRowStatus,
+  type ThreadListRowStatusInput,
+} from "./threadStatus.ts";
 
 export interface ThreadFocus {
   readonly label: string;
@@ -125,6 +130,16 @@ export function isWaitingOnUser(thread: WaitingThread, now: string): boolean {
   );
 }
 
+/** Settled, or finished and not opened since, so its row reads Done. */
+export function isDoneThread(
+  thread: ThreadListRowStatusInput & Pick<EnvironmentThreadShell, "settledOverride">,
+): boolean {
+  return (
+    thread.settledOverride === "settled" ||
+    (hasUnseenCompletion(thread) && resolveThreadListRowStatus(thread) === "ready")
+  );
+}
+
 export interface ResolvedThreadFocus<T> {
   /** The focused label, or null while only hidden labels filter. */
   readonly label: string | null;
@@ -134,10 +149,9 @@ export interface ResolvedThreadFocus<T> {
 }
 
 /**
- * `threads` is every listed thread; `waiting` the ones that need the user now (see
- * `isWaitingOnUser`). Focus bleeds through when none of those is in focus. A hidden label wins
- * over focus, punch-through and bleed-through. Focus is off for a label nothing carries, since it
- * would hide everything and leave no label to pick to undo it. Null when nothing filters.
+ * `waiting` is the listed threads that need the user (`isWaitingOnUser`); focus bleeds through when
+ * none is in focus. A hidden label wins over all but `isExempt`. Focus is off for a label nothing
+ * carries, since it would hide everything and leave no label to undo it. Null when nothing filters.
  */
 export function resolveThreadFocus<T extends FocusThread>(input: {
   readonly focus: ThreadFocus | null;
@@ -145,6 +159,7 @@ export function resolveThreadFocus<T extends FocusThread>(input: {
   readonly projects: ReadonlyArray<FocusProject>;
   readonly threads: ReadonlyArray<T>;
   readonly waiting: ReadonlyArray<T>;
+  readonly isExempt?: ((thread: T) => boolean) | undefined;
 }): ResolvedThreadFocus<T> | null {
   const carried = (label: string) =>
     input.projects.some((project) => project.labels?.includes(label) === true) ||
@@ -152,8 +167,13 @@ export function resolveThreadFocus<T extends FocusThread>(input: {
   const focus = input.focus !== null && carried(input.focus.label) ? input.focus : null;
   if (focus === null && input.hiddenLabels.length === 0) return null;
   const isExcluded = makeLabelMembership(input.projects, input.hiddenLabels);
+  const isExempt = input.isExempt ?? (() => false);
   if (focus === null) {
-    return { label: null, bleeding: false, isVisible: (thread) => !isExcluded(thread) };
+    return {
+      label: null,
+      bleeding: false,
+      isVisible: (thread) => !isExcluded(thread) || isExempt(thread),
+    };
   }
   const inFocus = makeLabelMembership(input.projects, [focus.label]);
   const bleeding =
@@ -162,6 +182,8 @@ export function resolveThreadFocus<T extends FocusThread>(input: {
     label: focus.label,
     bleeding,
     isVisible: (thread) =>
-      !isExcluded(thread) && focusPlacement(thread, inFocus(thread), focus, bleeding) !== "hidden",
+      (!isExcluded(thread) &&
+        focusPlacement(thread, inFocus(thread), focus, bleeding) !== "hidden") ||
+      isExempt(thread),
   };
 }

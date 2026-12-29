@@ -93,6 +93,7 @@ vi.mock(import("../hooks/useSettings"), async (original) => ({
     sidebarProjectGroupingMode: "repository",
     sidebarProjectGroupingOverrides: {},
     sidebarHiddenLabels: [],
+    sidebarLabelFilterShowsDone: false,
   })) as never,
 }));
 vi.mock(import("../threadNotifications"), async (original) => ({

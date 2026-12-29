@@ -2233,6 +2233,25 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
+  if (
+    focusLabels.length > 0 &&
+    (focusedLabel !== null || clientSettings.sidebarHiddenLabels.length > 0)
+  ) {
+    const showsDone = clientSettings.sidebarLabelFilterShowsDone;
+    actionItems.push({
+      kind: "action",
+      value: "action:sidebar-label-filter-done",
+      searchTerms: ["done", "settled", "finished", "completed", "show", "hide", "label", "filter"],
+      title: showsDone ? gt`Filter done threads by label` : gt`Show done threads from every label`,
+      description: showsDone
+        ? gt`Leave out finished and settled threads the label filter hides`
+        : gt`Show finished and settled threads the label filter hides`,
+      icon: <CheckIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await updateClientSettings({ sidebarLabelFilterShowsDone: !showsDone });
+      },
+    });
+  }
   for (const label of focusLabels) {
     const hidden = clientSettings.sidebarHiddenLabels.includes(label);
     actionItems.push({

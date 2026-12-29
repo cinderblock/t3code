@@ -1,5 +1,5 @@
 import { msg, mSource, T, useGT, Var } from "gt-react";
-import { EyeOffIcon, TagIcon } from "lucide-react";
+import { CheckIcon, EyeOffIcon, TagIcon } from "lucide-react";
 
 import {
   getClientSettings,
@@ -50,6 +50,7 @@ export function SidebarFocusBar(props: { readonly focusState: SidebarFocusState 
   const gt = useGT();
   const labels = useLabelChoices();
   const hiddenLabels = useClientSettings((s) => s.sidebarHiddenLabels);
+  const showsDone = useClientSettings((s) => s.sidebarLabelFilterShowsDone);
   if (labels.length === 0) return null;
   const state = props.focusState;
   const focused = state?.label ?? null;
@@ -133,6 +134,31 @@ export function SidebarFocusBar(props: { readonly focusState: SidebarFocusState 
           </Tooltip>
         );
       })}
+      {state === null ? null : (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Toggle
+                variant="chip"
+                size="chip"
+                pressed={showsDone}
+                aria-label={gt`Show done threads from every label`}
+                onPressedChange={(pressed) =>
+                  void updateClientSettings({ sidebarLabelFilterShowsDone: pressed })
+                }
+              >
+                <CheckIcon aria-hidden className="text-success-foreground" />
+                {gt({ context: "filter chip: show finished and settled threads" })`Done`}
+              </Toggle>
+            }
+          />
+          <TooltipPopup side="bottom">
+            {showsDone
+              ? gt`Click to filter finished and settled threads too`
+              : gt`Click to show finished and settled threads from every label`}
+          </TooltipPopup>
+        </Tooltip>
+      )}
     </SidebarFilterRow>
   );
 }

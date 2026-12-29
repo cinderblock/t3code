@@ -689,6 +689,10 @@ function useSidebarThreads(input: {
       : THREAD_LIST_SETTLED_INITIAL_COUNT;
 
   const labelFilter = useSidebarLabelFilter();
+  // Visits only change what the filter hides while it lets done threads through.
+  const localLastVisitedAtById = useUiStateStore((store) =>
+    labelFilter?.showsDone ? store.threadLastVisitedAtById : NO_LOCAL_VISITS,
+  );
   const projects = useProjects();
   const { partition, focusState } = applySidebarLabelFilter(
     partitionSidebarThreads({
@@ -710,6 +714,7 @@ function useSidebarThreads(input: {
     projects,
     threads,
     delegatedUnderParent,
+    localLastVisitedAtById,
     routeRowThreadKey,
   );
 
@@ -888,14 +893,18 @@ function useSidebarLabelFilter(): LabelFilter | null {
   const sidebarFocusPunchThrough = useClientSettings((s) => s.sidebarFocusPunchThrough);
   const sidebarFocusBleedThrough = useClientSettings((s) => s.sidebarFocusBleedThrough);
   const sidebarHiddenLabels = useClientSettings((s) => s.sidebarHiddenLabels);
+  const sidebarLabelFilterShowsDone = useClientSettings((s) => s.sidebarLabelFilterShowsDone);
   return labelFilterFromSettings({
     sidebarFocusEnabled,
     sidebarFocusLabel,
     sidebarFocusPunchThrough,
     sidebarFocusBleedThrough,
     sidebarHiddenLabels,
+    sidebarLabelFilterShowsDone,
   });
 }
+
+const NO_LOCAL_VISITS: Readonly<Record<string, string>> = {};
 
 /** Drops the threads the label filter hides from every section; the open thread's row always stays. */
 function applySidebarLabelFilter(
@@ -904,12 +913,19 @@ function applySidebarLabelFilter(
   projects: ReadonlyArray<EnvironmentProject>,
   threads: ReadonlyArray<EnvironmentThreadShell>,
   delegatedUnderParent: ReadonlySet<string>,
+  localLastVisitedAtById: Readonly<Record<string, string>>,
   routeRowThreadKey: string | null,
 ) {
   const resolved =
     filter === null
       ? null
-      : resolveListedLabelFilter(filter, projects, threads, delegatedUnderParent);
+      : resolveListedLabelFilter(
+          filter,
+          projects,
+          threads,
+          delegatedUnderParent,
+          localLastVisitedAtById,
+        );
   if (resolved === null) return { partition, focusState: null };
   let hiddenCount = 0;
   const keep = (list: readonly EnvironmentThreadShell[]) => {

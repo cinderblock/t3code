@@ -63,6 +63,11 @@ Requested 2026-11-06. Four asks in one message:
     Alt-click or Alt+Enter on a chip, or **Hide <label>** in the palette. A hidden label wins over
     focus, punch-through and bleed-through. Hiding the focused label ends focus, focusing on a
     hidden one shows it again, and **All** clears both. Notifications follow the same rule.
+12. (2026-12-28) **Done threads can show through the filter.** A **Done** chip in the label row,
+    shown only while a label is focused or hidden, and off by default
+    (`sidebarLabelFilterShowsDone`, per device). "Done" means both the green Done badge (finished,
+    not opened since) and the whole Settled section. It wins over focus, low priority and hidden
+    labels. **All** leaves the chip's state alone. Notifications follow what the sidebar shows.
 
 ## Plan / steps
 
@@ -117,6 +122,10 @@ All steps done on `feature/labels-focus`:
       project fixtures without `labels`; fixed in the merge commit. The running idle-restart watcher
       (pid 14976, `C:	emp	3runs
   estart-when-idle.log`) rebuilds and relaunches from `master`.
+- [x] Done chip (2026-12-29 ~12:05 AM PST), headless browser pass with `work` focused, then `personal`
+      hidden: the chip appears only while filtering, lets a Done and a settled `personal` thread
+      through but not a read or waiting one, survives a reload, and hides the Done thread again once
+      opened and left. The palette switch turns it off.
 - [x] Mobile: dropped by the user (2026-11-07)
 
 ## Open questions for the user
