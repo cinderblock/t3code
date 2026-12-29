@@ -99,6 +99,7 @@ idle restart that applies a T3 Code update.
   the first click landed, so a double click does nothing. Checked in the real app with a throwaway scenario.
 - Mobile has neither section (threads stay in Working); its row label reads Scheduled or Held.
 - Not covered: over-pace sends from the official mobile app. See `ISSUES.md`.
+- Scheduled lists send-later messages only. Threads with an upcoming scheduled task stay out of it (user said no, 2026-12-28).
 
 ### Why agents use send-later instead of T3's scheduled tasks for one-off checks
 
