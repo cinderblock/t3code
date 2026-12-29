@@ -41,12 +41,11 @@
 
 - [x] Code, tests, user docs
 - [x] Merge to master and push
-- [ ] Relaunch when idle (`C:\temp\t3runs\restart-when-idle.log`)
+- [x] Relaunched; holds are being recorded in the live queue (checked 2026-12-28)
+- [x] Evals
 
 ## Open questions
 
-1. The approved paid run of the two send-later cases in `evals/mcp-tool-use` (on Sonnet 5.6) is
-   blocked on a working key. The one saved for T3 Code's Claude API provider (`~/.t3/userdata/secrets/`,
-   2026-10-19) now gets `401 invalid x-api-key`, so all 4 samples errored at $0 on 2026-12-22. No model
-   has been scored on the new `t3_send_later` description. With a new key saved there, rerun:
-   `node mcp-tool-use/run.ts --model claude-sonnet-5-6 --case send-later-once-at-usage-reset,control-repeating-work-stays-scheduled-task --out runs/<name>`
+None. The two send-later cases in `evals/mcp-tool-use` passed 4 of 4 samples on Sonnet 5.6 at high
+effort on 2026-12-28 ($0.30, commit `af212279c09`). They cover picking the tool, not the new
+`alreadyPending` and `heldForUsagePaceSince` fields, which only unit tests cover.
