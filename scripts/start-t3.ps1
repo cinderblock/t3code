@@ -256,7 +256,8 @@ function Wait-Until {
 }
 
 # Polls until nothing a restart would interrupt (see Get-T3Busy) has been seen
-# for a full minute. No deadline: the caller asked not to interrupt work.
+# for a full minute and the restart notice has run out untouched. No deadline:
+# the caller asked not to interrupt work.
 function Wait-T3Idle {
   $database = Join-Path $env:USERPROFILE '.t3\userdata\statev2.sqlite'
   $node = Get-VitePlusNode
@@ -273,8 +274,16 @@ function Wait-T3Idle {
     } elseif ($null -eq $idleSince) {
       $idleSince = Get-Date
     } elseif (((Get-Date) - $idleSince).TotalSeconds -ge 60) {
-      Write-Host '  idle?   : quiet for 60s' -ForegroundColor Green
-      return
+      Write-Host '  idle?   : quiet for 60s - showing the restart notice' -ForegroundColor Green
+      & (Get-Process -Id $PID).Path -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 't3-restart-notice.ps1') | Out-Host
+      $notice = $LASTEXITCODE
+      if ($notice -notin 0, 2) { Write-Host "  notice  : could not be shown (exit $notice)" -ForegroundColor Yellow }
+      # A run or a client that started during the notice counts here too.
+      $idle = $false
+      try { $idle = @(Get-T3Busy $node $database).Count -eq 0 } catch { Write-Host "  idle?   : $($_.Exception.Message)" -ForegroundColor Yellow }
+      if ($idle -and $notice -ne 2) { return }
+      Write-Host '  idle?   : no longer idle - waiting again' -ForegroundColor Yellow
+      $idleSince = $null
     }
     Start-Sleep -Seconds 15
   }

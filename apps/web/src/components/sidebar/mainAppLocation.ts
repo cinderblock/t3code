@@ -1,5 +1,6 @@
 import { useNavigate, useRouter, type AnyRouter } from "@tanstack/react-router";
 
+import { isElectron } from "../../env";
 import { GUEST_PAGE_PATH } from "../../guestPage";
 import { withoutAssistantCitationHash } from "../../lib/assistantCitationNavigation";
 import { resolveThreadRouteTarget, type ThreadRouteTarget } from "../../threadRoutes";
@@ -75,6 +76,21 @@ function dismissAppModalEntries(keys: readonly string[]) {
   } catch {}
 }
 
+const LAST_THREAD_HREF_KEY = "t3code:last-thread-href";
+
+/**
+ * Points a fresh desktop window at the thread or draft that was open when the app last closed.
+ * Call before the router's history exists. A browser tab keeps its own address, so it never needs
+ * this. A thread or draft that is gone falls back to the index from its own route.
+ */
+export function restoreLastThreadLocation() {
+  if (!isElectron || !["", "#", "#/"].includes(window.location.hash)) return;
+  try {
+    const href = localStorage.getItem(LAST_THREAD_HREF_KEY);
+    if (href) window.history.replaceState(window.history.state, "", `#${href}`);
+  } catch {}
+}
+
 /** Remembers where Settings, Usage, and the utility pages lead back to. */
 export function startMainAppLocationTracking(router: AnyRouter): () => void {
   initialHistoryIndex = router.state.location.state.__TSR_index;
@@ -117,11 +133,17 @@ export function startMainAppLocationTracking(router: AnyRouter): () => void {
       return;
     }
     const href = withoutAssistantCitationHash(router.state.location.href);
+    const threadTarget = resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {});
+    if (isElectron && threadTarget) {
+      try {
+        localStorage.setItem(LAST_THREAD_HREF_KEY, href);
+      } catch {}
+    }
     appModalReturnLocations.push({
       href,
       historyIndex,
       isHistoryEntry: href === router.state.location.href,
-      threadTarget: resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {}),
+      threadTarget,
       isImporterOverAppModal: isOverAppModal && isImporterPage(pathname),
     });
     if (!isSidebarUtilityPage(pathname)) mainAppHref = href;
