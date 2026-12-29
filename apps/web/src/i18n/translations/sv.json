@@ -7445,6 +7445,11 @@
     }
   ],
   "e7f16bdbdf14c95c": "Ogiltig konfiguration av kortkommandon",
+  "67d7ebad41eceec5": [
+    "Etiketterna skiljer sig på ",
+    ["machines"],
+    " (offline eller utan stöd för etiketter)"
+  ],
   "c363d5f79223d724": ["Ta bort etiketten ", ["label"]],
   "91488d608c9bdb4a": "Lägg till en trådetikett",
   "fa180433af6244bf": "Lägg till en projektetikett",

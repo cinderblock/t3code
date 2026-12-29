@@ -1,16 +1,19 @@
 import {
   AuthOrchestrationOperateScope,
+  type EnvironmentId,
   ProjectLabel,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
+import { formatConjunctionList } from "@t3tools/client-runtime/list-format";
+import { resolveProjectLabels } from "@t3tools/client-runtime/state/thread-focus";
 import * as Schema from "effect/Schema";
-import { useGT } from "gt-react";
+import { useGT, useLocale } from "gt-react";
 import { XIcon } from "lucide-react";
 import { useId, useState } from "react";
 
 import { useProjectGroupUpdate } from "../hooks/useProjectGroupUpdate";
 import type { SidebarProjectSnapshot } from "../sidebarProjectGrouping";
-import { useServerConfigs } from "../state/entities";
+import { useEnvironments } from "../state/environments";
 import { useEnvironmentsWithScope } from "../state/session";
 import { useLabelChoices } from "../threadFocus";
 import { useSettingsProjectGroups } from "./settings/useSettingsProjectGroups";
@@ -19,44 +22,79 @@ import { Input } from "./ui/input";
 
 const isProjectLabel = Schema.is(ProjectLabel);
 
-/** Labels of every checkout in the group, first-seen order; the editor writes them to all. */
-export function projectGroupLabels(group: Pick<SidebarProjectSnapshot, "memberProjects">) {
-  return [...new Set(group.memberProjects.flatMap((member) => member.labels ?? []))];
-}
-
-/** The project group a project belongs to, and whether its labels can change here. */
-export function useProjectGroupLabels(projectRef: ScopedProjectRef | null) {
-  const groups = useSettingsProjectGroups();
-  const serverConfigs = useServerConfigs();
-  const group =
-    projectRef === null
-      ? undefined
-      : groups.find((candidate) =>
-          candidate.memberProjects.some(
-            (member) =>
-              member.environmentId === projectRef.environmentId &&
-              member.id === projectRef.projectId,
-          ),
-        );
+/** A project's labels across its checkouts, and an edit that saves to every one it can reach. */
+export function useProjectLabels(
+  group: Pick<SidebarProjectSnapshot, "memberProjects"> | undefined,
+) {
+  const { environments } = useEnvironments();
   const members = group?.memberProjects ?? [];
   const editableIds = useEnvironmentsWithScope(members, AuthOrchestrationOperateScope);
   const { updateProjectGroup } = useProjectGroupUpdate();
-  const supported =
-    members.length > 0 &&
-    members.every(
-      (member) =>
-        serverConfigs.get(member.environmentId)?.environment.capabilities.projectLabels === true,
-    );
+  const environmentById = new Map(
+    environments.map((environment) => [environment.environmentId, environment]),
+  );
+  const supportsLabels = (environmentId: EnvironmentId) =>
+    environmentById.get(environmentId)?.serverConfig?.environment.capabilities.projectLabels ===
+    true;
+  const { labels, writable, differing } = resolveProjectLabels(members, {
+    supportsLabels,
+    isConnected: (environmentId) =>
+      environmentById.get(environmentId)?.connection.phase === "connected",
+  });
   return {
-    group,
-    labels: group === undefined ? [] : projectGroupLabels(group),
-    supported,
-    canEdit: supported && members.every((member) => editableIds.has(member.environmentId)),
-    setLabels: (labels: ReadonlyArray<string>) =>
-      group === undefined
-        ? undefined
-        : updateProjectGroup(group.memberProjects, { labels }, "Failed to update project labels"),
+    labels,
+    supportsLabels,
+    supported: members.some((member) => supportsLabels(member.environmentId)),
+    canEdit:
+      writable.length > 0 && writable.every((member) => editableIds.has(member.environmentId)),
+    differingMachines: [
+      ...new Set(differing.map((member) => member.environmentLabel ?? member.environmentId)),
+    ],
+    setLabels: (next: ReadonlyArray<string>) =>
+      updateProjectGroup(writable, { labels: next }, "Failed to update project labels"),
   };
+}
+
+/** The labels of the project a thread is in; `supported` is about the thread's own machine. */
+export function useThreadProjectLabels(projectRef: ScopedProjectRef) {
+  const group = useSettingsProjectGroups().find((candidate) =>
+    candidate.memberProjects.some(
+      (member) =>
+        member.environmentId === projectRef.environmentId && member.id === projectRef.projectId,
+    ),
+  );
+  const projectLabels = useProjectLabels(group);
+  return {
+    ...projectLabels,
+    supported: group !== undefined && projectLabels.supportsLabels(projectRef.environmentId),
+  };
+}
+
+export function ProjectLabelsEditor(props: {
+  readonly projectLabels: Pick<
+    ReturnType<typeof useProjectLabels>,
+    "labels" | "canEdit" | "differingMachines" | "setLabels"
+  >;
+}) {
+  const gt = useGT();
+  const locale = useLocale();
+  const { labels, canEdit, differingMachines, setLabels } = props.projectLabels;
+  const machines = formatConjunctionList(differingMachines, locale);
+  return (
+    <>
+      <LabelsEditor
+        owner="project"
+        labels={labels}
+        disabled={!canEdit}
+        onChange={(next) => void setLabels(next)}
+      />
+      {differingMachines.length > 0 ? (
+        <p className="mt-1 text-2xs text-muted-foreground">
+          {gt`Labels differ on ${{ machines }} (offline or no label support)`}
+        </p>
+      ) : null}
+    </>
+  );
 }
 
 export function LabelsEditor(props: {

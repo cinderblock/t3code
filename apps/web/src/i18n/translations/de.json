@@ -7575,6 +7575,11 @@
     " öffnen"
   ],
   "e7f16bdbdf14c95c": "Ungültige Tastenkürzel-Konfiguration",
+  "67d7ebad41eceec5": [
+    "Labels weichen ab auf ",
+    ["machines"],
+    " (offline oder ohne Label-Unterstützung)"
+  ],
   "c363d5f79223d724": ["Label ", ["label"], " entfernen"],
   "91488d608c9bdb4a": "Thread-Label hinzufügen",
   "fa180433af6244bf": "Projekt-Label hinzufügen",

@@ -52,7 +52,7 @@ If a turn fails because its workspace folder is missing, T3 pauses sending and s
 
 ### Filter by label
 
-Label projects (**Settings → project → Labels**) or threads (the **Organize** section of thread details); a thread's own labels replace its project's. Agents can label them too. Once anything has a label, label buttons appear above the thread list: click one to show only its threads, and **All** to stop. You can also search the command palette for **Focus on** a label, or bind **Sidebar: Focus on Last Label** in [Keybindings](./keybindings.md).
+Label projects (**Settings → project → Labels**) or threads (the **Organize** section of thread details); a thread's own labels replace its project's. A project checked out on several machines saves its labels to each one that is online and supports labels, and names any machine whose labels differ; set the labels again once that machine is back. Agents can label them too. Once anything has a label, label buttons appear above the thread list: click one to show only its threads, and **All** to stop. You can also search the command palette for **Focus on** a label, or bind **Sidebar: Focus on Last Label** in [Keybindings](./keybindings.md).
 
 - **High** priority threads without the label still show (**Settings → General → Focus: high priority shows through**).
 - **Low** priority threads stay hidden while you focus.

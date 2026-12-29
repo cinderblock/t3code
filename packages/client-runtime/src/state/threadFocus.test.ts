@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { focusPlacement, labelChoices, resolveThreadFocus } from "./threadFocus.ts";
+import {
+  focusPlacement,
+  labelChoices,
+  resolveProjectLabels,
+  resolveThreadFocus,
+} from "./threadFocus.ts";
 
 const projects = [
   { environmentId: "local", id: "work-app", labels: ["work"] },
@@ -171,6 +176,37 @@ describe("hidden labels", () => {
 
   it("is off with nothing hidden and no focus", () => {
     expect(resolve([])).toBeNull();
+  });
+});
+
+describe("resolveProjectLabels", () => {
+  const here = { environmentId: "here", id: "app", labels: ["work"] };
+  const offline = { environmentId: "offline", id: "app", labels: ["stale"] };
+  const old = { environmentId: "old", id: "app" };
+  const machines = {
+    supportsLabels: (id: string) => id !== "old",
+    isConnected: (id: string) => id !== "offline",
+  };
+
+  it("edits the reachable checkouts and names the ones left out", () => {
+    expect(resolveProjectLabels([here, offline, old], machines)).toEqual({
+      labels: ["work"],
+      writable: [here],
+      differing: [offline, old],
+    });
+  });
+
+  it("does not name a left-out checkout that already matches", () => {
+    const unlabelled = { ...here, labels: [] };
+    expect(resolveProjectLabels([unlabelled, old], machines).differing).toEqual([]);
+  });
+
+  it("keeps showing known labels while every machine is offline", () => {
+    expect(resolveProjectLabels([offline], machines)).toEqual({
+      labels: ["stale"],
+      writable: [],
+      differing: [],
+    });
   });
 });
 

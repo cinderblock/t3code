@@ -8257,6 +8257,11 @@
     }
   ],
   "e7f16bdbdf14c95c": "Nieprawidłowa konfiguracja skrótów klawiszowych",
+  "67d7ebad41eceec5": [
+    "Etykiety różnią się na: ",
+    ["machines"],
+    " (offline lub bez obsługi etykiet)"
+  ],
   "c363d5f79223d724": ["Remove label ", ["label"]],
   "91488d608c9bdb4a": "Add a thread label",
   "fa180433af6244bf": "Add a project label",

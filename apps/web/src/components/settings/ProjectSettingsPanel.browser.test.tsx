@@ -166,7 +166,10 @@ const environments = [primaryId, remoteId].map((environmentId) => ({
   serverConfig: {
     keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
     settings: DEFAULT_SERVER_SETTINGS,
-    environment: { platform: { machine: "server" }, capabilities: { projectOrganization: true } },
+    environment: {
+      platform: { machine: "server" },
+      capabilities: { projectOrganization: true, projectLabels: true },
+    },
   },
 }));
 const session = (scopes: ReadonlyArray<AuthEnvironmentScope>): AuthSessionState => ({
@@ -359,6 +362,31 @@ describe("project organization", () => {
       [primaryId, true],
       [remoteId, true],
     ]);
+  });
+});
+
+describe("project labels", () => {
+  it("saves to the connected checkouts and names the machine left out", async () => {
+    setup();
+    const remote = environments.find((environment) => environment.environmentId === remoteId)!;
+    remote.connection.phase = "offline";
+    try {
+      await using _screen = await mountPanel();
+      await userEvent.fill(page.getByLabelText("Add a project label"), "work");
+      await userEvent.keyboard("{Enter}");
+      await vi.waitFor(() => expect(state.update).toHaveBeenCalled());
+      expect(state.update.mock.calls.map(([request]) => request)).toEqual([
+        {
+          environmentId: primaryId,
+          input: { projectId: ProjectId.make("project-primary"), labels: ["work"] },
+        },
+      ]);
+      expect(state.toast).not.toHaveBeenCalled();
+      await using _again = await mountPanel();
+      expect(document.body.textContent).toContain("Labels differ on remote");
+    } finally {
+      remote.connection.phase = "connected";
+    }
   });
 });
 

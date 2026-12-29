@@ -41,6 +41,36 @@ export function labelChoices(
   ].sort((a, b) => a.localeCompare(b));
 }
 
+const sameLabels = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
+  a.length === b.length && a.every((label) => b.includes(label));
+
+/**
+ * Labels are stored per checkout, and a project's checkouts can sit on machines that are offline or
+ * run a server without labels. Those are left out rather than blocking the rest: `writable` takes
+ * an edit, and `differing` are the ones left out that don't already carry the same labels.
+ */
+export function resolveProjectLabels<T extends FocusProject>(
+  checkouts: ReadonlyArray<T>,
+  machines: {
+    readonly supportsLabels: (environmentId: T["environmentId"]) => boolean;
+    readonly isConnected: (environmentId: T["environmentId"]) => boolean;
+  },
+) {
+  const supporting = checkouts.filter((checkout) =>
+    machines.supportsLabels(checkout.environmentId),
+  );
+  const writable = supporting.filter((checkout) => machines.isConnected(checkout.environmentId));
+  const labels = [
+    ...new Set(
+      (writable.length > 0 ? writable : supporting).flatMap((checkout) => checkout.labels ?? []),
+    ),
+  ];
+  const differing = checkouts.filter(
+    (checkout) => !writable.includes(checkout) && !sameLabels(checkout.labels ?? [], labels),
+  );
+  return { labels, writable, differing };
+}
+
 /**
  * A thread's own labels, when it has any, replace its project's labels, so a `personal`
  * thread can live in a `work` project.

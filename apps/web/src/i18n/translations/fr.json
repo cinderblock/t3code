@@ -7553,6 +7553,11 @@
     }
   ],
   "e7f16bdbdf14c95c": "Configuration des raccourcis clavier non valide",
+  "67d7ebad41eceec5": [
+    "Les libellés diffèrent sur ",
+    ["machines"],
+    " (hors ligne ou libellés non pris en charge)"
+  ],
   "c363d5f79223d724": ["Retirer le libellé ", ["label"]],
   "91488d608c9bdb4a": "Ajouter un libellé au fil",
   "fa180433af6244bf": "Ajouter un libellé au projet",

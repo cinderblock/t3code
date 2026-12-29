@@ -32,11 +32,11 @@ import {
   type SidebarProjectSnapshot,
 } from "../../sidebarProjectGrouping";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
-import { readThreadShells, useServerConfigs, waitForProjectRemoval } from "../../state/entities";
+import { readThreadShells, waitForProjectRemoval } from "../../state/entities";
 import { refreshProjectFaviconUrl } from "../../state/assets";
 import { projectEnvironment } from "../../state/projects";
 import { ProjectFavicon } from "../ProjectFavicon";
-import { LabelsEditor, projectGroupLabels } from "../LabelsEditor";
+import { ProjectLabelsEditor, useProjectLabels } from "../LabelsEditor";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -290,11 +290,7 @@ function ProjectDetail({
     group.memberProjects.find(
       (member) => environmentById.get(member.environmentId)?.serverConfig != null,
     ) ?? group.memberProjects[0]!;
-  const serverConfigs = useServerConfigs();
-  const labelsSupported = group.memberProjects.every(
-    (member) =>
-      serverConfigs.get(member.environmentId)?.environment.capabilities.projectLabels === true,
-  );
+  const projectLabels = useProjectLabels(group);
   const deleteProject = useOrchestrationCommand(projectEnvironment.delete, {
     reportFailure: false,
   });
@@ -674,20 +670,13 @@ function ProjectDetail({
               </div>
             }
           />
-          {labelsSupported ? (
+          {projectLabels.supported ? (
             <SettingsRow
               title={gt({ context: "settings row heading for project labels" })`Labels`}
               description={gt`Group projects, such as work and personal. Focus mode in the sidebar shows one label at a time.`}
               control={
                 <div className="w-full sm:w-64">
-                  <LabelsEditor
-                    owner="project"
-                    labels={projectGroupLabels(group)}
-                    disabled={!canEditGroup}
-                    onChange={(labels) =>
-                      void updateAllMembers({ labels }, "Failed to update project labels")
-                    }
-                  />
+                  <ProjectLabelsEditor projectLabels={projectLabels} />
                 </div>
               }
             />

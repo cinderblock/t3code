@@ -134,8 +134,12 @@ None.
   Browser-panel tab, `preview_act press` delivers no keydown at all (Enter, Comma and Tab all left a
   capture-phase document listener empty), while `type` still inserts text. A dispatched Enter
   keydown adds the label.
-- A project group with a checkout on an offline machine refuses label edits with "Connect <machine>
-  and try again", like renaming. The dev data's `server` group has one on Noook.
+- (2026-12-28) One checkout on an offline machine, or one whose server lacks `projectLabels`, no
+  longer blocks the group. Before, it hid the Project **and** Thread label rows for every thread in
+  the group (seen on a project checked out on two machines, one of them offline). Now the thread's
+  own machine decides whether the rows show, an edit goes to every checkout that is connected and
+  supports labels, and the editor names the ones left out whose labels differ
+  (`resolveProjectLabels`). A left-out checkout keeps its old labels until they are set again.
 - The dev server restarted about 40 times in its first five minutes on "Change detected" for files
   whose mtimes were a day old (watch noise on a fresh start), so wait for the log to go quiet
   before testing.

@@ -7506,6 +7506,11 @@
     }
   ],
   "e7f16bdbdf14c95c": "Configuração de atalhos de teclado inválida",
+  "67d7ebad41eceec5": [
+    "Os rótulos são diferentes em ",
+    ["machines"],
+    " (offline ou sem suporte a rótulos)"
+  ],
   "c363d5f79223d724": ["Remover rótulo ", ["label"]],
   "91488d608c9bdb4a": "Adicionar um rótulo à thread",
   "fa180433af6244bf": "Adicionar um rótulo ao projeto",

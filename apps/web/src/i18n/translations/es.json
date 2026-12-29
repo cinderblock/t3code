@@ -7506,6 +7506,11 @@
     }
   ],
   "e7f16bdbdf14c95c": "Configuración de atajos de teclado no válida",
+  "67d7ebad41eceec5": [
+    "Las etiquetas son distintas en ",
+    ["machines"],
+    " (sin conexión o sin compatibilidad con etiquetas)"
+  ],
   "c363d5f79223d724": ["Quitar la etiqueta ", ["label"]],
   "91488d608c9bdb4a": "Añadir una etiqueta al hilo",
   "fa180433af6244bf": "Añadir una etiqueta al proyecto",

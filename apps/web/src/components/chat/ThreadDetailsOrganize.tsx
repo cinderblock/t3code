@@ -35,7 +35,7 @@ import {
 } from "../../state/entities";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { requestThreadBlock } from "../BlockThreadDialog";
-import { LabelsEditor, useProjectGroupLabels } from "../LabelsEditor";
+import { LabelsEditor, ProjectLabelsEditor, useThreadProjectLabels } from "../LabelsEditor";
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
@@ -163,7 +163,7 @@ export function ThreadDetailsOrganize(props: {
     AuthOrchestrationOperateScope,
   ).has(props.environmentId);
   const { setThreadPriority, setThreadLabel, blockThread, unblockThread } = useThreadActions();
-  const projectLabels = useProjectGroupLabels(
+  const projectLabels = useThreadProjectLabels(
     scopeProjectRef(props.environmentId, thread?.projectId ?? props.projectId),
   );
   const blockerShell = useThreadShell(
@@ -335,12 +335,7 @@ export function ThreadDetailsOrganize(props: {
             >
               <RowLabel>{gt({ context: "labels row" })`Project`}</RowLabel>
               <div className="min-w-0 flex-1">
-                <LabelsEditor
-                  owner="project"
-                  labels={projectLabels.labels}
-                  disabled={!projectLabels.canEdit}
-                  onChange={(labels) => void projectLabels.setLabels(labels)}
-                />
+                <ProjectLabelsEditor projectLabels={projectLabels} />
               </div>
             </div>
             {showThreadLabels ? (
