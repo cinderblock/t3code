@@ -755,6 +755,27 @@ Renderer-side, not backend. Plan: `plans/ui-open-latency.md`.
   chunks (see the idle-relaunch note above); a lazy route can fail to load until the app reloads
   or the idle relaunch lands.
 
+## Backend refused port 3773 at logon: EACCES from a wide dynamic range (2026-12-31)
+
+On the second Windows desktop, not the main dev machine. The app started at logon after a restart and
+quit 32 s later; the next restart started the same commit and build normally. No code change was involved.
+
+- 10:02:12 AM PST (18:02:12Z): the desktop app's port check passed and it chose 3773. 10:02:21-10:02:32:
+  all five backend attempts failed with `listen EACCES: permission denied 0.0.0.0:3773`. The launcher
+  log only says `the app quit after 32s, before its backend answered (exit 0)`; the real error is in
+  `~/.t3/userdata/logs/server-child.log`.
+- Proven: Windows refused the bind. Inferred: Hyper-V/WinNAT reserved a block over 3773 between the
+  check and the bind. The Host Network Service logged `HNS-Network-Create` at 10:02:13, and that
+  machine's dynamic TCP range starts at 1024 instead of the default 49152, so reservations can land on it.
+  Nothing logged the reservations themselves, and they had moved by the time anyone looked.
+- Check a machine with `netsh int ipv4 show dynamicport tcp` and
+  `netsh int ipv4 show excludedportrange protocol=tcp`. The main dev machine has the default range, so it
+  is not exposed. Proposed, not applied or tested: a persistent one-port exclusion for 3773
+  (`netsh int ipv4 add excludedportrange`), which programs can still bind explicitly.
+- Found on the way: a reworded and force-pushed `master` tip (`a5b0bf63b5` to `c78925b4b8`, same
+  files) leaves `update-t3-from-origin.ps1` logging `skipped: master has 1 commit(s) not on
+  origin/master` every hour until that checkout is realigned by hand.
+
 ## Standing rules for this investigation
 
 1. **Measure before fixing.** Every blind fix here has been reverted or refuted.
