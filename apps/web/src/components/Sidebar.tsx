@@ -11,7 +11,7 @@ import {
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { requestThreadBlock } from "./BlockThreadDialog";
-import { SidebarFocusBar } from "./sidebar/SidebarFocusBar";
+import { SidebarFocusBar, toggleYourTurnOnly } from "./sidebar/SidebarFocusBar";
 import {
   labelFilterFromSettings,
   resolveListedLabelFilter,
@@ -245,6 +245,7 @@ import {
   resolveNextWaitingThreadKey,
   resolveThreadLastVisitedAt,
   resolveThreadWaitTier,
+  isUnseenTurn,
   resolveSidebarSweepKeys,
   isCardSection,
   resolveSidebarDropTarget,
@@ -608,8 +609,11 @@ function useSidebarThreads(input: {
   readonly folderGroups: readonly SidebarProjectSnapshot[] | null;
   // Keeps folders with no active threads, so a project the user filtered to or pinned can start one.
   readonly keepEmptyFolders: (group: SidebarProjectSnapshot) => boolean;
+  /** Lists only unread threads waiting for the user, whatever the label filter hides. */
+  readonly yourTurnOnly: boolean;
 }) {
   const {
+    yourTurnOnly,
     projectScopeKey,
     scopedProjectKeys,
     offlineEnvironmentIds,
@@ -689,12 +693,8 @@ function useSidebarThreads(input: {
       : THREAD_LIST_SETTLED_INITIAL_COUNT;
 
   const labelFilter = useSidebarLabelFilter();
-  // Visits only change what the filter hides while it lets done threads through.
-  const localLastVisitedAtById = useUiStateStore((store) =>
-    labelFilter?.showsDone ? store.threadLastVisitedAtById : NO_LOCAL_VISITS,
-  );
   const projects = useProjects();
-  const { partition, focusState } = applySidebarLabelFilter(
+  const { partition: labelled, focusState } = applySidebarLabelFilter(
     partitionSidebarThreads({
       threads,
       scopedProjectKeys,
@@ -710,13 +710,18 @@ function useSidebarThreads(input: {
       sortActiveBySend: folderGroups !== null,
       clockKey: `${snoozeWakeClock}:${inboxReturnsVersion}`,
     }),
-    labelFilter,
+    yourTurnOnly ? null : labelFilter,
     projects,
     threads,
     delegatedUnderParent,
-    localLastVisitedAtById,
     routeRowThreadKey,
   );
+  const localLastVisitedAtById = useUiStateStore((store) =>
+    yourTurnOnly ? store.threadLastVisitedAtById : NO_LOCAL_VISITS,
+  );
+  const partition = yourTurnOnly
+    ? keepUnseenTurns(labelled, localLastVisitedAtById, routeRowThreadKey)
+    : labelled;
 
   const {
     pinnedThreads,
@@ -734,7 +739,7 @@ function useSidebarThreads(input: {
       environmentIds: [...serverConfigs.keys()],
       scopedProjectKeys,
     }),
-    expanded: settledShelfExpanded,
+    expanded: settledShelfExpanded && !yourTurnOnly,
     visibleCount: settledVisibleCount,
   });
   const shelves = deriveThreadListShelves({
@@ -748,7 +753,9 @@ function useSidebarThreads(input: {
     parkedRouteThreadKey: shelfRouteThreadKey,
     settledLimit: settledVisibleCount,
     isListedSettled: olderSettledShelf.isListed,
-    unloadedSettledCount: olderSettledShelf.unloadedCount(partition.visibleThreads),
+    unloadedSettledCount: yourTurnOnly
+      ? 0
+      : olderSettledShelf.unloadedCount(partition.visibleThreads),
   });
   const olderSettledFailed = useOlderSettledShelfGrowth(
     olderSettledShelf,
@@ -828,15 +835,16 @@ function useSidebarThreads(input: {
     workingShelfEnabled,
     threads,
     waitingShelves,
+    // Search looks past Your turn, so a thread it leaves out can still be found.
     searchableThreads: [
-      ...pinnedThreads,
-      ...activeThreads,
-      ...workingThreads,
-      ...heldThreads,
-      ...scheduledThreads,
-      ...blockedThreads,
-      ...snoozedThreads,
-      ...settledThreads,
+      ...labelled.pinnedThreads,
+      ...labelled.activeThreads,
+      ...labelled.workingThreads,
+      ...labelled.heldThreads,
+      ...labelled.scheduledThreads,
+      ...labelled.blockedThreads,
+      ...labelled.snoozedThreads,
+      ...labelled.settledThreads,
     ],
     settledVisibleCount,
     settledCount,
@@ -893,18 +901,51 @@ function useSidebarLabelFilter(): LabelFilter | null {
   const sidebarFocusPunchThrough = useClientSettings((s) => s.sidebarFocusPunchThrough);
   const sidebarFocusBleedThrough = useClientSettings((s) => s.sidebarFocusBleedThrough);
   const sidebarHiddenLabels = useClientSettings((s) => s.sidebarHiddenLabels);
-  const sidebarLabelFilterShowsDone = useClientSettings((s) => s.sidebarLabelFilterShowsDone);
   return labelFilterFromSettings({
     sidebarFocusEnabled,
     sidebarFocusLabel,
     sidebarFocusPunchThrough,
     sidebarFocusBleedThrough,
     sidebarHiddenLabels,
-    sidebarLabelFilterShowsDone,
   });
 }
 
 const NO_LOCAL_VISITS: Readonly<Record<string, string>> = {};
+
+/** Keeps the inbox threads whose turn is unseen, and the open thread's row wherever it is. */
+function keepUnseenTurns(
+  partition: ReturnType<typeof applySidebarLabelFilter>["partition"],
+  localLastVisitedAtById: Readonly<Record<string, string>>,
+  routeRowThreadKey: string | null,
+) {
+  const keep = (list: readonly EnvironmentThreadShell[]) =>
+    list.filter((thread) => {
+      const key = threadShellKey(thread);
+      if (key === routeRowThreadKey) return true;
+      const lastVisitedAt = resolveThreadLastVisitedAt(
+        thread.lastVisitedAt,
+        localLastVisitedAtById[key],
+      );
+      return isUnseenTurn(
+        { ...thread, lastVisitedAt },
+        threadWokeAt(thread, { now: partition.snoozeNow }),
+      );
+    });
+  // The other sections hold work under way or put away. A thread that needs the user leaves them.
+  const openOnly = (list: readonly EnvironmentThreadShell[]) =>
+    routeThreadOnly(list, routeRowThreadKey);
+  return {
+    ...partition,
+    pinnedThreads: keep(partition.pinnedThreads),
+    activeThreads: keep(partition.activeThreads),
+    workingThreads: openOnly(partition.workingThreads),
+    heldThreads: openOnly(partition.heldThreads),
+    scheduledThreads: openOnly(partition.scheduledThreads),
+    blockedThreads: openOnly(partition.blockedThreads),
+    snoozedThreads: openOnly(partition.snoozedThreads),
+    settledThreads: openOnly(partition.settledThreads),
+  };
+}
 
 /** Drops the threads the label filter hides from every section; the open thread's row always stays. */
 function applySidebarLabelFilter(
@@ -913,19 +954,12 @@ function applySidebarLabelFilter(
   projects: ReadonlyArray<EnvironmentProject>,
   threads: ReadonlyArray<EnvironmentThreadShell>,
   delegatedUnderParent: ReadonlySet<string>,
-  localLastVisitedAtById: Readonly<Record<string, string>>,
   routeRowThreadKey: string | null,
 ) {
   const resolved =
     filter === null
       ? null
-      : resolveListedLabelFilter(
-          filter,
-          projects,
-          threads,
-          delegatedUnderParent,
-          localLastVisitedAtById,
-        );
+      : resolveListedLabelFilter(filter, projects, threads, delegatedUnderParent);
   if (resolved === null) return { partition, focusState: null };
   let hiddenCount = 0;
   const keep = (list: readonly EnvironmentThreadShell[]) => {
@@ -1379,6 +1413,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     },
   });
   const boringSidebarEnabled = useClientSettings((settings) => settings.boringSidebarEnabled);
+  const yourTurnOnly = useClientSettings((settings) => settings.sidebarYourTurnOnly);
   const manualProjectOrder = useClientSettings(
     (settings) => settings.sidebarProjectSortOrder === "manual",
   );
@@ -1843,14 +1878,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     delegatedUnderParent,
     routeRowThreadKey,
     departingThreadKey,
-    folderGroups: boringSidebarEnabled
-      ? scopedProjectGroups.length === 0
-        ? // An archived project keeps a folder for its active threads, below the rest.
-          [...scopeGroups, ...projectGroups.filter((project) => project.archived)].filter(
-            (project) => !hiddenProjectScopeKeys.includes(project.projectKey),
-          )
-        : scopedProjectGroups
-      : null,
+    yourTurnOnly,
+    // Folders preview only a few threads each, so Your turn lists them flat.
+    folderGroups:
+      boringSidebarEnabled && !yourTurnOnly
+        ? scopedProjectGroups.length === 0
+          ? // An archived project keeps a folder for its active threads, below the rest.
+            [...scopeGroups, ...projectGroups.filter((project) => project.archived)].filter(
+              (project) => !hiddenProjectScopeKeys.includes(project.projectKey),
+            )
+          : scopedProjectGroups
+        : null,
     keepEmptyFolders: (group) =>
       scopedProjectGroups.length > 0 ||
       (group.pinned && !group.archived && !hiddenProjectScopeKeys.includes(group.projectKey)),
@@ -1986,12 +2024,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const settledThreadKeysRef = useRef(settledThreadKeys);
   const snoozedThreadKeysRef = useRef(snoozedThreadKeys);
 
-  const { draftIds, routeDraftComposer } = useSidebarDrafts(
+  const { draftIds: allDraftIds, routeDraftComposer } = useSidebarDrafts(
     scopedProjectKeys,
     routeDraftIdForRows,
     draftTerminalLabels,
     excludedEnvironmentIds,
   );
+  const draftIds = yourTurnOnly
+    ? allDraftIds.filter((id) => id === routeDraftIdForRows)
+    : allDraftIds;
   // Draft rows sit above the threads, so jumps and traversal reach them first.
   // Search hides them, so they drop out while it is open.
   const listedDraftIds = showThreadList ? draftIds : EMPTY_DRAFT_IDS;
@@ -2851,19 +2892,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       blockedThreads.length +
       snoozedThreads.length ===
       0 &&
-    (settledCount === 0 || scopedProjectGroups.length > 0 || hiddenProjectThreadCount > 0);
+    (settledCount === 0 ||
+      yourTurnOnly ||
+      scopedProjectGroups.length > 0 ||
+      hiddenProjectThreadCount > 0);
   const showEmptyState = useComposerDraftStore(
     (store) =>
       canShowEmptyState &&
-      !Object.entries(store.draftThreadsByThreadKey).some(
-        ([draftKey, session]) =>
-          session.promotedTo == null &&
-          !excludedEnvironmentIds.has(session.environmentId) &&
-          (scopedProjectKeys === null ||
-            scopedProjectKeys.has(`${session.environmentId}:${session.projectId}`)) &&
-          (draftTerminalLabel(session, draftTerminalLabels) !== null ||
-            composerDraftHasUserContent(store.draftsByThreadKey[draftKey])),
-      ),
+      (yourTurnOnly ||
+        !Object.entries(store.draftThreadsByThreadKey).some(
+          ([draftKey, session]) =>
+            session.promotedTo == null &&
+            !excludedEnvironmentIds.has(session.environmentId) &&
+            (scopedProjectKeys === null ||
+              scopedProjectKeys.has(`${session.environmentId}:${session.projectId}`)) &&
+            (draftTerminalLabel(session, draftTerminalLabels) !== null ||
+              composerDraftHasUserContent(store.draftsByThreadKey[draftKey])),
+        )),
   );
   const sidebarListItemsFresh = ((): readonly SidebarListItem[] => {
     const rowsOf = (
@@ -4538,6 +4583,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     <T>Add project</T>
                   </button>
                 </>
+              ) : yourTurnOnly ? (
+                <>
+                  <span>
+                    <T>Nothing new is waiting on you</T>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={toggleYourTurnOnly}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
+                  >
+                    <EyeIcon className="-mx-0.5 size-3" />
+                    <T>Go back to the full list</T>
+                  </button>
+                </>
               ) : hiddenProjectThreadCount > 0 ? (
                 <>
                   <span>
@@ -5105,7 +5164,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                   0 && "mt-auto",
                               )}
                               label={gt({ context: "sidebar section" })`Settled`}
-                              count={settledCount}
+                              count={yourTurnOnly ? null : settledCount}
                               dragging={from !== null}
                               isDropTarget={dragTargetSection === "settled"}
                               toggle={{

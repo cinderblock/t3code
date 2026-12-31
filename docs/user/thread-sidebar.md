@@ -60,9 +60,13 @@ Label projects (**Settings → project → Labels**) or threads (the **Organize*
 
 To leave a label out instead, `Alt`-click its button (`Option` on macOS), press `Alt+Enter` on it, or search the command palette for **Hide** and the label. You can hide several, and combine them with a focused label. Hidden labels stay in the row, struck through; click one to bring its threads back, or **All** to clear everything. A thread with a hidden label stays out whatever its priority or other labels.
 
-While either filter is on, a **Done** button joins the row. Click it to also show finished threads you have not opened yet and everything in **Settled**, whatever their labels; click it again to filter them too. A finished thread is filtered again once you open it and move on. The command palette has the same switch: **Show done threads from every label**.
+The open thread always stays in the list. Threads these filters hide make no sound, toast, or notification. Both are remembered per browser or device.
 
-The open thread always stays in the list. Threads these filters hide make no sound, toast, or notification, so with **Done** on you do hear when any of them finishes. All of this is remembered per browser or device.
+### See only what needs you
+
+Click **Your turn** in the same row to list only unread threads that are waiting on you: finished, failed, or back from a snooze and not opened since, plus any that still need your answer or approval. It ignores the label buttons, so it also shows threads with hidden labels. Working, scheduled, blocked, snoozed, and settled threads stay out, and so do drafts. A finished thread leaves the list once you open it and move on.
+
+Click **Your turn** again to go back to the list you had, or pick **All** or a label. You can also search the command palette for **Show only your turn**, or bind **Sidebar: Show Only Your Turn** in [Keybindings](./keybindings.md). Search still finds every thread. **Your turn** doesn't change which threads notify you.
 
 ### Working section (beta)
 

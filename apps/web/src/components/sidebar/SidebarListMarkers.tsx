@@ -119,8 +119,8 @@ export function SidebarSectionHeader(props: {
     | "snoozed-header"
     | "settled-header";
   label: string;
-  /** A muted trailing count. */
-  count: number;
+  /** A muted trailing count, or null when the list leaves some of them out. */
+  count: number | null;
   /** Optional warning status shown beside the count (e.g. when held threads wait on sign-in). */
   warning?: string | null;
   className?: string;
@@ -157,7 +157,7 @@ export function SidebarSectionHeader(props: {
             {props.warning ? (
               <span className="text-2xs font-medium text-warning-foreground">{props.warning}</span>
             ) : null}
-            <SectionHeaderCount>{props.count}</SectionHeaderCount>
+            {props.count === null ? null : <SectionHeaderCount>{props.count}</SectionHeaderCount>}
           </span>
         }
       >

@@ -15,6 +15,7 @@ import {
 import {
   resolveNextWaitingThreadKey,
   resolveThreadWaitTier,
+  isUnseenTurn,
   type ThreadWaitTier,
   shouldCreateNewThreadInCurrentProject,
   resolveScopedNewThreadProjectRef,
@@ -1210,6 +1211,17 @@ describe("resolveThreadWaitTier", () => {
     expect(resolveThreadWaitTier({ ...running, hasPendingApprovals: true }, null)).toBe("blocked");
     expect(resolveThreadWaitTier({ ...running, hasPendingUserInput: true }, null)).toBe("blocked");
     expect(resolveThreadWaitTier({ ...thread, pendingGuestMessageCount: 1 }, null)).toBe("blocked");
+  });
+
+  it("leaves a pinned or grouped thread out of Your turn once it works again", () => {
+    const unread = {
+      ...thread,
+      latestRun: finishedRun("completed", "2026-03-09T11:00:00.000Z"),
+    };
+    expect(isUnseenTurn(unread, null)).toBe(true);
+    // Idle runtime: the turn ended, but its background work still holds the thread.
+    expect(resolveThreadWaitTier({ ...unread, runtime: runtime("idle") }, null)).toBe("unread");
+    expect(isUnseenTurn({ ...unread, runtime: runtime("idle") }, null)).toBe(false);
   });
 
   it("skips a running thread and one you have read", () => {

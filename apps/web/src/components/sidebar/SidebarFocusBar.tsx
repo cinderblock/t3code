@@ -1,5 +1,5 @@
 import { msg, mSource, T, useGT, Var } from "gt-react";
-import { CheckIcon, EyeOffIcon, TagIcon } from "lucide-react";
+import { EyeOffIcon, InboxIcon, TagIcon } from "lucide-react";
 
 import {
   getClientSettings,
@@ -17,7 +17,7 @@ import { SidebarFilterRow } from "./SidebarFilterRow";
 /** Turns focus on with the last label, or off. */
 export function toggleSidebarFocus(m: MessageResolver = mSource) {
   const settings = getClientSettings();
-  if (settings.sidebarFocusEnabled) {
+  if (settings.sidebarFocusEnabled && !settings.sidebarYourTurnOnly) {
     void updateClientSettings({ sidebarFocusEnabled: false });
     return;
   }
@@ -37,6 +37,11 @@ export function toggleSidebarFocus(m: MessageResolver = mSource) {
   });
 }
 
+/** Lists only unread threads waiting for the user, or goes back to the label filter. */
+export function toggleYourTurnOnly() {
+  void updateClientSettings({ sidebarYourTurnOnly: !getClientSettings().sidebarYourTurnOnly });
+}
+
 export interface SidebarFocusState {
   /** The focused label, or null while only hidden labels filter. */
   readonly label: string | null;
@@ -45,19 +50,22 @@ export interface SidebarFocusState {
   readonly hiddenCount: number;
 }
 
-/** Focus the thread list on one label, or hide labels from it. Shown once any project or thread has a label. */
+/**
+ * Narrow the thread list to your turn, focus it on one label, or hide labels from it. Shown once
+ * any project or thread has a label, and while Your turn is on, so there is always a way back.
+ */
 export function SidebarFocusBar(props: { readonly focusState: SidebarFocusState | null }) {
   const gt = useGT();
   const labels = useLabelChoices();
   const hiddenLabels = useClientSettings((s) => s.sidebarHiddenLabels);
-  const showsDone = useClientSettings((s) => s.sidebarLabelFilterShowsDone);
-  if (labels.length === 0) return null;
+  const yourTurnOnly = useClientSettings((s) => s.sidebarYourTurnOnly);
+  if (labels.length === 0 && !yourTurnOnly) return null;
   const state = props.focusState;
   const focused = state?.label ?? null;
   const altKey = isMacPlatform(navigator.platform) ? "Option" : "Alt";
   return (
     <SidebarFilterRow
-      label={gt`Filter by label`}
+      label={gt`Filter threads`}
       icon={<TagIcon />}
       status={
         state === null ? null : state.bleeding ? (
@@ -76,16 +84,43 @@ export function SidebarFocusBar(props: { readonly focusState: SidebarFocusState 
       <Toggle
         variant="chip"
         size="chip"
-        pressed={focused === null && !labels.some((label) => hiddenLabels.includes(label))}
+        pressed={
+          !yourTurnOnly && focused === null && !labels.some((label) => hiddenLabels.includes(label))
+        }
         aria-label={gt`Show every project`}
         onPressedChange={(pressed) => {
           if (pressed) {
-            void updateClientSettings({ sidebarFocusEnabled: false, sidebarHiddenLabels: [] });
+            void updateClientSettings({
+              sidebarYourTurnOnly: false,
+              sidebarFocusEnabled: false,
+              sidebarHiddenLabels: [],
+            });
           }
         }}
       >
         {gt({ context: "show threads with any label" })`All`}
       </Toggle>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Toggle
+              variant="chip"
+              size="chip"
+              pressed={yourTurnOnly}
+              aria-label={gt`Show only unread threads waiting on you`}
+              onPressedChange={toggleYourTurnOnly}
+            >
+              <InboxIcon aria-hidden />
+              {gt({ context: "filter chip: unread threads waiting on you" })`Your turn`}
+            </Toggle>
+          }
+        />
+        <TooltipPopup side="bottom">
+          {yourTurnOnly
+            ? gt`Click to go back to the full list`
+            : gt`Click to see only unread threads waiting on you, from every label`}
+        </TooltipPopup>
+      </Tooltip>
       {labels.map((label) => {
         const active = focused === label;
         const hidden = hiddenLabels.includes(label);
@@ -134,31 +169,6 @@ export function SidebarFocusBar(props: { readonly focusState: SidebarFocusState 
           </Tooltip>
         );
       })}
-      {state === null ? null : (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Toggle
-                variant="chip"
-                size="chip"
-                pressed={showsDone}
-                aria-label={gt`Show done threads from every label`}
-                onPressedChange={(pressed) =>
-                  void updateClientSettings({ sidebarLabelFilterShowsDone: pressed })
-                }
-              >
-                <CheckIcon aria-hidden className="text-success-foreground" />
-                {gt({ context: "filter chip: show finished and settled threads" })`Done`}
-              </Toggle>
-            }
-          />
-          <TooltipPopup side="bottom">
-            {showsDone
-              ? gt`Click to filter finished and settled threads too`
-              : gt`Click to show finished and settled threads from every label`}
-          </TooltipPopup>
-        </Tooltip>
-      )}
     </SidebarFilterRow>
   );
 }

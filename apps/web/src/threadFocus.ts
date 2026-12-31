@@ -3,9 +3,7 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
-  isDoneThread,
   isWaitingOnUser,
   labelChoices,
   resolveThreadFocus,
@@ -14,7 +12,6 @@ import {
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import type { ClientSettings } from "@t3tools/contracts/settings";
 
-import { resolveThreadLastVisitedAt } from "./components/Sidebar.logic";
 import { getClientSettings, updateClientSettings } from "./hooks/useSettings";
 import { useProjects } from "./state/entities";
 import { environmentThreadShells } from "./state/threads";
@@ -26,28 +23,24 @@ type FocusSettings = Pick<
   | "sidebarFocusPunchThrough"
   | "sidebarFocusBleedThrough"
   | "sidebarHiddenLabels"
-  | "sidebarLabelFilterShowsDone"
 >;
 
 /** What the sidebar's label row filters by: one focused label, and labels to leave out. */
 export interface LabelFilter {
   readonly focus: ThreadFocus | null;
   readonly hiddenLabels: ReadonlyArray<string>;
-  /** Done and settled threads show whatever their labels. */
-  readonly showsDone: boolean;
 }
 
 export function labelFilterFromSettings(settings: FocusSettings): LabelFilter | null {
   const focus = focusFromSettings(settings);
   const hiddenLabels = settings.sidebarHiddenLabels;
-  return focus === null && hiddenLabels.length === 0
-    ? null
-    : { focus, hiddenLabels, showsDone: settings.sidebarLabelFilterShowsDone };
+  return focus === null && hiddenLabels.length === 0 ? null : { focus, hiddenLabels };
 }
 
-/** Focuses on a label, showing it again if it was hidden. */
+/** Focuses on a label, showing it again if it was hidden. Every label choice ends Your turn. */
 export function focusOnLabel(label: string): Promise<void> {
   return updateClientSettings({
+    sidebarYourTurnOnly: false,
     sidebarFocusEnabled: true,
     sidebarFocusLabel: label,
     sidebarHiddenLabels: getClientSettings().sidebarHiddenLabels.filter((other) => other !== label),
@@ -59,6 +52,7 @@ export function setLabelHidden(label: string, hidden: boolean): Promise<void> {
   const settings = getClientSettings();
   const others = settings.sidebarHiddenLabels.filter((other) => other !== label);
   return updateClientSettings({
+    sidebarYourTurnOnly: false,
     sidebarHiddenLabels: hidden ? [...others, label] : others,
     ...(hidden && settings.sidebarFocusLabel === label ? { sidebarFocusEnabled: false } : {}),
   });
@@ -83,7 +77,6 @@ export function resolveListedLabelFilter(
   projects: ReadonlyArray<EnvironmentProject>,
   threads: ReadonlyArray<EnvironmentThreadShell>,
   delegatedUnderParent: ReadonlySet<string>,
-  localLastVisitedAtById: Readonly<Record<string, string>>,
 ) {
   const listed = threads.filter(
     (thread) =>
@@ -96,23 +89,10 @@ export function resolveListedLabelFilter(
   );
   const now = new Date().toISOString();
   return resolveThreadFocus({
-    focus: filter.focus,
-    hiddenLabels: filter.hiddenLabels,
+    ...filter,
     projects,
     threads: listed,
     waiting: listed.filter((thread) => isWaitingOnUser(thread, now)),
-    isExempt: filter.showsDone
-      ? (thread) =>
-          isDoneThread({
-            ...thread,
-            lastVisitedAt: resolveThreadLastVisitedAt(
-              thread.lastVisitedAt,
-              localLastVisitedAtById[
-                scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))
-              ],
-            ),
-          })
-      : undefined,
   });
 }
 

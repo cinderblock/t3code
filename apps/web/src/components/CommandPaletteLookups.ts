@@ -118,7 +118,7 @@ export const selectCommandPaletteClientSettings = (settings: ClientSettings) => 
   sidebarFocusEnabled: settings.sidebarFocusEnabled,
   sidebarFocusLabel: settings.sidebarFocusLabel,
   sidebarHiddenLabels: settings.sidebarHiddenLabels,
-  sidebarLabelFilterShowsDone: settings.sidebarLabelFilterShowsDone,
+  sidebarYourTurnOnly: settings.sidebarYourTurnOnly,
 });
 
 export function useSortedProjectGroups(environmentLabelById: ReadonlyMap<EnvironmentId, string>) {

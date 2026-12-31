@@ -119,6 +119,7 @@ import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { focusOnLabel, setLabelHidden, useLabelChoices } from "../threadFocus";
+import { toggleYourTurnOnly } from "./sidebar/SidebarFocusBar";
 import { useActiveCopyReferenceTarget } from "../hooks/useActiveCopyReferenceTarget";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { copyActiveReference, resolveActiveReferenceCopyTarget } from "../lib/copyThreadReference";
@@ -2218,6 +2219,23 @@ function OpenCommandPaletteDialog(props: {
     },
   });
 
+  actionItems.push({
+    kind: "action",
+    value: "action:sidebar-your-turn",
+    searchTerms: ["your turn", "my turn", "unread", "waiting", "needs you", "done", "filter"],
+    title: clientSettings.sidebarYourTurnOnly
+      ? gt`Stop showing only your turn`
+      : gt`Show only your turn`,
+    description: clientSettings.sidebarYourTurnOnly
+      ? gt`Go back to the full list`
+      : gt`Only unread threads waiting on you, from every label`,
+    icon: <InboxIcon className={ITEM_ICON_CLASS} />,
+    shortcutCommand: "sidebar.yourTurn",
+    run: async () => {
+      toggleYourTurnOnly();
+    },
+  });
+
   const focusedLabel = clientSettings.sidebarFocusEnabled ? clientSettings.sidebarFocusLabel : null;
   if (focusedLabel !== null) {
     actionItems.push({
@@ -2230,25 +2248,6 @@ function OpenCommandPaletteDialog(props: {
       shortcutCommand: "sidebar.focus",
       run: async () => {
         await updateClientSettings({ sidebarFocusEnabled: false });
-      },
-    });
-  }
-  if (
-    focusLabels.length > 0 &&
-    (focusedLabel !== null || clientSettings.sidebarHiddenLabels.length > 0)
-  ) {
-    const showsDone = clientSettings.sidebarLabelFilterShowsDone;
-    actionItems.push({
-      kind: "action",
-      value: "action:sidebar-label-filter-done",
-      searchTerms: ["done", "settled", "finished", "completed", "show", "hide", "label", "filter"],
-      title: showsDone ? gt`Filter done threads by label` : gt`Show done threads from every label`,
-      description: showsDone
-        ? gt`Leave out finished and settled threads the label filter hides`
-        : gt`Show finished and settled threads the label filter hides`,
-      icon: <CheckIcon className={ITEM_ICON_CLASS} />,
-      run: async () => {
-        await updateClientSettings({ sidebarLabelFilterShowsDone: !showsDone });
       },
     });
   }

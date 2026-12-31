@@ -9,7 +9,7 @@ import {
 import { overlayModeForCommand } from "../components/CommandPalette.logic";
 import { APPEARANCE_OPTIONS, notifyThemeSaveFailure } from "../components/CommandPaletteThemeItems";
 import { toggleThemeEditorForTheme } from "../components/settings/themeEditorStore";
-import { toggleSidebarFocus } from "../components/sidebar/SidebarFocusBar";
+import { toggleSidebarFocus, toggleYourTurnOnly } from "../components/sidebar/SidebarFocusBar";
 import { toastManager } from "../components/ui/toast";
 import { getThemeSnapshot, setAppearanceMode } from "../hooks/useTheme";
 import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
@@ -111,6 +111,11 @@ export function installCommandPaletteCommands(
         consume(event);
         if (event.repeat) return;
         toggleSidebarFocus(m);
+      },
+      "sidebar.yourTurn": (event) => {
+        consume(event);
+        if (event.repeat) return;
+        toggleYourTurnOnly();
       },
       "usage.open": (event) => {
         consume(event);

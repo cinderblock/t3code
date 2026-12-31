@@ -159,7 +159,6 @@ export function startThreadNotifications(
       registry.get(environmentProjects.projectsAtom),
       threads,
       registry.get(environmentThreadShells.delegatedUnderParentAtom),
-      useUiStateStore.getState().threadLastVisitedAtById,
     );
     if (resolved === null) return NO_KEYS;
     const active = activeRouteKey();

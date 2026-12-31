@@ -4,7 +4,7 @@ import {
   resolveThreadWorkingStartedAt,
 } from "@t3tools/client-runtime/state/models";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
-import type { WaitingShelf } from "@t3tools/client-runtime/state/thread-inbox";
+import { isThreadWorking, type WaitingShelf } from "@t3tools/client-runtime/state/thread-inbox";
 import { type ThreadListSection } from "@t3tools/client-runtime/state/thread-list";
 import {
   hasUnseenCompletion,
@@ -1110,6 +1110,17 @@ export function resolveThreadWaitTier(
     wokeAt !== null &&
     (!thread.lastVisitedAt || Date.parse(thread.lastVisitedAt) < Date.parse(wokeAt));
   return woke || hasUnseenCompletion(thread) || hasUnseenFailure(thread) ? "unread" : null;
+}
+
+/** The agent stopped for you: it still needs an answer or action, or you haven't opened its result. */
+export function isUnseenTurn(
+  thread: ThreadStatusInput & ThreadListStatusInput & Parameters<typeof isThreadWorking>[0],
+  wokeAt: string | null,
+): boolean {
+  return (
+    !isThreadWorking(thread) &&
+    (resolveThreadListStatus(thread) === "action" || resolveThreadWaitTier(thread, wokeAt) !== null)
+  );
 }
 
 export function resolveNextWaitingThreadKey<T>(input: {

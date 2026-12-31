@@ -694,10 +694,8 @@ export const ClientSettingsSchema = Schema.Struct({
   sidebarHiddenLabels: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
-  /** Fork: done and settled threads show whatever the focused and hidden labels leave out. */
-  sidebarLabelFilterShowsDone: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(false)),
-  ),
+  /** Fork: list only unread threads that wait for the user, whatever their labels. */
+  sidebarYourTurnOnly: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   sidebarThreadGroupTint: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   sidebarProjectGroupingMode: SidebarProjectGroupingMode.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_PROJECT_GROUPING_MODE)),

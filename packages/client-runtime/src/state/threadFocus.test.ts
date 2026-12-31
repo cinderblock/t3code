@@ -174,19 +174,6 @@ describe("hidden labels", () => {
     expect(resolved?.isVisible(thread("garden", 1))).toBe(false);
   });
 
-  it("shows exempt threads despite a hidden label or focus, without counting them in focus", () => {
-    const done = thread("garden", -1);
-    const input = { projects, threads: none, waiting: [thread("work-app")] };
-    const isExempt = (candidate: Thread) => candidate === done;
-    const hidden = resolveThreadFocus({ ...input, focus: null, hiddenLabels: ["home"], isExempt });
-    expect(hidden?.isVisible(done)).toBe(true);
-    expect(hidden?.isVisible(thread("garden"))).toBe(false);
-    const focused = resolveThreadFocus({ ...input, focus, hiddenLabels: ["home"], isExempt });
-    expect(focused?.isVisible(done)).toBe(true);
-    expect(focused?.isVisible(thread("garden"))).toBe(false);
-    expect(focused?.bleeding).toBe(false);
-  });
-
   it("is off with nothing hidden and no focus", () => {
     expect(resolve([])).toBeNull();
   });
