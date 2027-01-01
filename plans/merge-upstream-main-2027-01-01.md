@@ -29,16 +29,23 @@ Predecessor: [`merge-upstream-main-2026-12-21.md`](./merge-upstream-main-2026-12
 - **Pushing `master` deploys to the other desktop:** its hourly task (`scripts/update-t3-from-origin.ps1`) fast-forwards, builds, and relaunches. Hold the push while deploying should wait.
 - `vp run` stops the remaining packages at the first failure. Run each package on its own to see them all.
 - Playwright's headless shell 1248 had been pruned from the build host by another project's install. It is back (`PLAYWRIGHT_SKIP_BROWSER_GC=1`).
+- Migrations 174-192 took 26 s on a full copy of the real database (10.4 GB, 4,423 threads). Expect the first start to take about that much longer.
+- Boot on that copy: backend ready in 11 s, 9 s on the second start; threads open in 0.3-1.8 s.
+- Testing on copied data: run the migrations, then `migrate-dev-db`'s prune in place, so no schedule, queued message, or resumable run can fire. Turn off worktree cleanup, provider updates, and auto-pull in the copied settings, because the copied threads point at real folders.
+- With `APPDATA` isolated, `gh auth token` takes 10 s, so GitHub credential timeouts in a test instance's trace are noise.
 
 ## Progress
 
 - [x] Conflicts resolved, `vp i` done, catalogs regenerated
 - [x] Full check (format, lint, types), i18n, and knip clean
 - [x] Tests, on the build host: web 610 browser and 368 unit files, server 8 shards, every package, mobile, mobile-nitro, desktop, relay. What still fails is listed in ISSUES.md, or needs something the build host lacks (`libsecret-1`; the Cursor SDK's sandbox)
-- [x] Merge commit `ed782cb4075`, plus the test-driven fixes after it
+- [x] Merge commit `520b62f3400`, plus the test-driven fixes after it
 - [x] Local `master` fast-forwarded
-- [ ] Push `master`: held, because it deploys (see Findings)
-- [ ] Later, when asked: desktop build, boot check on a copy of real data, relaunch
+- [x] Windows desktop build in the merge worktree (2027-01-01 1:32 PM PST)
+- [x] Boot checks off-screen: empty data, then a copy of the real database; quit, restart, one real Claude turn
+- [x] `check:changed` against `2a5c9491266` on the build host: every step passes except three test files listed in ISSUES.md
+- [ ] Push `master`, which updates the other desktop
+- [ ] Relaunch this desktop when idle
 
 ## Things not to do
 

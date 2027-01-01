@@ -339,17 +339,6 @@ without error`. Reproduce: in `apps/server`,
 Why it matters: it costs two minutes of every `ws.test.ts` run and shows red on every run, which
 hides real regressions in the socket layer.
 
-## `check:changed` "unused patches" fails on an unmet docs peer dependency
-
-Seen 2026-12-11 after the upstream merge: the step resolves fresh, without the lockfile, and
-`vp install --lockfile-only --ignore-scripts` stops with `ERR_PNPM_PEER_DEP_ISSUES`:
-`apps/docs ✕ unmet peer @astrojs/markdown-satteri — Installed: 0.4.10, Wanted: ^0.5.0`. No
-patch is reported unused. `apps/docs/package.json` and `pnpm-workspace.yaml` match upstream.
-Reproduce: `vp run check:changed` with any `package.json` change in the diff.
-
-Why it matters: the step shows FAIL on every manifest change, so a real unused patch would
-look like the same old noise.
-
 ## Local images don't load on a remote client: `html_render` frames and Markdown `![](C:/…)`
 
 **Fixed 2026-12-12** (the `html_render` half). The remote client reached noook through the
@@ -409,18 +398,27 @@ Why it matters: the Held section is meant to show everything waiting on usage, a
 
 ## Server, desktop, and mobile tests that fail on the fork but pass upstream
 
-Seen 2026-12-21 on Linux (sentinel), on `master` `0fe052f778b` and on the upstream merge after it;
-plain upstream `11a46f02b56` passes them all. Reproduce with `vp test run <file>` in the package.
+Seen 2026-12-21 on the Linux build host, on `master` `0fe052f778b`; still there on 2027-01-01 after the
+merge through `2a5c9491266`. Plain upstream passed them on 2026-12-21. Reproduce with
+`vp test run <file>` in the package.
 
-- `apps/server`: `cloud/relayTracing.test.ts` ("reports the server's relay tracing policy"),
-  `feedback/FeedbackReport.test.ts` ("keeps every listed t3 command", on `t3 activity`),
-  `mcp/toolkits/sendLater/sendLater.test.ts` (two window-reset tests hang until the 120 s timeout),
+- `apps/server`: `feedback/FeedbackReport.test.ts` ("keeps every listed t3 command", on `t3 activity`),
   `project/ManagedProjectFolders.test.ts` ("waits out timed-out Git checks", and since 2027-01-01
   "keeps the same Scratch project and thread folders after the data folder moves"),
   `project/ProjectService.deletion.test.ts` (10 cleanup rows, expects 8).
-- `apps/desktop`: `ipc/methods/window.test.ts` (two `installRelayTelemetryEnabled` tests),
-  `preview/Manager.test.ts` ("preserves postBody").
+- `apps/desktop`: `preview/Manager.test.ts` ("preserves postBody").
 - `apps/mobile`: `SettingsScheduledTasksRouteScreen.test.tsx` (`__DEV__ is not defined`).
 
-Why it matters: they hide real merge damage, and the send-later pair may be a real bug in messages
-queued for a usage window's reset.
+Why it matters: they hide real merge damage, and keep `vp run check:changed` from passing.
+
+## Usage "By project" and "Scheduled" totals can miss whole files
+
+Found 2027-01-01 by reading the code during the upstream merge; not measured. Usage read from a
+session file's saved daily rollup is added to the day's totals, but not to the per-project and
+scheduled-task totals (`addPreAggregated` in `apps/server/src/usage/usageAggregation.ts`, next to
+`#accumulate`, which does both).
+
+Reproduce: compare a day's total on the Usage page with the sum of its By project rows, over days
+whose session files are no longer changing.
+
+Why it matters: the breakdown looks complete but can add up to less than the total.
