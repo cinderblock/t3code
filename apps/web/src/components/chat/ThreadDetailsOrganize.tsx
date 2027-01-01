@@ -11,12 +11,8 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { inboxPriorityGroup } from "@t3tools/client-runtime/state/thread-inbox";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId, type ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { ClockIcon, Link2Icon, XIcon } from "lucide-react";

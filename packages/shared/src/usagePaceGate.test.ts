@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as DateTime from "effect/DateTime";
-import {
-  DEFAULT_USAGE_PACE_CAPS,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderUsageLimits,
-  type ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type {
+  ServerProviderUsageLimits,
+  ServerProviderUsageWindow,
+} from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { DEFAULT_USAGE_PACE_CAPS } from "@t3tools/contracts/settings";
 
 import {
   evaluateUsagePaceGate,

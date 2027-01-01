@@ -1,13 +1,10 @@
+import { CommandId, IsoDateTime, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
-  IsoDateTime,
-  MessageId,
   threadBlockReleased,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Notification,
   type OrchestrationV2ThreadBlock,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import { reportLabel } from "@t3tools/provider-core/server/notification";
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import * as Cause from "effect/Cause";

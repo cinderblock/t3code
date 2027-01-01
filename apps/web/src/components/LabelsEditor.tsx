@@ -1,9 +1,7 @@
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  ProjectLabel,
-  type ScopedProjectRef,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import { ProjectLabel } from "@t3tools/contracts/projectLabels";
 import { formatConjunctionList } from "@t3tools/client-runtime/list-format";
 import { resolveProjectLabels } from "@t3tools/client-runtime/state/thread-focus";
 import * as Schema from "effect/Schema";

@@ -1,4 +1,5 @@
-import { type ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { evaluateUsagePaceGate, resolvePaceAccount } from "@t3tools/shared/usagePaceGate";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

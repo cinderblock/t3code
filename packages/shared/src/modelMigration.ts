@@ -2,7 +2,7 @@ import {
   ModelMigrationKind,
   type ModelMigrationOptionChange,
   type ModelMigrationTarget,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/modelMigration";
 
 /** How many items of each kind there are, in the order they move. */
 export const countModelMigrationKinds = (

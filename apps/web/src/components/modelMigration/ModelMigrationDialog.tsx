@@ -7,16 +7,16 @@ import {
   newerModelPrompts,
 } from "@t3tools/client-runtime/state/model-migration";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   ModelMigrationId,
   ModelMigrationItemResult,
   ModelMigrationModel,
   ModelMigrationResult,
-  ModelSelection,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/modelMigration";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { carryModelSelection } from "@t3tools/shared/model";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 

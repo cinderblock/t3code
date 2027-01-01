@@ -1,14 +1,15 @@
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type {
+  ServerProviderUsageLimits,
+  ServerProviderUsageWindow,
+} from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   DEFAULT_USAGE_PACE_CAPS,
   DEFAULT_USAGE_PACE_DRAIN_MINUTES,
   DEFAULT_USAGE_PACE_RESTART_HOURS,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderUsageLimits,
-  type ServerProviderUsageWindow,
   type UsagePaceCaps,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 
 import { antigravityWindowAppliesToModel, elapsedShare, type PaceOptions } from "./usageLimits.ts";
 

@@ -12,9 +12,9 @@ import {
 import { canSnooze, resolveCustomSnooze } from "@t3tools/client-runtime/state/thread-settled";
 import { pinOrderKeyBetween } from "@t3tools/client-runtime/state/thread-sort";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, part, plural } from "gt-i18n";
 
 import { m } from "../../i18n/messages.ts";
@@ -232,9 +232,6 @@ async function runUndoPlan(
           return true;
         }
         case "snooze": {
-          if (Date.parse(step.snoozedUntil) <= Date.now()) {
-            return action === "Snoozed" ? unsnoozeThread(thread) : true;
-          }
           const title =
             action === "Snoozed"
               ? m(msg("Could not restore snooze"))
@@ -242,20 +239,20 @@ async function runUndoPlan(
                 ? m(msg("Could not undo unpin"))
                 : m(msg("Could not undo settle"));
           if (!checkPermission(thread, title, true)) return false;
-          const result = await runAtomCommand(
-            appAtomRegistry,
-            threadEnvironment.snooze,
-            {
-              environmentId: thread.environmentId,
-              input: { threadId: thread.id, snoozedUntil: step.snoozedUntil },
-            },
-            { reportFailure: false },
+          const result = await ThreadUndo.restoreSnooze(plan, step, () =>
+            runAtomCommand(
+              appAtomRegistry,
+              threadEnvironment.snooze,
+              {
+                environmentId: thread.environmentId,
+                input: { threadId: thread.id, snoozedUntil: step.snoozedUntil },
+              },
+              { reportFailure: false },
+            ),
           );
+          if (result === "wake") return unsnoozeThread(thread);
+          if (result === "skip") return true;
           if (result._tag === "Failure") {
-            const error = Cause.squash(result.cause);
-            if (ThreadUndo.isExpiredSnoozeRestoreFailure(error, step.snoozedUntil)) {
-              return action === "Snoozed" ? unsnoozeThread(thread) : true;
-            }
             alert(
               m(msg("Could not restore snooze")),
               failureText(result.cause, m(msg("The thread could not be snoozed."))),
@@ -493,6 +490,24 @@ export async function snoozeThread(input: Thread, snoozedUntil: string) {
   }
 }
 
+/** Blocked threads list under Snoozed and share its wake action; the block is what holds them. */
+function wakeThread(thread: Thread) {
+  const { environmentId } = thread;
+  return thread.blockedOn != null
+    ? runAtomCommand(
+        appAtomRegistry,
+        threadEnvironment.unblock,
+        { environmentId, input: { threadId: thread.id } },
+        { reportFailure: false },
+      )
+    : runAtomCommand(
+        appAtomRegistry,
+        threadEnvironment.unsnooze,
+        { environmentId, input: { threadId: thread.id, reason: "user" } },
+        { reportFailure: false },
+      );
+}
+
 export async function unsnoozeThread(input: Thread) {
   const thread = liveThread(input);
   const title = m(msg("Could not wake thread"));
@@ -514,12 +529,7 @@ export async function unsnoozeThread(input: Thread) {
     }
     impactHaptic();
     ThreadUndo.invalidate("snooze", key);
-    const result = await runAtomCommand(
-      appAtomRegistry,
-      threadEnvironment.unsnooze,
-      { environmentId: thread.environmentId, input: { threadId: thread.id, reason: "user" } },
-      { reportFailure: false },
-    );
+    const result = await wakeThread(thread);
     if (result._tag === "Failure") {
       alert(title, failureText(result.cause, m(msg("The thread could not be woken."))));
       return false;
@@ -1174,12 +1184,7 @@ export async function unsnoozeThreads(inputThreads: ReadonlyArray<Thread>): Prom
       const key = threadKey(thread);
       ThreadUndo.invalidate("snooze", key);
       try {
-        const result = await runAtomCommand(
-          appAtomRegistry,
-          threadEnvironment.unsnooze,
-          { environmentId: thread.environmentId, input: { threadId: thread.id, reason: "user" } },
-          { reportFailure: false },
-        );
+        const result = await wakeThread(thread);
         if (result._tag === "Failure") {
           failures.push(failureText(result.cause, m(msg("The thread could not be woken."))));
           return;

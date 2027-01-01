@@ -1,17 +1,20 @@
 import {
   EnvironmentId,
   IsoDateTime,
-  OrchestratorMcpFailure,
+  ThreadId,
+  TrimmedNonEmptyString,
+} from "@t3tools/contracts/baseSchemas";
+import { ThreadBlockUntil } from "@t3tools/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import {
   QueuedMessageId,
   QueuedMessageStatus,
   QueuedMessageTrigger,
-  ThreadBlockUntil,
-  ThreadId,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/queuedMessage";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as QueuedMessageService from "../../../queue/QueuedMessageService.ts";

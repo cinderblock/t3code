@@ -1,4 +1,8 @@
-import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import {
+  formatCompactRelativeElapsed,
+  formatRelativeTimeLabel,
+  relativeTimeElapsedMs,
+} from "@t3tools/client-runtime/relative-time";
 import { Link } from "@tanstack/react-router";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { CircleCheckIcon } from "lucide-react";
@@ -10,7 +14,7 @@ import { useNowMinute } from "../../hooks/useNowMinute";
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { useDelegatedUnderParent, useProjects, useQuietThreadShells } from "../../state/entities";
 import { useLabelChoices } from "../../threadFocus";
-import { formatElapsedDurationLabel, formatUpcomingTimestamp } from "../../timestampFormat";
+import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { useUiStateStore } from "../../uiStateStore";
 import { Badge } from "../ui/badge";
 import { SidebarInset } from "../ui/sidebar";
@@ -61,8 +65,11 @@ function entryTime(
 ): string {
   if (entry.since === null) return "";
   switch (entry.reason) {
-    case "working":
-      return resolve(msg`for ${{ duration: formatElapsedDurationLabel(entry.since, nowMs) }}`);
+    case "working": {
+      const elapsedMs = relativeTimeElapsedMs(entry.since, nowMs);
+      if (!elapsedMs) return formatRelativeTimeLabel(entry.since, resolve, nowMs);
+      return resolve(msg`for ${{ duration: formatCompactRelativeElapsed(elapsedMs, resolve) }}`);
+    }
     case "snoozed":
       return resolve(
         msg`until ${{ time: formatUpcomingTimestamp(entry.since, timestampFormat, nowMs) }}`,

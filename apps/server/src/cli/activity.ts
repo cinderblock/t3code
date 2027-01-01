@@ -1,7 +1,8 @@
-import { ActivityReadResult } from "@t3tools/contracts";
+import { ActivityReadResult } from "@t3tools/contracts/activity";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
-import { Command, Flag } from "effect/cli";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
 
 import { projectLocationFlags } from "./config.ts";
 import {

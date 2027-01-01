@@ -1,12 +1,11 @@
 import {
-  COMPOSER_CONTEXT_MAX_RECORDS,
   getProviderAttachmentLimitError,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  type QueuedMessage,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/chatAttachment";
+import { COMPOSER_CONTEXT_MAX_RECORDS } from "@t3tools/contracts/composerContext";
+import type { QueuedMessage } from "@t3tools/contracts/queuedMessage";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
 import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@t3tools/shared/composerContextReferences";
-import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
 import * as Equal from "effect/Equal";
 
 /** Messages that go out as one turn. */
@@ -26,11 +25,19 @@ const bodyText = (message: QueuedMessage) =>
     ? ATTACHMENT_ONLY_BOOTSTRAP_PROMPT
     : message.text;
 
+const formatLateness = (ms: number) => {
+  const minutes = Math.floor(ms / 60_000);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  if (days > 0) return `${days}d ${hours % 24}h`;
+  return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
+};
+
 const dueLabel = (message: QueuedMessage, nowMs: number) => {
   if (message.trigger.type !== "at") return "";
   const lateMs = nowMs - dueMs(message);
   const held = message.paceHeldSince === undefined ? "" : ", held for usage pace";
-  const sent = lateMs < LATE_AFTER_MS ? "sent on time" : `sent ${formatDuration(lateMs)} late`;
+  const sent = lateMs < LATE_AFTER_MS ? "sent on time" : `sent ${formatLateness(lateMs)} late`;
   return `Scheduled for ${message.trigger.at}, ${sent}${lateMs < LATE_AFTER_MS ? "" : held}`;
 };
 

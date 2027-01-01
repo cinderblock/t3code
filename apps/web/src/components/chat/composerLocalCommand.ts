@@ -1,7 +1,7 @@
 // Not in composerSend.logic: the draft store imports that file, and ChatView.logic reaches back to
 // the connection runtime, which would close an import cycle.
 import { parseCodexFeedbackCommand } from "@t3tools/client-runtime/state/threads";
-import type { ProviderDriverKind } from "@t3tools/contracts";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
 
 import type { TerminalContextDraft } from "../../lib/terminalContext";

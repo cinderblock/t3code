@@ -1,6 +1,10 @@
 // oxlint-disable effecttsgo/global-timers, effecttsgo/global-date -- The tracker runs on UI events, outside an Effect runtime.
-import type { ActivityIntervalReport, EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
-import { ACTIVITY_RECORD_MAX_INTERVALS } from "@t3tools/contracts";
+import {
+  type ActivityIntervalReport,
+  ACTIVITY_RECORD_MAX_INTERVALS,
+} from "@t3tools/contracts/activity";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 /** Without input for this long, the user has stepped away. */
 const ACTIVE_TIME_IDLE_MS = 5 * 60_000;

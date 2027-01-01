@@ -32,6 +32,8 @@ function SortableSidebarMarker(props: {
     <li
       ref={setNodeRef}
       data-thread-selection-safe
+      // Electron's fallback edit menu would offer a document-wide Select All here.
+      onContextMenu={(event) => event.preventDefault()}
       data-testid={props["data-testid"]}
       className={cn("list-none", props.className)}
       style={{
@@ -140,6 +142,8 @@ export function SidebarSectionHeader(props: {
             : props.marker === "snoozed-header"
               ? "snoozed"
               : "settled";
+  // An unknown count still has rows behind it.
+  const hasRows = props.count !== 0;
   return (
     <SortableSidebarMarker
       marker={props.marker}
@@ -147,11 +151,11 @@ export function SidebarSectionHeader(props: {
       className={cn("relative mx-0.5 h-8", props.className)}
     >
       <CollapsibleSectionHeader
-        data-sidebar-row={`shelf:${shelf}`}
-        onClick={props.toggle.onToggle}
-        expanded={props.toggle.expanded}
+        data-sidebar-row={hasRows ? `shelf:${shelf}` : undefined}
+        onClick={hasRows ? props.toggle.onToggle : undefined}
+        expanded={hasRows ? props.toggle.expanded : undefined}
         tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
-        data-testid={`sidebar-${shelf}-shelf-toggle`}
+        data-testid={hasRows ? `sidebar-${shelf}-shelf-toggle` : undefined}
         accessory={
           <span className="flex items-center gap-1.5">
             {props.warning ? (

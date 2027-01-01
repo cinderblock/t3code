@@ -1,14 +1,12 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
-import * as NodePath from "@effect/platform-node/NodePath";
 import { describe, it, assert } from "@effect/vitest";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
-  ProviderDriverKind,
-  ProviderInstanceId,
   type ServerProvider,
   type ServerProviderUpdateState,
-} from "@t3tools/contracts";
-import { ServerProviderUpdateError } from "@t3tools/contracts";
+  ServerProviderUpdateError,
+} from "@t3tools/contracts/server";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -24,8 +22,10 @@ import * as Sink from "effect/Sink";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient, HttpClientResponse } from "effect/http";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { SpawnExecutableResolution } from "@t3tools/shared/shell";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -400,14 +400,8 @@ describe("providerMaintenanceRunner", () => {
           ),
       };
       const runner = yield* makeTestRunner(registry);
-      const fileSystem = yield* FileSystem.FileSystem;
-      const stateFile = `${yield* fileSystem.makeTempDirectoryScoped()}/provider-auto-update.json`;
-      // Every sweep reads what the last one saved, as if the server had restarted in between.
-      const sweep = Effect.gen(function* () {
-        const { seen, save } = yield* ProviderAutoUpdate.openSeenReleases(stateFile);
-        yield* ProviderAutoUpdate.sweep(registry.getProviders, seen);
-        yield* save;
-      }).pipe(
+      // A sweep keeps nothing in memory, so each one is like a newly started server's first.
+      const sweep = ProviderAutoUpdate.sweep(registry.getProviders).pipe(
         Effect.provideService(ProviderRegistry.ProviderRegistry, registry),
         Effect.provideService(ProviderMaintenanceRunner.ProviderMaintenanceRunner, runner),
       );
@@ -501,8 +495,6 @@ describe("providerMaintenanceRunner", () => {
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
-          NodeFileSystem.layer,
-          NodePath.layer,
           SqlitePersistence.layerMemory,
           Settings.ServerSettingsService.layerTest(),
           ProviderInstallationGate.layer,
@@ -511,6 +503,46 @@ describe("providerMaintenanceRunner", () => {
           layerMockSpawner((command) => {
             installed.push(command);
             return { exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(1)) };
+          }),
+        ),
+      ),
+    );
+  });
+
+  it.effect("a release's one-day wait survives a server restart", () => {
+    const installed: string[] = [];
+    return Effect.gen(function* () {
+      const { registry } = yield* makeRegistry({
+        ...baseNativeCliProvider,
+        versionAdvisory: createProviderVersionAdvisory({
+          driver: NATIVE_CLI_DRIVER,
+          currentVersion: baseNativeCliProvider.version,
+          latestVersion: "1.0.0",
+          maintenanceCapabilities: lifecycleFor(NATIVE_CLI_DRIVER),
+        }),
+      });
+      const runner = yield* makeTestRunner(registry);
+      // A sweep keeps nothing in memory, so each one stands for a newly started server's first.
+      const firstSweepAfterStart = ProviderAutoUpdate.sweep(registry.getProviders).pipe(
+        Effect.provideService(ProviderRegistry.ProviderRegistry, registry),
+        Effect.provideService(ProviderMaintenanceRunner.ProviderMaintenanceRunner, runner),
+      );
+      yield* firstSweepAfterStart;
+      assert.deepStrictEqual(installed, []);
+      yield* TestClock.adjust("1 day");
+      yield* firstSweepAfterStart;
+      assert.deepStrictEqual(installed, ["native-agent"]);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          SqlitePersistence.layerMemory,
+          Settings.ServerSettingsService.layerTest({ autoUpdateProviders: true }),
+          ProviderInstallationGate.layer,
+          layerNonWindowsPlatform,
+          layerLatestVersionHttpClient("1.0.0"),
+          layerMockSpawner((command) => {
+            installed.push(command);
+            return { stdout: "updated" };
           }),
         ),
       ),
@@ -837,6 +869,33 @@ describe("providerMaintenanceRunner", () => {
         "Update command exited with code 1: npm error 404 Not Found - GET https://npm.jsr.io/@openai%2fcodex",
       output: "npm error code E404",
     },
+    {
+      name: "Homebrew error with the command that fixes it on the next line",
+      stdout: "",
+      stderr: [
+        "Error: You have not agreed to the Xcode license. Please resolve this by running:",
+        "  sudo xcodebuild -license accept",
+        "",
+      ].join("\n"),
+      code: 1,
+      message: /Xcode license\. Please resolve this by running:\s+sudo xcodebuild -license accept$/,
+      output: "sudo xcodebuild -license accept",
+    },
+    {
+      name: "Homebrew error on stderr with its details on stdout",
+      stdout: "==> 1 Pinned formula\nopencode 2.0.25 -> 2.0.29\n",
+      stderr: [
+        "Error: Not upgrading 1 pinned package:",
+        "",
+        "This is a Tier 3 configuration:",
+        "  https://docs.brew.sh/Support-Tiers#tier-3",
+        "",
+      ].join("\n"),
+      code: 1,
+      message:
+        "Update command exited with code 1: Error: Not upgrading 1 pinned package: opencode 2.0.25 -> 2.0.29",
+      output: "==> 1 Pinned formula",
+    },
   ] as const)(
     "records command failure output in provider update state: $name",
     ({ stdout, stderr, code, message, output }) =>
@@ -848,7 +907,11 @@ describe("providerMaintenanceRunner", () => {
         const updateState = result.providers[0]?.updateState;
 
         assert.strictEqual(updateState?.status, "failed");
-        assert.strictEqual(updateState?.message, message);
+        if (typeof message === "string") {
+          assert.strictEqual(updateState?.message, message);
+        } else {
+          assert.match(updateState?.message ?? "", message);
+        }
         assert.include(updateState?.output ?? "", output);
       }).pipe(
         Effect.provide(

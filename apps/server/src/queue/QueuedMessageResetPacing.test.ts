@@ -1,15 +1,11 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import {
-  MessageId,
-  ProviderInstanceId,
-  QueuedMessageId,
-  RunId,
-  ThreadId,
-  type OrchestrationV2ServerCommand,
-  type ServerProvider,
-  type ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+import { MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ServerCommand } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
+import { QueuedMessageId } from "@t3tools/contracts/queuedMessage";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -281,6 +277,11 @@ it.effect("shares the 30s cooldown between auto-resume and window-reset queued m
     >([
       {
         id: ThreadId.make("thread-auto"),
+        lineage: {
+          parentThreadId: null,
+          rootThreadId: ThreadId.make("thread-auto"),
+          relationshipToParent: null,
+        },
         providerInstanceId: UNPACED_INSTANCE_ID,
         status: "failed",
         lastErrorClass: "usage_limit",
@@ -409,6 +410,11 @@ it.effect(
         priority: number | null,
       ): ProjectionStore.ProjectionLimitRecoveryCandidate => ({
         id: ThreadId.make(id),
+        lineage: {
+          parentThreadId: null,
+          rootThreadId: ThreadId.make(id),
+          relationshipToParent: null,
+        },
         providerInstanceId: UNPACED_INSTANCE_ID,
         status: "failed",
         lastErrorClass: "usage_limit",

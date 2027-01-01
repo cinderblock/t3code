@@ -2,8 +2,9 @@ import { useAtomValue } from "@effect/atom-react";
 import { createActiveTimeTracker } from "@t3tools/client-runtime/state/active-time";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { ScopedThreadRef, ServerSettings } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ServerSettings } from "@t3tools/contracts/settings";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { getDocumentActivity, subscribeDocumentActivity } from "../../lib/documentActivity";

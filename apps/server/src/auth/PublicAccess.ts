@@ -20,10 +20,10 @@ import {
   type AuthPasskeyRegistrationCredential,
   type AuthPasskeyRegistrationOptions,
   type AuthPublicAccessConfig,
-  type AuthSessionId,
   AuthStandardClientScopes,
   type ServerAuthSessionMethod,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import type { AuthSessionId } from "@t3tools/contracts/baseSchemas";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

@@ -1,14 +1,11 @@
 import { scopeBlockerRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
-import {
-  EnvironmentId,
-  type ScopedThreadRef,
-  type ThreadBlockUntil,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ThreadBlockUntil } from "@t3tools/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, mSource, useMessages } from "gt-react";
 
 import { readEnvironmentSupportsBlocking, readThreadShell } from "../state/entities";

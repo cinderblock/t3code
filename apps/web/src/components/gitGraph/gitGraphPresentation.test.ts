@@ -1,4 +1,8 @@
-import type { VcsGraphRef, VcsGraphWorktree, VcsWorktreeChangeCounts } from "@t3tools/contracts";
+import type {
+  VcsGraphRef,
+  VcsGraphWorktree,
+  VcsWorktreeChangeCounts,
+} from "@t3tools/contracts/git";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

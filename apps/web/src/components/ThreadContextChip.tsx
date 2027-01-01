@@ -9,12 +9,10 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
-import {
-  AuthOrchestrationOperateScope,
-  type ProjectId,
-  type ScopedThreadRef,
-  type ThreadContextRecord,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadContextRecord } from "@t3tools/contracts/composerContext";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { MessagesSquareIcon } from "lucide-react";
 import { msg, useGT, useMessages } from "gt-react";

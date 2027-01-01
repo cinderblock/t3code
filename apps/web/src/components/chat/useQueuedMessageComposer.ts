@@ -10,17 +10,15 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import { isAssetAttachmentNotFoundFailure } from "@t3tools/client-runtime/state/attachments";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import {
   QueuedMessageId,
-  type ChatAttachment,
-  type EnvironmentId,
-  type ProjectId,
-  type ProviderInteractionMode,
   type QueuedMessage,
   type QueuedMessageTrigger,
-  type RuntimeMode,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/queuedMessage";
 import { useRef } from "react";
 import { resolveAssetUrl } from "~/assets/assetUrls";
 import { newMessageId, randomUUID } from "~/lib/utils";

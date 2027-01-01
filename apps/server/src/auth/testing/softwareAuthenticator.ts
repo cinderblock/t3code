@@ -8,7 +8,7 @@ import * as NodeCrypto from "node:crypto";
 import type {
   AuthPasskeyLoginCredential,
   AuthPasskeyRegistrationCredential,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
 import { encodeCBOR, type CBORType } from "@levischuck/tiny-cbor";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Schema from "effect/Schema";

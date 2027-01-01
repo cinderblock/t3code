@@ -2,8 +2,8 @@ import type {
   ModelMigrationItem,
   ModelMigrationKind,
   ModelMigrationModel,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/modelMigration";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 /**
  * Reads `claude-opus-5-6` or `gpt-5.4-mini`: the version, and the slug without it, so a mini never

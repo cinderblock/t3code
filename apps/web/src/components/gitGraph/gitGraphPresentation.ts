@@ -1,4 +1,8 @@
-import type { VcsGraphRef, VcsGraphWorktree, VcsWorktreeChangeCounts } from "@t3tools/contracts";
+import type {
+  VcsGraphRef,
+  VcsGraphWorktree,
+  VcsWorktreeChangeCounts,
+} from "@t3tools/contracts/git";
 
 /**
  * Lane colours are identity, not data — they only need to be tellable apart.

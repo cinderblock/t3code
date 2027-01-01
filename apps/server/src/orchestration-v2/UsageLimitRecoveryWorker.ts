@@ -2,13 +2,13 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
-import {
-  CommandId,
-  type OrchestrationV2Command,
-  type OrchestrationV2DomainEvent,
-  type ServerProvider,
-  type ServerProviderUsageLimits,
-} from "@t3tools/contracts";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2Command,
+  OrchestrationV2DomainEvent,
+} from "@t3tools/contracts/orchestrationV2";
+import type { ServerProviderUsageLimits } from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as DueHint from "../scheduling/DueHint.ts";
 import * as ResetTriggerPacer from "../scheduling/ResetTriggerPacer.ts";
 import * as UsagePacePacer from "../scheduling/UsagePacePacer.ts";

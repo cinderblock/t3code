@@ -1,4 +1,4 @@
-import type { AuthPasskey, AuthPublicAccessConfig } from "@t3tools/contracts";
+import type { AuthPasskey, AuthPublicAccessConfig } from "@t3tools/contracts/auth";
 import * as DateTime from "effect/DateTime";
 import { msg, mSource, part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { KeyRoundIcon, XIcon } from "lucide-react";

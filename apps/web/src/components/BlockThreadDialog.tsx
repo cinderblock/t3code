@@ -1,10 +1,7 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  EnvironmentId,
-  type ScopedThreadRef,
-  ThreadId,
-  type ThreadBlockUntil,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ThreadBlockUntil } from "@t3tools/contracts/orchestrationV2";
 import { T, useGT } from "gt-react";
 import { CheckIcon } from "lucide-react";
 import { useEffect, useState } from "react";

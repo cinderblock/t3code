@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { QueuedMessage, ServerProvider } from "@t3tools/contracts";
-import { ProviderDriverKind, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { QueuedMessage } from "@t3tools/contracts/queuedMessage";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 import { usageResetsForInstance, waitingThreadShelves } from "./quota.ts";
 

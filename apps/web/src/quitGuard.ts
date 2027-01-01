@@ -1,7 +1,9 @@
 import { enabledEnvironmentIds } from "@t3tools/client-runtime/state/connections";
-import type { DesktopActiveWorkThread, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { DesktopActiveWorkThread } from "@t3tools/contracts/ipc";
 import * as Option from "effect/Option";
-import { AsyncResult, type AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { environmentCatalog } from "./connection/catalog";
 import { isDesktopLocalConnectionTarget } from "./connection/desktopLocal";

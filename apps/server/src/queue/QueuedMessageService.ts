@@ -18,23 +18,25 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import { CommandId, type EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
-  ChatAttachment,
-  CommandId,
-  type EnvironmentId,
   IDLE_COMPACTION_TEXT,
-  MessageId,
-  OrchestrationMessageContext,
+  threadBlockReleased,
+  type ThreadBlockUntil,
+  type OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import type {
+  ServerProviderUsageLimits,
+  ServerProviderUsageWindow,
+} from "@t3tools/contracts/providerUsageLimits";
+import {
   QueuedMessageError,
   QueuedMessageSendContext,
   QueuedMessageStatus,
   QueuedMessageTrigger,
-  resolveIdleCompaction,
-  resolveProjectProviderInstanceEnabled,
-  ThreadId,
-  threadBlockReleased,
-  type ThreadBlockUntil,
-  type ModelSelection,
   type QueuedMessage,
   type QueuedMessageCancelInput,
   type QueuedMessageDiscardInput,
@@ -46,11 +48,12 @@ import {
   type QueuedMessageSendNowInput,
   type QueuedMessageStreamEvent,
   type QueuedMessageUpdateInput,
-  type OrchestrationV2ThreadShell,
-  type ServerProvider,
-  type ServerProviderUsageLimits,
-  type ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/queuedMessage";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import {
+  resolveIdleCompaction,
+  resolveProjectProviderInstanceEnabled,
+} from "@t3tools/contracts/settings";
 import {
   ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
   remapComposerContextAttachments,

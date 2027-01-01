@@ -1,4 +1,4 @@
-import type { ContextMenuItem } from "@t3tools/contracts";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import { msg, mSource } from "gt-react";
 
 import { type MessageResolver } from "../i18n/messages";

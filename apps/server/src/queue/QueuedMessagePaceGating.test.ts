@@ -1,18 +1,12 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import {
-  DEFAULT_USAGE_PACE_CAPS,
-  MessageId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type QueuedMessageError,
-  QueuedMessageId,
-  RunId,
-  ThreadId,
-  type OrchestrationV2ServerCommand,
-  type ServerProvider,
-  type ServerProviderUsageLimits,
-} from "@t3tools/contracts";
+import { MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ServerCommand } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderUsageLimits } from "@t3tools/contracts/providerUsageLimits";
+import { type QueuedMessageError, QueuedMessageId } from "@t3tools/contracts/queuedMessage";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { DEFAULT_USAGE_PACE_CAPS } from "@t3tools/contracts/settings";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -303,6 +297,11 @@ it.effect("holds low-priority usage-limit auto-resumes when weekly usage is over
     >([
       {
         id: ThreadId.make("thread-low-limited"),
+        lineage: {
+          parentThreadId: null,
+          rootThreadId: ThreadId.make("thread-low-limited"),
+          relationshipToParent: null,
+        },
         status: "failed",
         lastErrorClass: "usage_limit",
         latestRunId: RunId.make("run:low"),

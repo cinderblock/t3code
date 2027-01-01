@@ -1,4 +1,4 @@
-import { AuthAccessWriteScope } from "@t3tools/contracts";
+import { AuthAccessWriteScope } from "@t3tools/contracts/auth";
 import { msg, useMessages } from "gt-react";
 import { useEffect } from "react";
 

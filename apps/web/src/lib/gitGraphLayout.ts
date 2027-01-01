@@ -1,4 +1,4 @@
-import type { VcsGraphCommit } from "@t3tools/contracts";
+import type { VcsGraphCommit } from "@t3tools/contracts/git";
 
 /**
  * Assigns commits to lanes for the commit graph, from the server's `(oid, parents[])` topology in

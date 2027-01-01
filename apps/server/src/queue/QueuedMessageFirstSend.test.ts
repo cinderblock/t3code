@@ -1,19 +1,16 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { CommandId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ChatAttachmentId } from "@t3tools/contracts/chatAttachment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { OrchestrationV2ServerCommand } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
-  ChatAttachmentId,
-  CommandId,
-  MessageId,
-  ProjectId,
-  ProviderInstanceId,
   QueuedMessageId,
-  ThreadId,
-  type ModelSelection,
-  type OrchestrationV2ServerCommand,
   type QueuedMessageEnqueueInput,
   type QueuedMessageSendContext,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/queuedMessage";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@t3tools/shared/composerContextReferences";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";

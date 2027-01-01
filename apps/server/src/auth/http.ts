@@ -5,26 +5,31 @@ import {
   AuthAccessWriteScope,
   AuthStandardClientScopes,
   AuthGrantScope,
+  mcpClientScopes,
+  type AuthEnvironmentScope,
+} from "@t3tools/contracts/auth";
+import type { DpopFailureReason } from "@t3tools/contracts/baseSchemas";
+import {
+  EnvironmentHttpForbiddenError,
+  EnvironmentScopeRequiredError,
+} from "@t3tools/contracts/environmentConnectHttp";
+import {
   EnvironmentAuthInvalidError,
-  type EnvironmentAuthCredentialFailureReason,
-  type EnvironmentAuthInvalidReason,
   EnvironmentConnectApprovalPendingError,
   EnvironmentHttpApi,
-  EnvironmentHttpForbiddenError,
   EnvironmentInternalError,
-  type EnvironmentInternalErrorReason,
   EnvironmentOperationForbiddenError,
   EnvironmentRequestInvalidError,
-  type EnvironmentRequestInvalidReason,
   EnvironmentResourceNotFoundError,
-  type EnvironmentResourceNotFoundReason,
-  EnvironmentScopeRequiredError,
   EnvironmentRateLimitedError,
   EnvironmentAuthenticatedAuth,
   EnvironmentAuthenticatedPrincipal,
-  mcpClientScopes,
-} from "@t3tools/contracts";
-import type { AuthEnvironmentScope, DpopFailureReason } from "@t3tools/contracts";
+  type EnvironmentAuthCredentialFailureReason,
+  type EnvironmentAuthInvalidReason,
+  type EnvironmentInternalErrorReason,
+  type EnvironmentRequestInvalidReason,
+  type EnvironmentResourceNotFoundReason,
+} from "@t3tools/contracts/environmentHttp";
 import { parseOAuthScope } from "@t3tools/shared/oauthScope";
 import { causeErrorTag } from "@t3tools/shared/observability";
 import * as Cause from "effect/Cause";
@@ -36,13 +41,15 @@ import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
 import * as Cookies from "effect/http/Cookies";
 import * as HttpEffect from "effect/http/HttpEffect";
-import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
 import * as AuthAttemptLimiter from "./AuthAttemptLimiter.ts";
 import * as PublicAccess from "./PublicAccess.ts";
 import * as SessionStore from "./SessionStore.ts";
+import * as ConnectRenewal from "./ConnectRenewal.ts";
 import { traceAuthenticatedRelayRequest, traceRelayRequest } from "../cloud/traceRelayRequest.ts";
 import { deriveAuthClientMetadata } from "./utils.ts";
 import { checkRequestDpopProof } from "./dpop.ts";
@@ -125,10 +132,20 @@ export function failEnvironmentAuthInvalid(
   );
 }
 
-export function failEnvironmentInvalidRequest(reason: EnvironmentRequestInvalidReason) {
+export function failEnvironmentInvalidRequest(
+  reason: EnvironmentRequestInvalidReason,
+  detail?: string,
+) {
   return currentEnvironmentTraceId.pipe(
     Effect.flatMap((traceId) =>
-      Effect.fail(new EnvironmentRequestInvalidError({ code: "invalid_request", reason, traceId })),
+      Effect.fail(
+        new EnvironmentRequestInvalidError({
+          code: "invalid_request",
+          reason,
+          ...(detail === undefined ? {} : { detail }),
+          traceId,
+        }),
+      ),
     ),
   );
 }
@@ -324,6 +341,7 @@ export const layer = HttpApiBuilder.group(
   Effect.fnUntraced(function* (handlers) {
     const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
     const sessions = yield* SessionStore.SessionStore;
+    const connectRenewal = yield* ConnectRenewal.ConnectRenewal;
     const publicAccess = yield* PublicAccess.PublicAccess;
     const limiter = yield* AuthAttemptLimiter.AuthAttemptLimiter;
     const isTrustedProxy = publicAccess.isTrustedProxy;
@@ -467,21 +485,7 @@ export const layer = HttpApiBuilder.group(
                   )
                 : undefined;
             yield* appendCredentialResponseHeaders;
-            if (args.payload.subject_token_type === AuthAccessTokenType) {
-              if (requestedScopes !== undefined) {
-                return yield* failEnvironmentInvalidRequest("invalid_scope");
-              }
-              if (!proof) {
-                yield* appendDpopChallengeHeader;
-                return yield* failEnvironmentAuthInvalid("invalid_credential");
-              }
-              return yield* serverAuth.renewAccessToken(
-                args.payload.subject_token,
-                proof.thumbprint,
-                proof.consume,
-              );
-            }
-            const client = deriveAuthClientMetadata({
+            const requestMetadata = deriveAuthClientMetadata({
               request,
               isTrustedProxy,
               presented: {
@@ -492,17 +496,51 @@ export const layer = HttpApiBuilder.group(
                 ...(args.payload.client_os ? { os: args.payload.client_os } : {}),
               },
             });
-            yield* limiter.checkSignIn(client.ipAddress);
+            if (args.payload.subject_token_type === AuthAccessTokenType) {
+              if (requestedScopes !== undefined) {
+                return yield* failEnvironmentInvalidRequest("invalid_scope");
+              }
+              if (!proof) {
+                yield* appendDpopChallengeHeader;
+                return yield* failEnvironmentAuthInvalid("invalid_credential");
+              }
+              if (args.payload.account_token !== undefined) {
+                return yield* connectRenewal.renew({
+                  accessToken: args.payload.subject_token,
+                  accountToken: args.payload.account_token,
+                  proofKeyThumbprint: proof.thumbprint,
+                  consumeProof: proof.consume,
+                  requestMetadata,
+                });
+              }
+              return yield* serverAuth.renewAccessToken(
+                args.payload.subject_token,
+                proof.thumbprint,
+                proof.consume,
+              );
+            }
+            yield* limiter.checkSignIn(requestMetadata.ipAddress);
             return yield* serverAuth
               .exchangeBootstrapCredentialForAccessToken(
                 args.payload.subject_token,
                 requestedScopes,
-                client,
+                requestMetadata,
                 proof
-                  ? { proofKeyThumbprint: proof.thumbprint, consumeProof: proof.consume }
+                  ? {
+                      proofKeyThumbprint: proof.thumbprint,
+                      consumeProof: proof.consume,
+                      ...(args.payload.account_session === undefined
+                        ? {}
+                        : {
+                            connectApproval: {
+                              approvedAt: yield* Clock.currentTimeMillis,
+                              signInId: args.payload.account_session,
+                            },
+                          }),
+                    }
                   : undefined,
               )
-              .pipe(recordRejected(client.ipAddress));
+              .pipe(recordRejected(requestMetadata.ipAddress));
           },
           traceRelayRequest,
           Effect.catchTags({ AuthAttemptsExceededError: failEnvironmentRateLimited }),
@@ -689,7 +727,7 @@ export const layer = HttpApiBuilder.group(
       .handle(
         "publicAccess",
         Effect.fn("environment.auth.publicAccess")(function* (args) {
-          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* annotateEnvironmentRequest(args.endpoint.identifier);
           yield* requireEnvironmentScope(AuthAccessReadScope);
           return yield* publicAccess.getConfig;
         }),
@@ -698,7 +736,7 @@ export const layer = HttpApiBuilder.group(
         "updatePublicAccess",
         Effect.fn("environment.auth.updatePublicAccess")(
           function* (args) {
-            yield* annotateEnvironmentRequest(args.endpoint.name);
+            yield* annotateEnvironmentRequest(args.endpoint.identifier);
             yield* requireEnvironmentScope(AuthAccessWriteScope);
             return yield* publicAccess.setConfig(args.payload);
           },
@@ -714,7 +752,7 @@ export const layer = HttpApiBuilder.group(
         "passkeyRegistrationOptions",
         Effect.fn("environment.auth.passkeyRegistrationOptions")(
           function* (args) {
-            yield* annotateEnvironmentRequest(args.endpoint.name);
+            yield* annotateEnvironmentRequest(args.endpoint.identifier);
             const request = yield* HttpServerRequest.HttpServerRequest;
             const session = yield* EnvironmentAuthenticatedPrincipal;
             const client = deriveAuthClientMetadata({ request });
@@ -745,7 +783,7 @@ export const layer = HttpApiBuilder.group(
         "registerPasskey",
         Effect.fn("environment.auth.registerPasskey")(
           function* (args) {
-            yield* annotateEnvironmentRequest(args.endpoint.name);
+            yield* annotateEnvironmentRequest(args.endpoint.identifier);
             const request = yield* HttpServerRequest.HttpServerRequest;
             const session = yield* EnvironmentAuthenticatedPrincipal;
             return yield* publicAccess.finishRegistration({
@@ -774,7 +812,7 @@ export const layer = HttpApiBuilder.group(
         "passkeyLoginOptions",
         Effect.fn("environment.auth.passkeyLoginOptions")(
           function* (args) {
-            yield* annotateEnvironmentRequest(args.endpoint.name);
+            yield* annotateEnvironmentRequest(args.endpoint.identifier);
             const request = yield* HttpServerRequest.HttpServerRequest;
             yield* appendCredentialResponseHeaders;
             const address = deriveAuthClientMetadata({ request, isTrustedProxy }).ipAddress;
@@ -795,7 +833,7 @@ export const layer = HttpApiBuilder.group(
         "passkeyLogin",
         Effect.fn("environment.auth.passkeyLogin")(
           function* (args) {
-            yield* annotateEnvironmentRequest(args.endpoint.name);
+            yield* annotateEnvironmentRequest(args.endpoint.identifier);
             const request = yield* HttpServerRequest.HttpServerRequest;
             const origin = requestOrigin(request);
             const client = deriveAuthClientMetadata({ request, isTrustedProxy });
@@ -827,7 +865,7 @@ export const layer = HttpApiBuilder.group(
         "revokePasskey",
         Effect.fn("environment.auth.revokePasskey")(
           function* (args) {
-            yield* annotateEnvironmentRequest(args.endpoint.name);
+            yield* annotateEnvironmentRequest(args.endpoint.identifier);
             yield* requireEnvironmentScope(AuthAccessWriteScope);
             const revoked = yield* publicAccess.revokePasskey(args.payload.id);
             return { revoked };

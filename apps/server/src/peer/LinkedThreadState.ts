@@ -1,13 +1,11 @@
+import { EnvironmentId, IsoDateTime, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
-  IsoDateTime,
   linkOriginIsFenced,
-  OrchestratorMcpThreadReadResult,
   type OrchestrationV2ThreadShell,
   type ThreadBlockUntil,
-  type ThreadId,
   threadBlockReleased,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { OrchestratorMcpThreadReadResult } from "@t3tools/contracts/orchestratorMcp";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

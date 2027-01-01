@@ -1,5 +1,9 @@
 import {
   EnvironmentId,
+  NonNegativeInt,
+  TrimmedNonEmptyString,
+} from "@t3tools/contracts/baseSchemas";
+import {
   ModelMigrationId,
   ModelMigrationItem,
   ModelMigrationItemResult,
@@ -8,13 +12,14 @@ import {
   ModelMigrationModel,
   ModelMigrationOptionChange,
   ModelMigrationOverviewResult,
-  NonNegativeInt,
+} from "@t3tools/contracts/modelMigration";
+import {
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestratorMcp";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as ServerEnvironment from "../../../environment/ServerEnvironment.ts";
 import * as ModelMigrationService from "../../../modelMigration/ModelMigrationService.ts";

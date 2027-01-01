@@ -5,7 +5,7 @@ import type {
   ModelMigrationOptionChange,
   ModelMigrationSetting,
   ModelMigrationTarget,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/modelMigration";
 import { msg, part, plural } from "gt-react";
 
 import type { MessageResolver } from "~/i18n/messages";

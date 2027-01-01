@@ -1,4 +1,5 @@
-import type { EnvironmentId, ScheduledTaskId, UsageProviderKind } from "@t3tools/contracts";
+import type { EnvironmentId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import type { UsageProviderKind } from "@t3tools/contracts/usage";
 import { formatPercent, formatTokens, formatUsd, makeWindow } from "@t3tools/shared/usageFormat";
 import type { MergedAttribution, ScheduledTaskUsageTotals } from "@t3tools/shared/usageMerge";
 import { T, useGT, useLocale, useMessages, Var } from "gt-react";

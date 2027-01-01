@@ -5,17 +5,15 @@ import {
 } from "@t3tools/client-runtime/state/quota";
 import type { WaitingShelf } from "@t3tools/client-runtime/state/thread-inbox";
 import type { SnoozeUsageResets } from "@t3tools/client-runtime/state/thread-settled";
-import type {
-  EnvironmentId,
-  ProviderInstanceId,
-  QueuedMessage,
-  ServerProvider,
-  ServerProviderUsageLimits,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderUsageLimits } from "@t3tools/contracts/providerUsageLimits";
+import type { QueuedMessage } from "@t3tools/contracts/queuedMessage";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { providersWithLimits } from "@t3tools/shared/usageLimits";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";

@@ -1,9 +1,6 @@
-import {
-  DEFAULT_RUNTIME_MODE,
-  DEFAULT_UNIFIED_SETTINGS,
-  EnvironmentId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_RUNTIME_MODE } from "@t3tools/contracts/providerPolicy";
+import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
 import { createRef } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -19,6 +16,10 @@ const noop = () => {};
 
 function composerProps(): ChatComposerProps {
   return {
+    embedded: false,
+    onPromptEdit: noop,
+    scriptKeybindings: [],
+    threadOwesWork: () => false,
     composerDraftTarget: draftId,
     environmentId,
     canOperateThread: true,

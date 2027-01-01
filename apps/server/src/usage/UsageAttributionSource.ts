@@ -1,9 +1,5 @@
-import {
-  ProjectId,
-  ScheduledTaskId,
-  type UsageAttribution,
-  type UsageAttributionBucket,
-} from "@t3tools/contracts";
+import { ProjectId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import type { UsageAttribution, UsageAttributionBucket } from "@t3tools/contracts/usage";
 import type { UsageRecord } from "@t3tools/provider-core/server/usage";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
@@ -28,7 +24,7 @@ export class UsageAttributionReadError extends Schema.TaggedError<UsageAttributi
 }
 
 export interface UsageAttributionIndex {
-  readonly attribute: (record: UsageRecord) => RecordAttribution;
+  readonly attribute: (record: UsageRecord, sessionId?: string) => RecordAttribution;
   /** Names for the projects and tasks the buckets reference. */
   readonly labels: (
     buckets: readonly UsageAttributionBucket[],
@@ -141,8 +137,11 @@ export function makeUsageAttributionIndex(
     return match;
   };
 
-  const attribute = (record: UsageRecord): RecordAttribution => {
-    const threadId = threadBySession.get(record.sessionId);
+  const attribute = (
+    record: UsageRecord,
+    sessionId: string = record.sessionId,
+  ): RecordAttribution => {
+    const threadId = threadBySession.get(sessionId);
     const threadProject = threadId === undefined ? undefined : projectByThread.get(threadId);
     if (threadId !== undefined && threadProject !== undefined) {
       const taskId = windowsByThread

@@ -1,4 +1,5 @@
-import type { EnvironmentId, VcsGraphRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { VcsGraphRef } from "@t3tools/contracts/git";
 import * as DateTime from "effect/DateTime";
 import { part, plural, T, useGT } from "gt-react";
 import { TagIcon } from "lucide-react";

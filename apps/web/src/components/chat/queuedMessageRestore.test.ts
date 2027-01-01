@@ -1,17 +1,10 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  ChatAttachmentId,
-  ComposerContextId,
-  EnvironmentId,
-  MessageId,
-  ProjectId,
-  ProviderInstanceId,
-  QueuedMessageId,
-  ThreadId,
-  type ChatAttachment,
-  type ModelSelection,
-  type QueuedMessage,
-} from "@t3tools/contracts";
+import { EnvironmentId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ChatAttachmentId, type ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import { ComposerContextId } from "@t3tools/contracts/composerContext";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { QueuedMessageId, type QueuedMessage } from "@t3tools/contracts/queuedMessage";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import {

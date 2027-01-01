@@ -74,7 +74,8 @@ export function resolveRelayClientTracingConfig(
   env: Readonly<Record<string, string | undefined>> = process.env,
   fallback = buildTimeRelayClientTracing,
 ) {
-  if (!isRelayTracingEnabled(env)) {
+  // Asks only whether the environment opts out. `relayTracing.ts` checks the saved tier per span.
+  if (!isRelayTracingEnabled(env, { configuredTier: "minimal" })) {
     return null;
   }
 
@@ -149,6 +150,11 @@ function makePublicValueConfig(name: string, fallback: string) {
     Config.map((value) => value.trim()),
   );
 }
+
+export const clerkPublishableKeyConfig = makePublicValueConfig(
+  "T3CODE_CLERK_PUBLISHABLE_KEY",
+  buildTimeClerkPublishableKey,
+);
 
 export interface CloudCliOAuthConfig {
   readonly tokenEndpoint: string;

@@ -1,5 +1,5 @@
+import { CommandId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
   ModelMigrationError,
   ModelMigrationId,
   type ModelMigrationApplyInput,
@@ -16,11 +16,10 @@ import {
   ModelMigrationSetting,
   ModelMigrationTarget,
   type ModelMigrationUndoInput,
-  ModelSelection,
-  ProjectId,
-  type ServerProvider,
-  type ServerSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/modelMigration";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import {
   carryModelSelection,
   modelSelectionCommandType,

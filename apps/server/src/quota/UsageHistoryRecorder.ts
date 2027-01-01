@@ -3,8 +3,12 @@
  * `fork_usage_samples` row per window whenever `checkedAt` advances. It only watches upstream's
  * snapshots (no poller, no credentials). Rows key on the stable provider instance id.
  */
-import type { ServerProvider, UsageHistoryInput, UsageHistoryResult } from "@t3tools/contracts";
-import { UsageHistoryError } from "@t3tools/contracts";
+import {
+  type UsageHistoryInput,
+  type UsageHistoryResult,
+  UsageHistoryError,
+} from "@t3tools/contracts/quota";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

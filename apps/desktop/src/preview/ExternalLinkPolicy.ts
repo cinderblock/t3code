@@ -2,7 +2,7 @@
  * Decides whether a preview-panel navigation should leave for the system browser. Pure and free of
  * Electron imports so it is testable; the renderer pushes down the resolved preference.
  */
-import type { PreviewExternalLinkBehavior } from "@t3tools/contracts";
+import type { PreviewExternalLinkBehavior } from "@t3tools/contracts/settings";
 import * as Option from "effect/Option";
 
 import { parseSafeExternalUrl } from "../electron/ElectronShell.ts";

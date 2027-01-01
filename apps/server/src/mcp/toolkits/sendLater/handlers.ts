@@ -1,9 +1,6 @@
-import {
-  OrchestratorMcpFailure,
-  QueuedMessageId,
-  type QueuedMessage,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { QueuedMessageId, type QueuedMessage } from "@t3tools/contracts/queuedMessage";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 

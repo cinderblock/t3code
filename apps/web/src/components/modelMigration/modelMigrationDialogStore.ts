@@ -1,5 +1,6 @@
-import type { ModelMigrationModel, ProviderInstanceId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { ModelMigrationModel } from "@t3tools/contracts/modelMigration";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 

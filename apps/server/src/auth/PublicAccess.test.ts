@@ -1,6 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { AuthAccessWriteScope, AuthStandardClientScopes } from "@t3tools/contracts";
+import { AuthAccessWriteScope, AuthStandardClientScopes } from "@t3tools/contracts/auth";
 
 // Enrolling needs access:write; the rest shows the passkey keeps exactly these scopes.
 const ENROLLER_SCOPES = ["orchestration:read", "access:read", "access:write"] as const;

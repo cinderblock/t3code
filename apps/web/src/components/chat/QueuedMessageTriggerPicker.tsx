@@ -1,10 +1,8 @@
 import { scopeBlockerRef } from "@t3tools/client-runtime/environment";
-import {
-  EnvironmentId,
-  type QueuedMessageTrigger,
-  type ScopedThreadRef,
-  type ThreadBlockUntil,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ThreadBlockUntil } from "@t3tools/contracts/orchestrationV2";
+import type { QueuedMessageTrigger } from "@t3tools/contracts/queuedMessage";
 import { msg, mSource, T, useGT, Var } from "gt-react";
 import { useState } from "react";
 import { type MessageResolver } from "../../i18n/messages";

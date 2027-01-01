@@ -2,7 +2,7 @@
  * Per-tab exceptions to the global `previewExternalLinkBehavior` setting, set from the preview's
  * menu. Deliberately not persisted: entries are dropped when the tab closes.
  */
-import type { PreviewExternalLinkBehavior } from "@t3tools/contracts";
+import type { PreviewExternalLinkBehavior } from "@t3tools/contracts/settings";
 import { create } from "zustand";
 
 /** `null` (or an absent entry) means "follow the global setting". */

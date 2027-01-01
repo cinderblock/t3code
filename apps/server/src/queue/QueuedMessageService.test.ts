@@ -1,19 +1,17 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as DateTime from "effect/DateTime";
-import {
-  ComposerContextId,
-  IsoDateTime,
-  MessageId,
-  ProviderInstanceId,
-  QueuedMessageId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { IsoDateTime, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ComposerContextId } from "@t3tools/contracts/composerContext";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type {
-  QueuedMessage,
-  QueuedMessageTrigger,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerUsageLimits";
+import {
+  QueuedMessageId,
+  type QueuedMessage,
+  type QueuedMessageTrigger,
+} from "@t3tools/contracts/queuedMessage";
 
 import {
   decodeQueuedMessageRow,

@@ -1,12 +1,11 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   ChatAttachment,
   ChatFileAttachment,
   ChatImageAttachment,
-  OrchestrationV2ThreadLaunchWorkspaceStrategy,
-  QueuedMessage,
-  QueuedMessageTrigger,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/chatAttachment";
+import type { OrchestrationV2ThreadLaunchWorkspaceStrategy } from "@t3tools/contracts/orchestrationV2";
+import type { QueuedMessage, QueuedMessageTrigger } from "@t3tools/contracts/queuedMessage";
 import {
   useComposerDraftStore,
   type ComposerThreadTarget,

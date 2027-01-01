@@ -8,9 +8,11 @@ import type {
   AuthPasskeyLoginOptions,
   AuthPasskeyRegistrationOptions,
   AuthPublicAccessConfig,
-  EnvironmentHttpCommonError as EnvironmentHttpCommonErrorType,
-} from "@t3tools/contracts";
-import { EnvironmentHttpCommonError } from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import {
+  type EnvironmentHttpCommonError as EnvironmentHttpCommonErrorType,
+  EnvironmentHttpCommonError,
+} from "@t3tools/contracts/environmentHttp";
 import {
   browserSupportsWebAuthn,
   type PublicKeyCredentialCreationOptionsJSON,
@@ -21,7 +23,7 @@ import {
 } from "@simplewebauthn/browser";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { HttpClientError } from "effect/http";
+import * as HttpClientError from "effect/http/HttpClientError";
 
 import { runPrimaryHttp } from "../../lib/runtime";
 import { completeBrowserSessionSignIn } from "./auth";

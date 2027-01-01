@@ -8,7 +8,7 @@ import type {
   ModelMigrationItem,
   ModelMigrationKind,
   ModelMigrationPreviewResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/modelMigration";
 import {
   countModelMigrationKinds,
   countModelMigrationOptionChanges,

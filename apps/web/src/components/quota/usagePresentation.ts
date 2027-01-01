@@ -1,4 +1,5 @@
-import type { ServerProviderUsageWindow, UsageHistorySample } from "@t3tools/contracts";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
+import type { UsageHistorySample } from "@t3tools/contracts/quota";
 import { windowScopeName } from "@t3tools/client-runtime/state/quota";
 import { msg, mSource } from "gt-react";
 import { formatDuration } from "@t3tools/shared/usageLimitsCopy";

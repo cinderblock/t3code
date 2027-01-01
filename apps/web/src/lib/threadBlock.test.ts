@@ -1,10 +1,6 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import {
-  EnvironmentId,
-  IsoDateTime,
-  ThreadId,
-  type OrchestrationV2ThreadBlock,
-} from "@t3tools/contracts";
+import { EnvironmentId, IsoDateTime, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadBlock } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 

@@ -1,14 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { queuedMessageShelf } from "@t3tools/client-runtime/state/quota";
-import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type ProviderInstanceId,
-  type QueuedMessage,
-  type ServerProvider,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { QueuedMessage } from "@t3tools/contracts/queuedMessage";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { evaluateUsagePaceGate, type UsagePaceGateDecision } from "@t3tools/shared/usagePaceGate";
 import { ArrowUpIcon, BanIcon, CircleAlertIcon, ClockIcon, RotateCwIcon } from "lucide-react";

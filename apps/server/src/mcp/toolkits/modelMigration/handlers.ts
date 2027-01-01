@@ -1,16 +1,16 @@
-import {
-  type ModelMigrationPreviewInput,
-  type ModelMigrationResult,
-  type ModelMigrationTarget,
-  OrchestratorMcpFailure,
-} from "@t3tools/contracts";
+import type {
+  ModelMigrationPreviewInput,
+  ModelMigrationResult,
+  ModelMigrationTarget,
+} from "@t3tools/contracts/modelMigration";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import {
   countModelMigrationKinds,
   countModelMigrationOptionChanges,
 } from "@t3tools/shared/modelMigration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import type { Tool } from "effect/ai";
+import type * as Tool from "effect/ai/Tool";
 
 import * as Environment from "../../../environment/ServerEnvironment.ts";
 import * as ModelMigration from "../../../modelMigration/ModelMigrationService.ts";
