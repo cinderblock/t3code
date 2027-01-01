@@ -415,7 +415,8 @@ plain upstream `11a46f02b56` passes them all. Reproduce with `vp test run <file>
 - `apps/server`: `cloud/relayTracing.test.ts` ("reports the server's relay tracing policy"),
   `feedback/FeedbackReport.test.ts` ("keeps every listed t3 command", on `t3 activity`),
   `mcp/toolkits/sendLater/sendLater.test.ts` (two window-reset tests hang until the 120 s timeout),
-  `project/ManagedProjectFolders.test.ts` ("waits out timed-out Git checks"),
+  `project/ManagedProjectFolders.test.ts` ("waits out timed-out Git checks", and since 2027-01-01
+  "keeps the same Scratch project and thread folders after the data folder moves"),
   `project/ProjectService.deletion.test.ts` (10 cleanup rows, expects 8).
 - `apps/desktop`: `ipc/methods/window.test.ts` (two `installRelayTelemetryEnabled` tests),
   `preview/Manager.test.ts` ("preserves postBody").

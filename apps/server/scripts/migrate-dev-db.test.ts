@@ -350,6 +350,7 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-d
         "fork:10_ProjectLabels",
         "fork:11_ActivityIntervals",
         "fork:12_QueuedMessageHold",
+        "fork:13_ModelMigrations",
       ]);
       const columns = yield* withDatabase(
         behind.databasePath,
