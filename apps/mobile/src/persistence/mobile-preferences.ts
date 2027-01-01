@@ -228,6 +228,8 @@ export interface Preferences {
     readonly model: string;
   }>;
   readonly threadListSettledShelfExpanded?: boolean;
+  /** Starts expanded, unlike the other shelves: a shelved thread is one to come back to. */
+  readonly threadListShelvedShelfExpanded?: boolean;
   readonly threadListSnoozedShelfExpanded?: boolean;
   readonly threadListWorkingShelfExpanded?: boolean;
   readonly threadListCollapsedProjectFolders?: readonly string[];
@@ -361,6 +363,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     inboxSortDirections?: SidebarInboxSortDirections;
     modelFavorites?: Preferences["modelFavorites"];
     threadListSettledShelfExpanded?: boolean;
+    threadListShelvedShelfExpanded?: boolean;
     threadListSnoozedShelfExpanded?: boolean;
     threadListWorkingShelfExpanded?: boolean;
     threadListCollapsedProjectFolders?: readonly string[];
@@ -604,6 +607,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.threadListSettledShelfExpanded === "boolean") {
     preferences.threadListSettledShelfExpanded = parsed.threadListSettledShelfExpanded;
+  }
+  if (typeof parsed.threadListShelvedShelfExpanded === "boolean") {
+    preferences.threadListShelvedShelfExpanded = parsed.threadListShelvedShelfExpanded;
   }
   if (typeof parsed.threadListSnoozedShelfExpanded === "boolean") {
     preferences.threadListSnoozedShelfExpanded = parsed.threadListSnoozedShelfExpanded;

@@ -46,15 +46,26 @@ export function useThreadTitleMenu(
       menu.primary === "unsnoozeThread"
         ? m(msg("Wake thread"))
         : menu.primary === "unsettleThread"
-          ? m(msg({ context: "verb, thread action" })`Un-settle`)
+          ? menu.shelved
+            ? m(msg({ context: "verb, thread action" })`Un-shelve`)
+            : m(msg({ context: "verb, thread action" })`Un-settle`)
           : settle.title,
   };
+  const shelve = {
+    id: "shelveThread",
+    title: m(msg({ context: "verb, thread action" })`Shelve`),
+  };
+  const canShelve =
+    config.environment.capabilities.threadShelving === true &&
+    !menu.shelved &&
+    (menu.primary !== "unsnoozeThread" || menu.settleSnoozed);
   const snooze = { id: "snooze", title: m(msg("Snooze until")) };
   const items = [
     pin,
     ...(menu.snooze ? [snooze] : []),
     primary,
-    ...(menu.settleSnoozed ? [settle] : []),
+    ...(menu.settleSnoozed || (menu.shelved && menu.primary === "unsettleThread") ? [settle] : []),
+    ...(canShelve ? [shelve] : []),
   ];
   return {
     items: items.map(({ id, title }) => ({ id, title, group: "thread", on: false })),
@@ -62,6 +73,7 @@ export function useThreadTitleMenu(
       if (id === pin.id) return void Actions[pin.id](thread);
       if (id === primary.id) return void Actions[primary.id](thread);
       if (id === settle.id) return void Actions.settleThread(thread);
+      if (id === shelve.id) return void Actions.shelveThread(thread);
       if (id !== snooze.id || !menu.snooze) return;
       const choices = threadTitleSnoozes(new Date(), config.settings.snoozePresets, m);
       const index = await chooseOption(snooze.title, [

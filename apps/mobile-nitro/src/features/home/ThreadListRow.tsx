@@ -59,7 +59,7 @@ import {
 } from "@t3tools/client-runtime/thread-row-layout";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
-import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import { isShelvedThread, type ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import { findSearchTokenRanges, splitSearchText } from "@t3tools/shared/paletteSearch";
@@ -391,6 +391,7 @@ export interface ThreadRowContext {
   /** The thread's provider instance, with its custom name and accent; null when unknown. */
   readonly providerInstance: ThreadRowProviderInstance | null;
   readonly settlementSupported: boolean;
+  readonly shelvingSupported: boolean;
   readonly snoozeSupported: boolean;
   readonly snoozePresets: ReadonlyArray<SnoozePresetSetting> | undefined;
   readonly pinningSupported: boolean;
@@ -431,7 +432,7 @@ function threadRowContextsEqual(left: ThreadRowContext, right: ThreadRowContext)
   );
 }
 
-const TRIAGE_ACTION_IDS = new Set(["select", "settle", "snooze", "unsettle", "unsnooze"]);
+const TRIAGE_ACTION_IDS = new Set(["select", "settle", "shelve", "snooze", "unsettle", "unsnooze"]);
 
 const defaultSnoozePresets: ReadonlyArray<SnoozePresetSetting> = [];
 const snoozePresetsBySettings = new WeakMap<
@@ -1369,6 +1370,8 @@ function ThreadListRowView(props: ThreadRowData) {
         return;
       case "settle":
         return Actions.settleThread(thread);
+      case "shelve":
+        return Actions.shelveThread(thread);
       case "unsettle":
         return Actions.unsettleThread(thread);
       case "unsnooze":
@@ -1554,7 +1557,8 @@ function ThreadListRowView(props: ThreadRowData) {
       id: keyof typeof SWIPE_BUTTONS,
       tone: SwipeActionSpec["tone"],
     ): SwipeActionSpec => {
-      const spec = SWIPE_BUTTONS[id];
+      const spec =
+        id === "unsettle" && isShelvedThread(thread) ? UNSHELVE_BUTTON : SWIPE_BUTTONS[id];
       const title = m(spec.label);
       return {
         id,
@@ -1989,6 +1993,13 @@ const SWIPE_BUTTONS = {
   },
 } as const;
 
+/** Un-settle, named for the Shelved section. */
+const UNSHELVE_BUTTON = {
+  label: msg({ context: "verb, thread action" })`Un-shelve`,
+  icon: "arrow.uturn.backward",
+  accessibilityLabel: (title: string) => msg`Un-shelve ${{ title }}`,
+} as const;
+
 function prColor(theme: Theme, pr: NonNullable<ReturnType<typeof threadPrBadge>>) {
   if (pr.state === null || pr.isDraft) return theme.muted;
   return pr.state === "open" ? theme.online : pr.state === "closed" ? theme.closed : theme.merged;
@@ -2206,6 +2217,17 @@ function threadRowMenu(input: {
     title: m(msg({ context: "verb, thread action" })`Settle`),
     image: "checkmark",
   };
+  const shelved = isShelvedThread(thread);
+  const shelve: RowMenuAction[] =
+    context.shelvingSupported && !shelved
+      ? [
+          {
+            id: "shelve",
+            title: m(msg({ context: "verb, thread action" })`Shelve`),
+            image: "book",
+          },
+        ]
+      : [];
   if (input.snoozed) {
     return layout({
       ...shared,
@@ -2215,7 +2237,7 @@ function threadRowMenu(input: {
           settledOverride: thread.settledOverride,
           settlementSupported: context.settlementSupported,
         })
-          ? [settle]
+          ? [settle, ...shelve]
           : []),
         ...quickTail,
       ],
@@ -2237,9 +2259,12 @@ function threadRowMenu(input: {
       direct: [
         {
           id: "unsettle",
-          title: m(msg({ context: "verb, thread action" })`Un-settle`),
+          title: shelved
+            ? m(msg({ context: "verb, thread action" })`Un-shelve`)
+            : m(msg({ context: "verb, thread action" })`Un-settle`),
           image: "arrow.uturn.backward",
         },
+        ...(shelved ? [settle] : shelve),
         ...pin,
         ...quickTail,
       ],
@@ -2261,7 +2286,7 @@ function threadRowMenu(input: {
     : [];
   const entries = layout({
     ...shared,
-    direct: [settle, ...snooze, ...pin, ...quickTail],
+    direct: [settle, ...shelve, ...snooze, ...pin, ...quickTail],
     organize: [...organizeBase, ...reorder],
     trailing: trailingWithArchive,
   });

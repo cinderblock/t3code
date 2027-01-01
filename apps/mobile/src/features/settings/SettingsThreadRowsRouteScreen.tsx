@@ -414,6 +414,7 @@ export function SettingsThreadRowsRouteScreen() {
                   onRenameThread={noop}
                   onRegenerateThreadTitle={noop}
                   onSettleThread={noopAsync}
+                  onShelveThread={noopAsync}
                   onSnoozeThread={noop}
                   onUnsnoozeThread={noop}
                   onUnsettleThread={noop}
@@ -423,6 +424,7 @@ export function SettingsThreadRowsRouteScreen() {
                   onSetThreadAutoSettle={noop}
                   onSetThreadPriority={noop}
                   settlementSupported={false}
+                  shelvingSupported={false}
                   snoozeSupported={false}
                   snoozePresets={undefined}
                   pinningSupported={false}

@@ -190,6 +190,7 @@ export function useThreadList(input: {
   readonly workingShelfExpanded: boolean;
   readonly projectFolders?: ThreadListProjectFolders | null;
   readonly snoozedShelfExpanded: boolean;
+  readonly shelvedShelfExpanded: boolean;
   readonly settledShelfExpanded: boolean;
   readonly selectedThreadKey: string | null;
 }) {
@@ -321,6 +322,7 @@ export function useThreadList(input: {
         // Mobile has no Scheduled or Held section, so a send-later message keeps its thread in Working.
         isWorking: (thread) => inbox.shelf(thread) !== null,
         snoozedShelfExpanded: input.snoozedShelfExpanded,
+        shelvedShelfExpanded: input.shelvedShelfExpanded,
         settledShelfExpanded: input.settledShelfExpanded,
         selectedThreadKey: input.selectedThreadKey,
         toggledGroupKeys: input.toggledGroupKeys,
@@ -355,6 +357,7 @@ export function useThreadList(input: {
       inbox,
       input.inboxSortDirections,
       input.snoozedShelfExpanded,
+      input.shelvedShelfExpanded,
       input.settledShelfExpanded,
       input.selectedThreadKey,
       input.toggledGroupKeys,
@@ -407,6 +410,9 @@ export function useThreadList(input: {
       snoozedCount: layout.snoozedCount,
       snoozedShelfExpanded: input.snoozedShelfExpanded,
       snoozedShelfHeaderIndex: layout.snoozedShelfHeaderIndex,
+      shelvedCount: layout.shelvedCount,
+      shelvedShelfExpanded: input.shelvedShelfExpanded,
+      shelvedShelfHeaderIndex: layout.shelvedShelfHeaderIndex,
       settledCount: layout.settledCount,
       settledShelfExpanded: input.settledShelfExpanded,
       settledShelfHeaderIndex: layout.settledShelfHeaderIndex,
@@ -425,6 +431,7 @@ export function useThreadList(input: {
     pendingTasks,
     input.workingShelfExpanded,
     input.snoozedShelfExpanded,
+    input.shelvedShelfExpanded,
     input.settledShelfExpanded,
     input.now,
     visibleReorderMask,

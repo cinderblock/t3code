@@ -63,6 +63,7 @@ vi.mock("../state/entities", () => ({
   readEnvironmentServerConfigLoaded: () => true,
   readEnvironmentSupportsAutoSettleOptOut: () => true,
   readEnvironmentSupportsPriority: () => true,
+  readEnvironmentSupportsShelving: () => true,
   readEnvironmentSupportsBlocking: () => true,
   readThreadShell: () => ({
     id: "thread",
@@ -229,13 +230,16 @@ describe("thread menu settle", () => {
     expect(settled).toEqual([target]);
   });
 
-  it("settles in place when no sidebar is mounted", async () => {
-    state.granted.add("secondary");
-    state.show.mockResolvedValue("settle");
-    createMenu().openMenu(position);
-    await state.completed.promise;
-    expect(state.effects).toEqual(["settleThread"]);
-  });
+  it.each(["settle", "shelve"] as const)(
+    "%ss in place when no sidebar is mounted",
+    async (action) => {
+      state.granted.add("secondary");
+      state.show.mockResolvedValue(action);
+      createMenu().openMenu(position);
+      await state.completed.promise;
+      expect(state.effects).toEqual(["settleThread"]);
+    },
+  );
 });
 
 describe("thread menu snooze", () => {

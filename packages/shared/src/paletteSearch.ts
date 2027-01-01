@@ -2042,6 +2042,8 @@ export interface ThreadSearchSubject {
   /** Active and pinned threads break ties ahead of settled ones. */
   readonly settled?: boolean;
   readonly pinned?: boolean;
+  /** Put aside to come back to, so it ranks above active threads. Never `settled` as well. */
+  readonly shelved?: boolean;
 }
 
 // Use reorders matches of about the same quality but never turns a mid-word
@@ -2049,6 +2051,7 @@ export interface ThreadSearchSubject {
 const USE_BOOST_LIMIT = 2.5;
 const UNTOUCHED_AUTOMATED_BOOST = 0.65;
 const PINNED_BOOST = 0.15;
+const SHELVED_BOOST = 0.25;
 const SETTLED_PENALTY = 0.15;
 
 /**
@@ -2071,7 +2074,9 @@ function threadUse(thread: ThreadSearchSubject, now: number): number {
     : 0;
   const opensBoost = opens > 0 ? 0.5 * Math.log2(1 + opens) : 0;
   const lifecycle =
-    (thread.pinned === true ? PINNED_BOOST : 0) - (thread.settled === true ? SETTLED_PENALTY : 0);
+    (thread.pinned === true ? PINNED_BOOST : 0) +
+    (thread.shelved === true ? SHELVED_BOOST : 0) -
+    (thread.settled === true ? SETTLED_PENALTY : 0);
   return 1 + recency + opensBoost + lifecycle;
 }
 

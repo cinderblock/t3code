@@ -49,6 +49,7 @@ import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 
 export interface BulkThreadListHandlers {
   readonly settleThreads: (threads: ReadonlyArray<EnvironmentThreadShell>) => Promise<number>;
+  readonly shelveThreads: (threads: ReadonlyArray<EnvironmentThreadShell>) => Promise<number>;
   readonly unsettleThreads: (threads: ReadonlyArray<EnvironmentThreadShell>) => Promise<number>;
   readonly snoozeThreads: (
     threads: ReadonlyArray<EnvironmentThreadShell>,
@@ -71,6 +72,7 @@ export interface BulkThreadListHandlers {
 
 export interface ThreadListSelectionEnvironments {
   readonly settlementEnvironmentIds: ReadonlySet<EnvironmentId>;
+  readonly shelvingEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly snoozeEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly pinningEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly titleRegenerationEnvironmentIds: ReadonlySet<EnvironmentId>;
@@ -132,6 +134,7 @@ export function useThreadListSelection(input: {
     threads: selectedThreads,
     now: input.now,
     settlementEnvironmentIds: input.listEnvironments.settlementEnvironmentIds,
+    shelvingEnvironmentIds: input.listEnvironments.shelvingEnvironmentIds,
     snoozeEnvironmentIds: input.listEnvironments.snoozeEnvironmentIds,
     pinningEnvironmentIds: input.listEnvironments.pinningEnvironmentIds,
     titleRegenerationEnvironmentIds: input.listEnvironments.titleRegenerationEnvironmentIds,
@@ -213,6 +216,11 @@ export function useThreadListSelection(input: {
     cancelSelection();
     void input.actions.settleThreads(plan.settle);
   };
+  const handleShelve = () => {
+    if (deleting || plan.shelve.length === 0) return;
+    cancelSelection();
+    void input.actions.shelveThreads(plan.shelve);
+  };
   const handleUnsettle = () => {
     if (deleting || plan.unsettle.length === 0) return;
     cancelSelection();
@@ -271,6 +279,7 @@ export function useThreadListSelection(input: {
       onCancel={cancelSelection}
       onToggleSelectAll={toggleSelectAll}
       onSettle={handleSettle}
+      onShelve={handleShelve}
       onUnsettle={handleUnsettle}
       onSnooze={handleSnooze}
       onUnsnooze={handleUnsnooze}
@@ -313,6 +322,7 @@ function ThreadListSelectionBar(props: {
   readonly onCancel: () => void;
   readonly onToggleSelectAll: () => void;
   readonly onSettle: () => void;
+  readonly onShelve: () => void;
   readonly onUnsettle: () => void;
   readonly onSnooze: (snoozedUntil: string) => void;
   readonly onUnsnooze: () => void;
@@ -367,6 +377,9 @@ function ThreadListSelectionBar(props: {
   const settleLabel = isSubset(plan.settle.length)
     ? gt`Settle (${{ count: plan.settle.length }})`
     : gt({ context: "verb, thread action" })`Settle`;
+  const shelveLabel = isSubset(plan.shelve.length)
+    ? gt`Shelve (${{ count: plan.shelve.length }})`
+    : gt({ context: "verb, thread action" })`Shelve`;
   const unsettleLabel = isSubset(plan.unsettle.length)
     ? gt`Un-settle (${{ count: plan.unsettle.length }})`
     : gt({ context: "verb, thread action" })`Un-settle`;
@@ -427,6 +440,12 @@ function ThreadListSelectionBar(props: {
   const secondaryLabel = secondaryIsWake ? wakeLabel : snoozeLabel;
 
   const moreMenuActions: MenuAction[] = [
+    ...(plan.primaryAction === "unsettle" && plan.settle.length > 0
+      ? [{ id: "settle", title: settleLabel, image: "checkmark" }]
+      : []),
+    ...(plan.shelve.length > 0
+      ? [{ id: "shelve", title: shelveLabel, image: "books.vertical" }]
+      : []),
     ...(plan.primaryAction !== "unsettle" && plan.unsettle.length > 0
       ? [{ id: "unsettle", title: unsettleLabel, image: "arrow.uturn.backward" }]
       : []),
@@ -472,7 +491,9 @@ function ThreadListSelectionBar(props: {
     readonly nativeEvent: { readonly event: string };
   }) => {
     const event = nativeEvent.event;
-    if (event === "unsettle") props.onUnsettle();
+    if (event === "settle") props.onSettle();
+    else if (event === "shelve") props.onShelve();
+    else if (event === "unsettle") props.onUnsettle();
     else if (event === "unsnooze") props.onUnsnooze();
     else if (event === "pin") props.onPin();
     else if (event === "unpin") props.onUnpin();

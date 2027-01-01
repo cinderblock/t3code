@@ -19,6 +19,7 @@ import {
   sameThreadGroup,
   isListedThreadLineage,
   isProviderNativeSubagentThread,
+  isShelvedThread,
 } from "@t3tools/contracts/orchestrationV2";
 import type { SidebarInboxSortDirections, SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
@@ -157,6 +158,7 @@ export function threadTitleActions(thread: EnvironmentThreadShell, now: string) 
       : thread.settledOverride === "settled"
         ? "unsettleThread"
         : "settleThread",
+    shelved: isShelvedThread(thread),
     snooze: !snoozed && canSnooze(thread, { now }),
     settleSnoozed:
       snoozed &&
@@ -628,11 +630,11 @@ export interface ThreadListGroupHeading {
   readonly threadKeys: ReadonlyArray<string>;
 }
 
-export type ThreadGroupHeadingAction = "pin" | "settle" | "snooze" | "wake";
+export type ThreadGroupHeadingAction = "pin" | "settle" | "shelve" | "snooze" | "wake";
 
 export type ThreadGroupHeadingActionPlan =
   | {
-      readonly kind: "pin" | "unpin" | "settle" | "unsettle" | "snooze" | "unsnooze";
+      readonly kind: "pin" | "unpin" | "settle" | "unsettle" | "shelve" | "snooze" | "unsnooze";
       readonly threads: ReadonlyArray<EnvironmentThreadShell>;
     }
   /** A thread under the heading cannot snooze yet, so the group keeps its threads together. */
@@ -661,12 +663,13 @@ function snoozeBlockedReason(thread: EnvironmentThreadShell) {
 
 /** Which of a group heading's menu items this connection may use on every machine under it. */
 export function threadGroupHeadingPermissions(input: {
-  readonly heading: Pick<ThreadListGroupHeading, "environmentIds">;
+  readonly heading: Pick<ThreadListGroupHeading, "environmentIds" | "section">;
   readonly canOperate: (environmentId: EnvironmentId) => boolean;
   /** Settle, snooze and their undo, which a triage-only connection may also do. */
   readonly canTriage: (environmentId: EnvironmentId) => boolean;
   readonly pinningEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly settlementEnvironmentIds: ReadonlySet<EnvironmentId>;
+  readonly shelvingEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly snoozeEnvironmentIds: ReadonlySet<EnvironmentId>;
 }) {
   const every = (allowed: (environmentId: EnvironmentId) => boolean) =>
@@ -675,6 +678,10 @@ export function threadGroupHeadingPermissions(input: {
     canEdit: every(input.canOperate),
     canPin: every((id) => input.canOperate(id) && input.pinningEnvironmentIds.has(id)),
     canSettle: every((id) => input.canTriage(id) && input.settlementEnvironmentIds.has(id)),
+    /** Also false once the group is shelved: its Settle item is the way back. */
+    canShelve:
+      input.heading.section !== "shelved" &&
+      every((id) => input.canTriage(id) && input.shelvingEnvironmentIds.has(id)),
     canSnooze: every((id) => input.canTriage(id) && input.snoozeEnvironmentIds.has(id)),
   };
 }
@@ -711,7 +718,13 @@ export function resolveThreadGroupHeadingAction(input: {
         ),
       };
     case "settle":
-      return { kind: heading.section === "settled" ? "unsettle" : "settle", threads: members };
+      return {
+        kind:
+          heading.section === "settled" || heading.section === "shelved" ? "unsettle" : "settle",
+        threads: members,
+      };
+    case "shelve":
+      return { kind: "shelve", threads: members };
     case "wake":
       return { kind: "unsnooze", threads: members };
     case "snooze": {
@@ -843,6 +856,8 @@ export interface ThreadListLayout {
   readonly workingShelfHeaderIndex: number | null;
   readonly snoozedCount: number;
   readonly snoozedShelfHeaderIndex: number | null;
+  readonly shelvedCount: number;
+  readonly shelvedShelfHeaderIndex: number | null;
   readonly settledCount: number;
   readonly settledShelfHeaderIndex: number | null;
   /** Arm a timeout here to repartition at snooze expiry rather than the next minute tick. */
@@ -901,6 +916,14 @@ export interface ThreadListSnoozedShelfListItem {
   readonly disabled: boolean;
 }
 
+export interface ThreadListShelvedShelfListItem {
+  readonly type: "list-shelved-shelf";
+  readonly key: "list-shelved-shelf";
+  readonly count: number;
+  readonly expanded: boolean;
+  readonly disabled: boolean;
+}
+
 export interface ThreadListSettledShelfListItem {
   readonly type: "list-settled-shelf";
   readonly key: "list-settled-shelf";
@@ -934,6 +957,7 @@ export type ThreadListRowItem<P extends ThreadListPendingTask = ThreadListPendin
   | ThreadListProjectFolderMoreListItem
   | ThreadListWorkingShelfListItem
   | ThreadListSnoozedShelfListItem
+  | ThreadListShelvedShelfListItem
   | ThreadListSettledShelfListItem;
 
 function spliceProjectFolderListItems<Item>(
@@ -1073,6 +1097,13 @@ export function threadListRowsAreEqual<P extends ThreadListPendingTask>(
         previous.expanded === item.expanded &&
         previous.disabled === item.disabled
       );
+    case "list-shelved-shelf":
+      return (
+        previous.type === "list-shelved-shelf" &&
+        previous.count === item.count &&
+        previous.expanded === item.expanded &&
+        previous.disabled === item.disabled
+      );
     case "list-settled-shelf":
       return (
         previous.type === "list-settled-shelf" &&
@@ -1156,6 +1187,9 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
   readonly snoozedCount?: number;
   readonly snoozedShelfExpanded?: boolean;
   readonly snoozedShelfHeaderIndex?: number | null;
+  readonly shelvedCount?: number;
+  readonly shelvedShelfExpanded?: boolean;
+  readonly shelvedShelfHeaderIndex?: number | null;
   readonly settledCount?: number;
   readonly settledShelfExpanded?: boolean;
   readonly settledShelfHeaderIndex?: number | null;
@@ -1223,9 +1257,12 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
   const workingShelfHeaderIndex = input.workingShelfHeaderIndex ?? null;
   const snoozedCount = input.snoozedCount ?? 0;
   const snoozedShelfHeaderIndex = input.snoozedShelfHeaderIndex ?? null;
+  const shelvedCount = input.shelvedCount ?? 0;
+  const shelvedShelfHeaderIndex = input.shelvedShelfHeaderIndex ?? null;
   const settledCount = input.settledCount ?? 0;
   const settledShelfHeaderIndex = input.settledShelfHeaderIndex ?? null;
-  const snoozedEnd = settledShelfHeaderIndex ?? threadItems.length;
+  const shelvedEnd = settledShelfHeaderIndex ?? threadItems.length;
+  const snoozedEnd = shelvedShelfHeaderIndex ?? shelvedEnd;
   const workingEnd = snoozedShelfHeaderIndex ?? snoozedEnd;
   const activeEnd = workingShelfHeaderIndex ?? workingEnd;
   const shelfDisabled = input.shelfPreferencesLoading === true;
@@ -1273,6 +1310,16 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
       disabled: shelfDisabled,
     });
     result.push(...section(snoozedShelfHeaderIndex, snoozedEnd, ["snoozed"]));
+  }
+  if (shelvedShelfHeaderIndex !== null && shelvedCount > 0) {
+    result.push({
+      type: "list-shelved-shelf",
+      key: "list-shelved-shelf",
+      count: shelvedCount,
+      expanded: input.shelvedShelfExpanded !== false,
+      disabled: shelfDisabled,
+    });
+    result.push(...section(shelvedShelfHeaderIndex, shelvedEnd, ["shelved"]));
   }
   if (settledShelfHeaderIndex !== null && settledCount > 0) {
     result.push({
@@ -1339,6 +1386,7 @@ export function buildThreadListItems(input: {
   readonly inboxReturnAt?: (thread: EnvironmentThreadShell) => number | undefined;
   readonly inboxSortDirections?: SidebarInboxSortDirections;
   readonly snoozedShelfExpanded?: boolean;
+  readonly shelvedShelfExpanded?: boolean;
   readonly settledShelfExpanded?: boolean;
   readonly selectedThreadKey?: string | null;
   readonly queuedThreadKeys?: ReadonlySet<string>;
@@ -1416,7 +1464,11 @@ export function buildThreadListItems(input: {
         threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id }),
       ),
     );
-    const slim = new Set([...snoozedThreads, ...partition.settledThreads]);
+    const slim = new Set([
+      ...snoozedThreads,
+      ...partition.shelvedThreads,
+      ...partition.settledThreads,
+    ]);
     const snoozed = new Set(snoozedThreads);
     const pinnedThreads = new Set(partition.pinnedThreads);
     return {
@@ -1435,6 +1487,8 @@ export function buildThreadListItems(input: {
       workingShelfHeaderIndex: null,
       snoozedCount: 0,
       snoozedShelfHeaderIndex: null,
+      shelvedCount: 0,
+      shelvedShelfHeaderIndex: null,
       settledCount: 0,
       settledShelfHeaderIndex: null,
       nextSnoozeWakeAt: partition.nextSnoozeWakeAt,
@@ -1457,9 +1511,11 @@ export function buildThreadListItems(input: {
   const shelves = deriveThreadListShelves({
     workingThreads: partition.workingThreads,
     snoozedThreads,
+    shelvedThreads: partition.shelvedThreads,
     settledThreads: partition.settledThreads,
     workingShelfExpanded: input.workingShelfExpanded === true,
     snoozedShelfExpanded: input.snoozedShelfExpanded === true,
+    shelvedShelfExpanded: input.shelvedShelfExpanded !== false,
     settledShelfExpanded: input.settledShelfExpanded !== false,
     workingRouteThreadKey: selectedThreadKey,
     parkedRouteThreadKey: selectedThreadKey,
@@ -1545,6 +1601,13 @@ export function buildThreadListItems(input: {
     )?.title;
     if (blockerTitle !== undefined) items[index] = { ...item, blockerTitle };
   }
+  const shelvedShelfHeaderIndex = shelves.shelvedCount > 0 ? items.length : null;
+  push(
+    "shelved",
+    shelves.visibleShelvedThreads,
+    { variant: "slim", snoozed: false, pinned: false },
+    input.shelvedShelfExpanded !== false ? partition.shelvedThreads : null,
+  );
   const settledShelfHeaderIndex = shelves.settledCount > 0 ? items.length : null;
   push(
     "settled",
@@ -1565,6 +1628,8 @@ export function buildThreadListItems(input: {
     workingShelfHeaderIndex,
     snoozedCount: shelves.snoozedCount,
     snoozedShelfHeaderIndex,
+    shelvedCount: shelves.shelvedCount,
+    shelvedShelfHeaderIndex,
     settledCount: shelves.settledCount,
     settledShelfHeaderIndex,
     nextSnoozeWakeAt: partition.nextSnoozeWakeAt,

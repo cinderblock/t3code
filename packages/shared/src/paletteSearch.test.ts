@@ -686,6 +686,16 @@ describe("lifecycle, automated-thread demotion, and project path helpers", () =>
       ]),
     ).toEqual(["Triage pinned", "Triage active", "Triage older settled", "Daily triage run"]);
 
+    // A shelved thread is one the user means to continue, so it leads threads used as recently.
+    expect(
+      rankTitles("triage", [
+        thread("Triage active", { activityAt: NOW - 2 * DAY }),
+        thread("Triage pinned", { activityAt: NOW - 2 * DAY, pinned: true }),
+        thread("Triage settled", { activityAt: NOW - 2 * DAY, settled: true }),
+        thread("Triage shelved", { activityAt: NOW - 2 * DAY, shelved: true }),
+      ]),
+    ).toEqual(["Triage shelved", "Triage pinned", "Triage active", "Triage settled"]);
+
     // At the use cap, active threads break score ties ahead of heavily-opened settled threads,
     // while uncapped use still orders ties within the same settled state.
     expect(

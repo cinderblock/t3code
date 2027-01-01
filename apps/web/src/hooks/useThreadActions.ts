@@ -1073,7 +1073,7 @@ export function useThreadActions() {
     return result;
   };
 
-  const settleThread = async (target: ScopedThreadRef) => {
+  const settleThread = async (target: ScopedThreadRef, opts: { shelved?: boolean } = {}) => {
     if (!readEnvironmentServerConfigLoaded(target.environmentId)) {
       return AsyncResult.failure(
         Cause.fail(
@@ -1096,7 +1096,7 @@ export function useThreadActions() {
     const action = ThreadUndo.begin("settle", scopedThreadKey(target));
     const result = await settleThreadMutation({
       environmentId: target.environmentId,
-      input: { threadId: target.threadId },
+      input: { threadId: target.threadId, ...(opts.shelved ? { shelved: true } : {}) },
     });
     if (result._tag !== "Success") {
       action.finish();
@@ -1106,10 +1106,10 @@ export function useThreadActions() {
       markThreadVisited(scopedThreadKey(target), wokeAt);
     }
     showThreadUndoNotice({
-      action: "Settled",
+      action: opts.shelved ? "Shelved" : "Settled",
       claim: action,
       undo: () => runUndoPlan(target, undoPlan),
-      failureTitle: msg("Failed to undo settle"),
+      failureTitle: opts.shelved ? msg("Failed to undo shelve") : msg("Failed to undo settle"),
     });
     return result;
   };
@@ -1287,6 +1287,11 @@ export function useThreadActions() {
               result._tag === "Success" && ThreadUndo.cancelledOnDevice(result.value);
             return result;
           }
+          case "settle":
+            return settleThreadMutation({
+              environmentId: target.environmentId,
+              input: { threadId: target.threadId, ...(step.shelved ? { shelved: true } : {}) },
+            });
           case "unsnooze":
             return unsnoozeThread(target);
           case "pin":

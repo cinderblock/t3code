@@ -24,6 +24,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { defaultAnimateLayoutChanges, type AnimateLayoutChanges } from "@dnd-kit/sortable";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isShelvedThread } from "@t3tools/contracts/orchestrationV2";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
@@ -212,7 +213,7 @@ export const animateSidebarLayoutChanges: AnimateLayoutChanges = (args) =>
 export type SidebarSection = ThreadListSection | WaitingShelf | "blocked";
 
 export const isCardSection = (section: SidebarSection) =>
-  section !== "blocked" && section !== "snoozed" && section !== "settled";
+  section !== "blocked" && section !== "snoozed" && section !== "shelved" && section !== "settled";
 
 export function blockedOnLabel(
   blockerTitle: string | undefined,
@@ -233,11 +234,13 @@ export function resolveSidebarThreadSection(input: {
   readonly blocked: boolean;
   readonly snoozed: boolean;
   readonly settled: boolean;
+  /** Only tells where a settled thread lists. */
+  readonly shelved?: boolean;
   readonly pinned: boolean;
 }): SidebarSection {
   if (input.blocked) return "blocked";
   if (input.snoozed) return "snoozed";
-  if (input.settled) return "settled";
+  if (input.settled) return input.shelved ? "shelved" : "settled";
   if (input.pinned) return "pinned";
   return "active";
 }
@@ -254,6 +257,7 @@ export type SidebarListMarker =
   | "scheduled-header"
   | "blocked-header"
   | "snoozed-header"
+  | "shelved-header"
   | "settled-header";
 
 export function sidebarMarkerId(marker: SidebarListMarker): string {
@@ -295,13 +299,14 @@ function sectionAtSidebarSlot(items: readonly SidebarListItem[], index: number):
     else if (item.marker === "scheduled-header") section = "scheduled";
     else if (item.marker === "blocked-header") section = "blocked";
     else if (item.marker === "snoozed-header") section = "snoozed";
+    else if (item.marker === "shelved-header") section = "shelved";
     else if (item.marker === "settled-header") section = "settled";
   }
   return section;
 }
 
 type SidebarDropTarget = {
-  readonly section: "pinned" | "active" | "settled";
+  readonly section: "pinned" | "active" | "shelved" | "settled";
   readonly pinnedOrder: readonly string[];
   readonly activeOrder: readonly string[];
   /** The headings and threads of the target section, in the order the drop gives them. */
@@ -377,7 +382,8 @@ export function resolveSidebarDropTarget(
   ) {
     return null;
   }
-  if (active.kind === "group" && (section !== active.section || section === "settled")) return null;
+  const parks = section === "shelved" || section === "settled";
+  if (active.kind === "group" && (section !== active.section || parks)) return null;
   const pinnedOrder: string[] = [];
   const activeOrder: string[] = [];
   const pinnedRows: string[] = [];
@@ -393,6 +399,7 @@ export function resolveSidebarDropTarget(
         item.marker === "scheduled-header" ||
         item.marker === "blocked-header" ||
         item.marker === "snoozed-header" ||
+        item.marker === "shelved-header" ||
         item.marker === "settled-header"
       )
         break;
@@ -407,7 +414,7 @@ export function resolveSidebarDropTarget(
   const after = moved[at + block.length];
   const own = active.kind === "group" ? active.group : (active.group ?? null);
   const group =
-    active.kind === "group" || section === "settled" || overIndex === activeIndex
+    active.kind === "group" || parks || overIndex === activeIndex
       ? own
       : before?.kind === "group"
         ? before.group
@@ -473,7 +480,7 @@ export function resolveSidebarDropTarget(
     activeOrder,
     rows: section === "pinned" ? pinnedRows : section === "active" ? activeRows : [],
     group,
-    ...(listsGroup && section !== "settled"
+    ...(listsGroup && !parks
       ? {
           bounds: {
             before:
@@ -511,9 +518,16 @@ type SidebarThreadDropPlan =
       readonly unsnooze: boolean;
       readonly unblock: boolean;
     }
-  | { readonly kind: "settle" };
+  | { readonly kind: "settle"; readonly shelved: boolean };
 
-export type SidebarDropVerb = "pin" | "unpin" | "settle" | "unsettle" | "wake";
+export type SidebarDropVerb =
+  | "pin"
+  | "unpin"
+  | "settle"
+  | "unsettle"
+  | "shelve"
+  | "unshelve"
+  | "wake";
 
 export function resolveSidebarDropVerb(
   from: SidebarSection,
@@ -532,8 +546,10 @@ export function resolveSidebarDropVerb(
   }
   if (to === "pinned") return "pin";
   if (to === "settled") return "settle";
+  if (to === "shelved") return "shelve";
   if (from === "pinned") return "unpin";
   if (from === "settled") return "unsettle";
+  if (from === "shelved") return "unshelve";
   return "wake";
 }
 
@@ -636,6 +652,7 @@ export function planSidebarThreadDrop(input: {
   readonly activePinned?: boolean;
   readonly activeSettled?: boolean;
   readonly supportsSettlement?: boolean;
+  readonly supportsShelving?: boolean;
   readonly target: Pick<
     SidebarDropTarget,
     "section" | "pinnedOrder" | "activeOrder" | "bounds" | "heir" | "above" | "stays"
@@ -650,7 +667,7 @@ export function planSidebarThreadDrop(input: {
     activeKey,
     activeSection,
     activePinned = activeSection === "pinned",
-    activeSettled = activeSection === "settled",
+    activeSettled = activeSection === "settled" || activeSection === "shelved",
     target,
     pinnedOrder,
     pinnedKeysById,
@@ -667,9 +684,9 @@ export function planSidebarThreadDrop(input: {
     target.stays
   )
     return { kind: "none" };
-  if (input.supportsSettlement === false && (target.section === "settled" || activeSettled)) {
-    return { kind: "none" };
-  }
+  const parks = target.section === "settled" || target.section === "shelved";
+  if (input.supportsSettlement === false && (parks || activeSettled)) return { kind: "none" };
+  if (input.supportsShelving === false && target.section === "shelved") return { kind: "none" };
   // With an heir, a drop that keeps the thread order still writes keys: see `arrange`.
   const arrange = (
     order: readonly string[],
@@ -796,8 +813,11 @@ export function planSidebarThreadDrop(input: {
         unblock: activeSection === "blocked",
       };
     }
+    case "shelved":
     case "settled":
-      return activeSection === "settled" ? { kind: "none" } : { kind: "settle" };
+      return activeSection === target.section
+        ? { kind: "none" }
+        : { kind: "settle", shelved: target.section === "shelved" };
     case "pinned": {
       const order = target.pinnedOrder;
       if (
@@ -837,19 +857,28 @@ export function applySidebarThreadDrop<
     | "snoozedUntil"
     | "settledAt"
     | "settledOverride"
+    | "shelvedAt"
     | "unsettledAt"
   >,
->(thread: T, section: "pinned" | "active" | "settled", now: string, orderKey?: string): T {
+>(
+  thread: T,
+  section: "pinned" | "active" | "shelved" | "settled",
+  now: string,
+  orderKey?: string,
+): T {
   const wasSettled = thread.settledOverride === "settled";
   const awake = { ...thread, snoozedAt: null, snoozedUntil: null };
-  if (section === "settled") {
+  if (section === "settled" || section === "shelved") {
+    const shelves = section === "shelved";
+    const stays = wasSettled && isShelvedThread(thread) === shelves;
     return {
       ...awake,
       pinnedAt: null,
       pinOrderKey: null,
       activeOrderKey: null,
       settledOverride: "settled",
-      settledAt: wasSettled ? (thread.settledAt ?? now) : now,
+      settledAt: stays ? (thread.settledAt ?? now) : now,
+      shelvedAt: shelves ? (stays ? (thread.shelvedAt ?? now) : now) : null,
       unsettledAt: thread.activeOrderKey == null ? thread.unsettledAt : null,
     };
   }

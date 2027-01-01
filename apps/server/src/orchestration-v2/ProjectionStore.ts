@@ -83,6 +83,7 @@ import {
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
+  isShelvedThread,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { ProviderRequestKind } from "@t3tools/contracts/providerPolicy";
@@ -895,6 +896,7 @@ export interface ActiveShellIndexEntry extends Pick<
   | "delegatedFrom"
   | "settledOverride"
   | "settledAt"
+  | "shelvedAt"
   | "pinnedAt"
   | "pinOrderKey"
   | "snoozedUntil"
@@ -915,6 +917,7 @@ export type ActiveThreadListEntry = Pick<
   | "delegatedFrom"
   | "settledOverride"
   | "settledAt"
+  | "shelvedAt"
   | "snoozedUntil"
   | "updatedAt"
 > & {
@@ -3005,6 +3008,7 @@ export function threadShellFromProjection(
     settledOverride: projection.thread.settledOverride,
     settledAt: projection.thread.settledAt,
     unsettledAt: projection.thread.unsettledAt ?? null,
+    shelvedAt: projection.thread.shelvedAt ?? null,
     snoozedUntil: projection.thread.snoozedUntil ?? null,
     snoozedAt: projection.thread.snoozedAt ?? null,
     pinnedAt: projection.thread.pinnedAt ?? null,
@@ -3296,6 +3300,7 @@ function shellFromState(input: {
     settledOverride: input.state.thread.settledOverride,
     settledAt: input.state.thread.settledAt,
     unsettledAt: input.state.thread.unsettledAt ?? null,
+    shelvedAt: input.state.thread.shelvedAt ?? null,
     snoozedUntil: input.state.thread.snoozedUntil ?? null,
     snoozedAt: input.state.thread.snoozedAt ?? null,
     pinnedAt: input.state.thread.pinnedAt ?? null,
@@ -3820,6 +3825,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               if (
                 event.type === "thread.settled" &&
                 event.payload.settledOverride === "settled" &&
+                // A shelved thread still needs the worktree that the script would tear down.
+                !isShelvedThread(event.payload) &&
                 event.payload.worktreePath !== null &&
                 settledAt !== null
               ) {
@@ -15830,6 +15837,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         readonly delegated_from_title: string | null;
         readonly settled_override: string | null;
         readonly settled_at: string | null;
+        readonly shelved_at: string | null;
         readonly pinned_at: string | null;
         readonly pin_order_key: string | null;
         readonly snoozed_until: string | null;
@@ -15849,6 +15857,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           ${indexedField("$.delegatedFrom.title")} AS delegated_from_title,
           ${indexedField("$.settledOverride")} AS settled_override,
           ${indexedField("$.settledAt")} AS settled_at,
+          ${indexedField("$.shelvedAt")} AS shelved_at,
           ${indexedField("$.pinnedAt")} AS pinned_at,
           ${indexedField("$.pinOrderKey")} AS pin_order_key,
           ${indexedField("$.snoozedUntil")} AS snoozed_until,
@@ -15888,6 +15897,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             ? row.settled_override
             : null,
         settledAt: row.settled_at === null ? null : DateTime.makeUnsafe(row.settled_at),
+        shelvedAt: row.shelved_at === null ? null : DateTime.makeUnsafe(row.shelved_at),
         pinnedAt: row.pinned_at === null ? null : DateTime.makeUnsafe(row.pinned_at),
         pinOrderKey: row.pin_order_key,
         snoozedUntil: row.snoozed_until === null ? null : DateTime.makeUnsafe(row.snoozed_until),
@@ -16043,6 +16053,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         readonly delegated_from_title: string | null;
         readonly settled_override: string | null;
         readonly settled_at: string | null;
+        readonly shelved_at: string | null;
         readonly snoozed_until: string | null;
         readonly may_be_live?: number;
         readonly presented_status?: string | null;
@@ -16063,6 +16074,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           ${indexedField("$.delegatedFrom.title")} AS delegated_from_title,
           ${indexedField("$.settledOverride")} AS settled_override,
           ${indexedField("$.settledAt")} AS settled_at,
+          ${indexedField("$.shelvedAt")} AS shelved_at,
           ${indexedField("$.snoozedUntil")} AS snoozed_until
           ${statuses === undefined ? sql`` : knownStatusColumns(archived === true)}
         FROM orchestration_v2_projection_threads t ${index}
@@ -16100,6 +16112,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             ? row.settled_override
             : null,
         settledAt: row.settled_at === null ? null : DateTime.makeUnsafe(row.settled_at),
+        shelvedAt: row.shelved_at === null ? null : DateTime.makeUnsafe(row.shelved_at),
         snoozedUntil: row.snoozed_until === null ? null : DateTime.makeUnsafe(row.snoozed_until),
         updatedAt: DateTime.makeUnsafe(row.updated_at),
         // A usage-limited run can present as failed over a newer one, which only the shell decides.
@@ -16211,6 +16224,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           AND ${field("$.lineage.sideChat")} IS NOT 1
           AND ${field("$.lineage.workflowStep")} IS NOT 1
           AND ${field("$.settledOverride")} = 'settled'
+          AND ${field("$.shelvedAt")} IS NULL
           ${projectIds === undefined ? sql`` : sql`AND t.project_id IN ${sql.in(projectIds)}`}
       `;
       const belowCursor =

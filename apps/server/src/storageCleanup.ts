@@ -11,6 +11,7 @@ import {
   OrchestrationV2AppThreadJson,
   OrchestrationV2ProviderSessionJson,
   type OrchestrationV2ThreadShell,
+  isShelvedThread,
 } from "@t3tools/contracts/orchestrationV2";
 import {
   StorageCleanupReportEntry,
@@ -314,6 +315,8 @@ function worktreeSettlementChain(
   now: number,
   settings: LimitRecoverySettings,
 ) {
+  // The user means to come back to a shelved thread, so its worktree and its subagents' stay.
+  if (isShelvedThread(thread)) return [];
   const chain = [thread];
   let current = thread;
   while (current.settledAt === null) {
@@ -326,6 +329,7 @@ function worktreeSettlementChain(
     const parent = byId.get(current.lineage.parentThreadId!);
     if (
       parent === undefined ||
+      isShelvedThread(parent) ||
       chain.some((member) => member.id === parent.id) ||
       parent.lineage.rootThreadId !== thread.lineage.rootThreadId ||
       !threadIdle(parent, now, settings)

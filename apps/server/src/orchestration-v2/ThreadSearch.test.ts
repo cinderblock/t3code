@@ -87,6 +87,7 @@ const thread = (
     readonly createdBy?: "user" | "agent" | "system";
     readonly title?: string;
     readonly settledAt?: DateTime.Utc;
+    readonly shelvedAt?: DateTime.Utc;
     readonly linkedPullRequest?: ThreadLinkedPullRequest;
     readonly branchPullRequest?: ThreadLinkedPullRequest;
     readonly issues?: ReadonlyArray<ThreadIssueLink>;
@@ -150,6 +151,7 @@ const thread = (
     archivedAt: overrides.archivedAt ?? null,
     settledOverride: overrides.settledAt === undefined ? null : "settled",
     settledAt: overrides.settledAt ?? null,
+    shelvedAt: overrides.shelvedAt ?? null,
     lastVisitedAt: null,
     deletedAt: overrides.deletedAt ?? null,
   },
@@ -876,6 +878,11 @@ it.layer(layerTest)("ThreadSearch.searchOlderSettled", (it) => {
           thread(id("old"), project, { title: "Kestrel nest", settledAt: old }),
           thread(id("recent"), project, { title: "Kestrel nest", settledAt: at(50) }),
           thread(id("open"), project, { title: "Kestrel nest" }),
+          thread(id("shelved"), project, {
+            title: "Kestrel nest",
+            settledAt: old,
+            shelvedAt: old,
+          }),
           thread(id("child"), project, { title: "Kestrel nest", subagentOf: id("old") }),
           thread(id("elsewhere"), other, { title: "Kestrel nest", settledAt: old }),
           thread(id("note"), project, { title: "Unrelated", settledAt: old }),

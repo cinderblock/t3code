@@ -14,6 +14,7 @@ const baseState: ThreadActionMenuState = {
   isPinned: false,
   priority: null,
   isSettled: false,
+  isShelved: false,
   autoSettleEnabled: true,
   isSnoozed: false,
   canSnoozeNow: true,
@@ -23,6 +24,7 @@ const baseState: ThreadActionMenuState = {
   hasCompletedRun: true,
   supports: {
     settlement: true,
+    shelving: false,
     autoSettleOptOut: true,
     snooze: true,
     blocking: false,
@@ -91,6 +93,19 @@ describe("buildThreadActionMenuItems", () => {
       ).toBe(true);
     },
   );
+
+  it("offers Shelve beside Settle, and both ways out of the shelf", () => {
+    const lifecycle = (state: Partial<ThreadActionMenuState>) =>
+      buildThreadActionMenuItems({
+        ...baseState,
+        supports: { ...baseState.supports, shelving: true },
+        ...state,
+      }).flatMap(({ id }) => (id === "settle" || id === "unsettle" || id === "shelve" ? [id] : []));
+    expect(lifecycle({})).toEqual(["settle", "shelve"]);
+    expect(lifecycle({ isSettled: true })).toEqual(["unsettle", "shelve"]);
+    expect(lifecycle({ isSettled: true, isShelved: true })).toEqual(["unsettle", "settle"]);
+    expect(lifecycle({ supports: baseState.supports })).toEqual(["settle"]);
+  });
 
   it("disables archive, moving and turning into a project while the thread is running", () => {
     const items = buildThreadActionMenuItems({

@@ -84,6 +84,7 @@ import {
   RUN_STOPPED_BY_USER_REASON,
   WORKSPACE_MISSING_ERROR_CODE,
   limitRecoveryDueAt,
+  isShelvedThread,
   threadBlockReleased,
 } from "@t3tools/contracts/orchestrationV2";
 import { orchestratorMcpQuestionBlocksSend } from "@t3tools/contracts/orchestratorMcp";
@@ -737,6 +738,8 @@ export interface OrchestratorV2Shape {
   /** Recheck explicit unsettle and new PR watches under the thread lock before settling or archiving. */
   readonly closeThreadIfUnchanged: (input: {
     readonly action: "settle" | "archive";
+    /** With `settle`, shelves the thread. */
+    readonly shelved?: boolean;
     readonly commandId: CommandId;
     readonly threadId: ThreadId;
     readonly expectedLatestRunId: RunId;
@@ -6931,11 +6934,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }
         case "thread.settle": {
           const wasPinned = thread.pinnedAt != null;
+          const shelved = command.shelved === true;
+          // Moving between Settled and Shelved is a new settlement: it sorts first there, and the
+          // settle script, which shelving leaves out, runs when the thread really settles.
           const alreadySettled =
-            thread.settledOverride === "settled" && thread.settledAt !== null && !wasPinned;
+            thread.settledOverride === "settled" &&
+            isShelvedThread(thread) === shelved &&
+            thread.settledAt !== null &&
+            !wasPinned;
           return {
             ...thread,
             settledOverride: "settled",
+            shelvedAt: shelved ? (alreadySettled ? thread.shelvedAt : now) : null,
             settledAt: alreadySettled ? thread.settledAt : (command.settledAt ?? now),
             lastResultAt: null,
             // Settled threads refuse recovery, so an armed resume would stay hidden until un-settled.
@@ -23267,6 +23277,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               commandId: input.commandId,
               threadId: input.threadId,
               expectedLatestRunId: input.expectedLatestRunId,
+              ...(input.shelved === true ? { shelved: true } : {}),
             });
             return "applied" as const;
           }

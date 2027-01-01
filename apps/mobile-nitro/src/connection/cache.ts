@@ -75,6 +75,7 @@ const THREAD_OPTIONAL_DATE_KEYS = [
   "archivedAt",
   "settledAt",
   "unsettledAt",
+  "shelvedAt",
   "snoozedUntil",
   "snoozedAt",
   "pinnedAt",

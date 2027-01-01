@@ -15,6 +15,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-settled";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { isShelvedThread } from "@t3tools/contracts/orchestrationV2";
 import { msg } from "gt-i18n";
 import { useState } from "react";
 import { Text, View } from "nitro-ui-renderer";
@@ -34,7 +35,7 @@ import { useTheme } from "../../ui/theme.ts";
 import { alert } from "../../ui/uikit.ts";
 import { unsettleThread, unsnoozeThread } from "../home/threadListActions.ts";
 
-export type ThreadLifecycle = "snoozed" | "settled" | "woke";
+export type ThreadLifecycle = "snoozed" | "shelved" | "settled" | "woke";
 
 function threadLifecycle(thread: EnvironmentThreadShell, nowMs: number): ThreadLifecycle | null {
   const now = new Date(nowMs).toISOString();
@@ -43,7 +44,7 @@ function threadLifecycle(thread: EnvironmentThreadShell, nowMs: number): ThreadL
     return "snoozed";
   }
   const settled = thread.settledOverride === "settled";
-  if (settled) return "settled";
+  if (settled) return isShelvedThread(thread) ? "shelved" : "settled";
   return isThreadWokeUnseen({
     wokeAt: threadWokeAt(thread, { now }),
     settled,
@@ -104,7 +105,7 @@ export function ThreadLifecycleRow(props: {
     if (disabled || !thread) return;
     setPending(true);
     if (lifecycle === "snoozed") await unsnoozeThread(thread);
-    else if (lifecycle === "settled") await unsettleThread(thread);
+    else if (lifecycle === "settled" || lifecycle === "shelved") await unsettleThread(thread);
     else {
       const visitedAt = new Date().toISOString();
       const result = await runAtomCommand(
@@ -133,26 +134,34 @@ export function ThreadLifecycleRow(props: {
     lifecycle === "snoozed"
       ? (snoozeRemainingLabel(snoozedUntil, { now }, m) ??
         m(msg({ context: "thread state" })`Snoozed`))
-      : lifecycle === "settled"
-        ? m(msg({ context: "thread state" })`Settled`)
-        : m(msg("Woke from snooze"));
+      : lifecycle === "shelved"
+        ? m(msg({ context: "thread state" })`Shelved`)
+        : lifecycle === "settled"
+          ? m(msg({ context: "thread state" })`Settled`)
+          : m(msg("Woke from snooze"));
   const actionLabel =
     lifecycle === "snoozed"
       ? m(msg("Wake now"))
-      : lifecycle === "settled"
-        ? m(msg({ context: "verb, thread action" })`Un-settle`)
-        : m(msg("Dismiss"));
+      : lifecycle === "shelved"
+        ? m(msg({ context: "verb, thread action" })`Un-shelve`)
+        : lifecycle === "settled"
+          ? m(msg({ context: "verb, thread action" })`Un-settle`)
+          : m(msg("Dismiss"));
   const pendingLabel =
     lifecycle === "snoozed"
       ? m(msg("Waking..."))
-      : lifecycle === "settled"
-        ? m(msg("Un-settling..."))
-        : m(msg("Dismissing..."));
+      : lifecycle === "shelved"
+        ? m(msg("Un-shelving..."))
+        : lifecycle === "settled"
+          ? m(msg("Un-settling..."))
+          : m(msg("Dismissing..."));
 
   return (
     <View layout={ROW_LAYOUT}>
       <Icon
-        name={lifecycle === "settled" ? "checkmark.circle" : "alarm"}
+        name={
+          lifecycle === "settled" ? "checkmark.circle" : lifecycle === "shelved" ? "book" : "alarm"
+        }
         size={13}
         color={theme.iconSubtle}
       />

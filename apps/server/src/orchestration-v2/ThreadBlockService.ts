@@ -1,5 +1,6 @@
 import { CommandId, IsoDateTime, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
+  isShelvedThread,
   threadBlockReleased,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Notification,
@@ -61,7 +62,8 @@ function blockReleaseNotice(
   const [ended, outcome] = ((): readonly [string, OrchestrationV2Notification["outcome"]] => {
     if (blocker === null) return ["was deleted", "cancelled"];
     if (blocker.archivedAt !== null) return ["was archived", "cancelled"];
-    if (blocker.settledOverride === "settled") return ["was settled", "completed"];
+    if (blocker.settledOverride === "settled" && !isShelvedThread(blocker))
+      return ["was settled", "completed"];
     if (blocker.status === "failed") return ["failed", "failed"];
     if (blocker.status === "interrupted" || blocker.status === "cancelled")
       return ["was stopped before it finished", "cancelled"];

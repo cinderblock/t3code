@@ -427,11 +427,13 @@ describe("omitOlderSettledShells", () => {
       row("old", 30),
       row("b-old", 40),
       row("unsettled", null),
+      row("shelved", 30, { shelvedAt: DateTime.makeUnsafe(70 * DAY) }),
     ]);
     expect(result.threads.map((thread) => thread.id)).toEqual([
       ...newest.map((thread) => thread.id),
       "side-chat",
       "unsettled",
+      "shelved",
     ]);
     expect(result.olderSettled).toEqual({
       before: DateTime.formatIso(DateTime.makeUnsafe(100 * DAY - 2.4 * DAY)),

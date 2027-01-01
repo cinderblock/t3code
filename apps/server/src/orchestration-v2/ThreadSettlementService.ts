@@ -13,6 +13,7 @@ import {
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ThreadShellSnapshot,
+  isShelvedThread,
 } from "@t3tools/contracts/orchestrationV2";
 import type { ThreadPullRequestSnapshot } from "@t3tools/contracts/threadPullRequest";
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
@@ -225,6 +226,15 @@ export function threadHasQueuedTurnStart(
     toMillis(thread.latestRunStartedAt),
     toMillis(thread.latestRunCompletedAt),
   ].every((value) => value === null || value < messageAtMs);
+}
+
+/** Done with, not only shelved: a shelved thread still needs what a settle script tears down. */
+function isReallySettled(
+  thread: Parameters<typeof isShelvedThread>[0] & { readonly deletedAt: unknown },
+): boolean {
+  return (
+    thread.deletedAt === null && thread.settledOverride === "settled" && !isShelvedThread(thread)
+  );
 }
 
 function pullRequestSettles(
@@ -983,7 +993,7 @@ export const make = Effect.gen(function* () {
       if (!pendingSettleScripts.isQueued(threadId, queuedAt)) return;
       // Read the thread once the slot is held: it may have re-engaged, moved or gone while queued.
       const queued = yield* projections.getThread(threadId);
-      if (queued.deletedAt !== null || queued.settledOverride !== "settled") return yield* dequeue;
+      if (!isReallySettled(queued)) return yield* dequeue;
       const worktreePath = queued.worktreePath;
       if (worktreePath === null) return yield* dequeue;
       // A held script tears down the worktree that held it, never the one its thread moved to.
@@ -1007,7 +1017,7 @@ export const make = Effect.gen(function* () {
       }
       // Recheck after worktree I/O; only live, settled threads may run scripts.
       const thread = yield* projections.getThread(threadId);
-      if (thread.deletedAt !== null || thread.settledOverride !== "settled") return yield* dequeue;
+      if (!isReallySettled(thread)) return yield* dequeue;
       if (thread.worktreePath !== worktreePath) return yield* dequeue;
       const settledAt = thread.settledAt;
       const settledAtMs = toMillis(settledAt);
@@ -1170,6 +1180,7 @@ export const make = Effect.gen(function* () {
       const settledAt =
         settled.worktreePath !== null &&
         settled.settledAt !== null &&
+        isReallySettled(settled) &&
         // Even a claimed sibling needs a waiter in case the covering shell fails to write.
         (yield* pendingSettleScripts.enqueue(threadId, settled.settledAt))
           ? settled.settledAt

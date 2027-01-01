@@ -32,6 +32,7 @@ const isShelfHeader = (item: SidebarListItem | undefined) =>
     item.marker === "scheduled-header" ||
     item.marker === "blocked-header" ||
     item.marker === "snoozed-header" ||
+    item.marker === "shelved-header" ||
     item.marker === "settled-header");
 
 const endsSection = (item: SidebarListItem) =>
@@ -120,6 +121,7 @@ export function createSidebarCollisionDetection(
   const shelf = items?.findIndex(isShelfHeader) ?? -1;
   const shelfId = items && shelf >= 0 ? sidebarListItemId(items[shelf]!) : null;
   const settledId = sidebarMarkerId("settled-header");
+  const shelvedId = sidebarMarkerId("shelved-header");
   let previousY = activationY;
   let previousTop: number | undefined;
   let section: "pinned" | "active" | undefined;
@@ -187,6 +189,10 @@ export function createSidebarCollisionDetection(
       const atHome = home !== undefined && pointer.y >= home.top && pointer.y <= home.bottom;
       if (settledTop !== undefined && pointer.y >= settledTop && !atHome)
         return [{ id: settledId }];
+      // The same card can stop short of Shelved. Dragged up out of Settled, it reaches it directly.
+      const shelvedTop = source.section === "shelved" ? undefined : liveTop(shelvedId);
+      if (shelvedTop !== undefined && pointer.y >= shelvedTop && !atHome && valid(shelvedId))
+        return [{ id: shelvedId }];
     }
     return [{ id: active.id }];
   };
@@ -196,10 +202,13 @@ export function createSidebarSortingStrategy(input: {
   items: readonly SidebarListItem[];
   enabled?: boolean;
   settledOrder: readonly string[];
+  shelvedOrder?: readonly string[];
+  shelvedExpanded?: boolean;
   settledExpanded: boolean;
   settledVisibleCount?: number;
   routeThreadKey?: string | null;
   snoozedThreadCount?: number;
+  shelvedThreadCount?: number;
   cardHeight?: number;
   slimHeight?: number;
 }): SortingStrategy {
@@ -231,6 +240,7 @@ export function createSidebarSortingStrategy(input: {
       scheduled: [],
       blocked: [],
       snoozed: [],
+      shelved: [],
       settled: [],
     };
     let cardHeight = input.cardHeight;
@@ -271,17 +281,22 @@ export function createSidebarSortingStrategy(input: {
     cardHeight ??= 82 * scale;
     slimHeight ??= 36 * scale;
     const group = groups[target.section];
-    const order = target.section === "settled" ? input.settledOrder : target.rows;
+    const parks = target.section === "settled" || target.section === "shelved";
+    const order =
+      target.section === "settled"
+        ? input.settledOrder
+        : target.section === "shelved"
+          ? (input.shelvedOrder ?? [])
+          : target.rows;
     const ranks = new Map(order.map((key, index) => [key, index]));
     const rank = ranks.get(active.key) ?? Number.POSITIVE_INFINITY;
-    // The settled order has no headings. There, a thread that sorts first in a group goes above it.
+    // The settled and shelved orders have no headings. There, a thread that sorts first in a group goes above it.
     let index = group.findIndex(
       (item) =>
         (ranks.get(item.key) ?? (item.kind === "group" ? -1 : Number.POSITIVE_INFINITY)) > rank,
     );
     const heading = group[index - 1];
-    if (target.section === "settled" && heading?.kind === "group" && heading.group !== target.group)
-      index -= 1;
+    if (parks && heading?.kind === "group" && heading.group !== target.group) index -= 1;
     group.splice(
       index < 0 ? group.length : index,
       0,
@@ -302,6 +317,9 @@ export function createSidebarSortingStrategy(input: {
     // The settled order names threads only, so a shelf with group headings keeps its rows as listed.
     if (!groups.settled.some((item) => item.kind === "group")) {
       groups.settled = visible.map((key) => ({ kind: "thread", key, section: "settled" }));
+    }
+    if (input.shelvedExpanded === false) {
+      groups.shelved = groups.shelved.filter((item) => item.key === routeKey);
     }
     const projected: SidebarListItem[] = [];
     const marker = (name: SidebarListMarker) => projected.push({ kind: "marker", marker: name });
@@ -336,6 +354,14 @@ export function createSidebarSortingStrategy(input: {
     ) {
       marker("snoozed-header");
       projected.push(...groups.snoozed);
+    }
+    if (
+      groups.shelved.length > 0 ||
+      ((active.section !== "shelved" || (input.shelvedThreadCount ?? 0) > 1) &&
+        items.some((item) => item.kind === "marker" && item.marker === "shelved-header"))
+    ) {
+      marker("shelved-header");
+      projected.push(...groups.shelved);
     }
     marker("settled-header");
     section("settled");

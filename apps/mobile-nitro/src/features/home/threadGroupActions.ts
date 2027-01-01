@@ -162,7 +162,7 @@ export async function ungroupThreadGroup(group: ThreadGroup) {
   await setThreadGroups(targets.map((thread) => ({ thread, group: null })));
 }
 
-/** A group heading's Pin, Settle, Snooze and Wake run the bulk thread actions on its threads. */
+/** A group heading's Pin, Settle, Shelve, Snooze and Wake run the bulk thread actions on its threads. */
 export async function runThreadGroupHeadingAction(
   heading: ThreadListGroupHeading,
   choice: Exclude<ThreadGroupHeadingAction, "snooze"> | { readonly snoozedUntil: string },
@@ -180,6 +180,8 @@ export async function runThreadGroupHeadingAction(
       return void (await Actions.unpinThreads(plan.threads));
     case "settle":
       return void (await Actions.settleThreads(plan.threads));
+    case "shelve":
+      return void (await Actions.shelveThreads(plan.threads));
     case "unsettle":
       return void (await Actions.unsettleThreads(plan.threads));
     case "unsnooze":

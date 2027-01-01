@@ -109,6 +109,7 @@ function threadDetailToShell(projection: ThreadStructure | null) {
     settledOverride: thread.settledOverride,
     settledAt: thread.settledAt,
     unsettledAt: thread.unsettledAt,
+    shelvedAt: thread.shelvedAt,
     activeOrderKey: thread.activeOrderKey,
     autoSettleDisabledAt: thread.autoSettleDisabledAt,
     pinnedAt: thread.pinnedAt,

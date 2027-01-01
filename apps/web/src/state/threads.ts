@@ -51,20 +51,20 @@ const threadCommands = createThreadEnvironmentAtoms(
   threadFamilies.snapshotAtom,
   environmentShell.commandHistoryAtom,
 );
-type Triage = "settle" | "unsettle" | "snooze" | "unsnooze" | "pin";
+type Triage = "settle" | "shelve" | "unsettle" | "snooze" | "unsnooze" | "pin";
 /** The last one sent in each thread, until its reply. */
 const pendingTriages = new Map<string, { readonly action: Triage }>();
 /** False once another press came in between: settle, un-settle or pin, settle must all be sent. */
 export const isLatestPendingTriage = (thread: ScopedThreadRef, action: Triage) =>
   pendingTriages.get(scopedThreadKey(thread))?.action === action;
 const triage = <Input extends { readonly threadId: ThreadId }, A, E>(
-  action: Triage,
+  action: Triage | ((input: Input) => Triage),
   command: AtomCommand<{ readonly environmentId: EnvironmentId; readonly input: Input }, A, E>,
 ): typeof command => ({
   ...command,
   run: (registry, target) => {
     const key = scopedThreadKey({ ...target, threadId: target.input.threadId });
-    const press = { action };
+    const press = { action: typeof action === "function" ? action(target.input) : action };
     pendingTriages.set(key, press);
     const clear = Effect.sync(() => {
       if (pendingTriages.get(key) === press) pendingTriages.delete(key);
@@ -74,7 +74,7 @@ const triage = <Input extends { readonly threadId: ThreadId }, A, E>(
 });
 export const threadEnvironment = {
   ...threadCommands,
-  settle: triage("settle", threadCommands.settle),
+  settle: triage(({ shelved }) => (shelved ? "shelve" : "settle"), threadCommands.settle),
   unsettle: triage("unsettle", threadCommands.unsettle),
   snooze: triage("snooze", threadCommands.snooze),
   unsnooze: triage("unsnooze", threadCommands.unsnooze),

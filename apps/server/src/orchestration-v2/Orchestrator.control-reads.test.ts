@@ -22,9 +22,10 @@ import {
   IsoDateTime,
   TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
-import type {
-  OrchestrationV2DomainEvent,
-  OrchestrationV2Run,
+import {
+  isShelvedThread,
+  type OrchestrationV2DomainEvent,
+  type OrchestrationV2Run,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as ThreadBlockService from "./ThreadBlockService.ts";
@@ -3216,6 +3217,55 @@ it.effect("explicit settle clears snooze atomically and stays idempotent after r
   }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect("moves a thread between Settled and Shelved as a new settlement each time", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const { threadId } = yield* completeAndSnoozeThread("shelve", 60);
+    const settle = (id: string, shelved?: boolean) =>
+      Effect.gen(function* () {
+        yield* TestClock.adjust("1 second");
+        yield* orchestrator.dispatch({
+          type: "thread.settle",
+          commandId: CommandId.make(id),
+          threadId,
+          ...(shelved === undefined ? {} : { shelved }),
+        });
+        return { at: yield* DateTime.now, shell: yield* projections.getThreadShell(threadId) };
+      });
+
+    const shelved = yield* settle("shelve", true);
+    const onShelf = {
+      settledOverride: "settled",
+      settledAt: shelved.at,
+      shelvedAt: shelved.at,
+      snoozedUntil: null,
+    } as const;
+    assert.deepInclude(shelved.shell, onShelf);
+    assert.deepInclude((yield* projections.getThreadProjection(threadId)).thread, onShelf);
+    assert.deepEqual((yield* settle("shelve-again", true)).shell, shelved.shell);
+
+    const settled = yield* settle("settle-from-shelf");
+    assert.deepInclude(settled.shell, {
+      settledOverride: "settled",
+      settledAt: settled.at,
+      shelvedAt: null,
+    });
+    const back = yield* settle("shelve-from-settled", true);
+    assert.deepInclude(back.shell, { settledAt: back.at, shelvedAt: back.at });
+
+    yield* orchestrator.dispatch({
+      type: "thread.unsettle",
+      commandId: CommandId.make("unshelve"),
+      threadId,
+      reason: "user",
+    });
+    const active = yield* projections.getThreadShell(threadId);
+    assert.equal(active?.settledOverride, "active");
+    assert.isFalse(isShelvedThread(active!));
+  }).pipe(Effect.provide(layerTest)),
+);
+
 const createBlockThread = (threadId: ThreadId) =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -3332,6 +3382,16 @@ it.effect("stores a block, then the release service clears it when the blocker s
     );
 
     yield* ThreadBlockService.releaseBlockedThreads(undefined).pipe(Effect.provide(layerRelease()));
+    assert.equal((yield* projections.getThread(waiting)).blockedOn?.threadId, blocker);
+
+    // Shelving puts the blocker aside unfinished, so the wait goes on.
+    yield* orchestrator.dispatch({
+      type: "thread.settle",
+      commandId: CommandId.make("shelve-blocker"),
+      threadId: blocker,
+      shelved: true,
+    });
+    yield* ThreadBlockService.releaseBlockedThreads(blocker).pipe(Effect.provide(layerRelease()));
     assert.equal((yield* projections.getThread(waiting)).blockedOn?.threadId, blocker);
 
     yield* orchestrator.dispatch({

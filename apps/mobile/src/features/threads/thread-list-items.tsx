@@ -40,7 +40,7 @@ import {
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind, ScopedProjectRef } from "@t3tools/contracts/environment";
 import type { ThreadIssueLink } from "@t3tools/contracts/issue";
-import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import { isShelvedThread, type ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { issueChoiceLabels } from "@t3tools/client-runtime/issue-presentation";
@@ -431,6 +431,19 @@ const CARD_MENU_ACTIONS: UnresolvedMenuAction[] = [
   },
 ];
 
+const SHELVE_MENU_ACTION: UnresolvedMenuAction = {
+  id: "shelve",
+  title: msg({ context: "verb, thread action" })`Shelve`,
+  image: "books.vertical",
+};
+
+/** Un-settle, named for the Shelved section. */
+const UNSHELVE_MENU_ACTION: UnresolvedMenuAction = {
+  id: "unsettle",
+  title: msg({ context: "verb, thread action" })`Un-shelve`,
+  image: "arrow.uturn.backward",
+};
+
 const SLIM_MENU_ACTIONS: UnresolvedMenuAction[] = [
   {
     id: "unsettle",
@@ -506,7 +519,14 @@ type ThreadListShelfHeaderProps = {
   readonly pane?: "screen" | "sidebar";
 };
 
-const TRIAGE_MENU_ACTION_IDS = new Set(["select", "settle", "snooze", "unsettle", "unsnooze"]);
+const TRIAGE_MENU_ACTION_IDS = new Set([
+  "select",
+  "settle",
+  "shelve",
+  "snooze",
+  "unsettle",
+  "unsnooze",
+]);
 
 const SHELF_COPY = {
   working: {
@@ -534,6 +554,19 @@ const SHELF_COPY = {
       )}`,
     collapse: msg("Collapses the snoozed threads."),
     expand: msg("Expands the snoozed threads."),
+  },
+  shelved: {
+    label: msg({ context: "thread list section" })`Shelved`,
+    count: ({ count }: { count: number }) =>
+      msg`${plural(
+        { count },
+        {
+          one: part`${{ count }} shelved thread`,
+          other: part`${{ count }} shelved threads`,
+        },
+      )}`,
+    collapse: msg("Collapses the shelved threads."),
+    expand: msg("Expands the shelved threads."),
   },
   settled: {
     label: msg({ context: "thread list section" })`Settled`,
@@ -601,6 +634,12 @@ export const ThreadListSnoozedShelfHeader = memo(function ThreadListSnoozedShelf
   props: ThreadListShelfHeaderProps,
 ) {
   return <ThreadListShelfHeader {...props} kind="snoozed" />;
+});
+
+export const ThreadListShelvedShelfHeader = memo(function ThreadListShelvedShelfHeader(
+  props: ThreadListShelfHeaderProps,
+) {
+  return <ThreadListShelfHeader {...props} kind="shelved" />;
 });
 
 export const ThreadListSettledShelfHeader = memo(function ThreadListSettledShelfHeader(
@@ -781,16 +820,18 @@ const GROUP_MENU_ACTION_IDS = {
   ungroup: "group:ungroup",
   pin: "group:pin",
   settle: "group:settle",
+  shelve: "group:shelve",
   wake: "group:wake",
   snooze: "group:snooze",
 } as const;
 
-/** The bulk thread actions a group heading's Pin, Settle, Snooze and Wake run. */
+/** The bulk thread actions a group heading's Pin, Settle, Shelve, Snooze and Wake run. */
 export type ThreadGroupHeadingActions = Pick<
   BulkThreadListHandlers,
   | "pinThreads"
   | "unpinThreads"
   | "settleThreads"
+  | "shelveThreads"
   | "unsettleThreads"
   | "snoozeThreads"
   | "unsnoozeThreads"
@@ -809,6 +850,8 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   readonly canPin: boolean;
   /** Every machine under the heading supports settling and lets this connection triage. */
   readonly canSettle: boolean;
+  /** The group is not shelved, and every machine under it can shelve it from this connection. */
+  readonly canShelve: boolean;
   /** Every machine under the heading supports snoozing and lets this connection triage. */
   readonly canSnooze: boolean;
   /** The snooze choices of the heading's first machine. */
@@ -840,7 +883,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   );
   const countLabel = `${heading.count}${heading.partial ? "+" : ""}`;
   const pullRequestLabel = `${heading.pullRequestCount}${heading.partial ? "+" : ""}`;
-  const settled = heading.section === "settled";
+  const settled = heading.section === "settled" || heading.section === "shelved";
   const snoozed = heading.section === "snoozed";
   const pinned = heading.section === "pinned";
   const destinations = props.newThreadDestinations;
@@ -879,6 +922,9 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
       image: settled ? "arrow.uturn.backward" : "checkmark",
       attributes: { disabled: !props.canSettle },
     },
+    ...(props.canShelve
+      ? [{ id: GROUP_MENU_ACTION_IDS.shelve, title: gt`Shelve group`, image: "books.vertical" }]
+      : []),
     snoozed
       ? {
           id: GROUP_MENU_ACTION_IDS.wake,
@@ -934,6 +980,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
     if (event === GROUP_MENU_ACTION_IDS.ungroup) ungroupThreadGroup(heading.group, m);
     if (event === GROUP_MENU_ACTION_IDS.pin && props.canPin) run("pin");
     if (event === GROUP_MENU_ACTION_IDS.settle && props.canSettle) run("settle");
+    if (event === GROUP_MENU_ACTION_IDS.shelve && props.canShelve) run("shelve");
     if (event === GROUP_MENU_ACTION_IDS.wake && props.canSnooze) run("wake");
     if (!props.canSnooze) return;
     if (event === "snooze:custom") {
@@ -1532,6 +1579,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly onRenameThread: (thread: EnvironmentThreadShell) => void;
   readonly onRegenerateThreadTitle: (thread: EnvironmentThreadShell) => void;
   readonly onSettleThread: (thread: EnvironmentThreadShell) => Promise<boolean>;
+  readonly onShelveThread: (thread: EnvironmentThreadShell) => Promise<boolean>;
   readonly onSnoozeThread: (thread: EnvironmentThreadShell, snoozedUntil: string) => void;
   readonly onUnsnoozeThread: (thread: EnvironmentThreadShell) => void;
   readonly onUnsettleThread: (thread: EnvironmentThreadShell) => void;
@@ -1541,6 +1589,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly onSetThreadAutoSettle: (thread: EnvironmentThreadShell, enabled: boolean) => void;
   readonly onSetThreadPriority: (thread: EnvironmentThreadShell, priority: number | null) => void;
   readonly settlementSupported: boolean;
+  readonly shelvingSupported: boolean;
   readonly snoozeSupported: boolean;
   readonly snoozePresets: ReadonlyArray<SnoozePresetSetting> | undefined;
   readonly pinningSupported: boolean;
@@ -1586,6 +1635,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     onRegenerateThreadTitle,
     onNewThreadOnBranch,
     onSettleThread,
+    onShelveThread,
     onSnoozeThread,
     onUnsnoozeThread,
     onUnsettleThread,
@@ -1786,6 +1836,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     [onRegenerateThreadTitle, thread],
   );
   const handleSettle = useCallback(() => onSettleThread(thread), [onSettleThread, thread]);
+  const handleShelve = useCallback(() => onShelveThread(thread), [onShelveThread, thread]);
   const [customSnoozeOpen, setCustomSnoozeOpen] = useState(false);
   // Recycling changes identity without remounting; clear local UI directly because equality may skip the render closure.
   const rowIdentity = `${thread.environmentId}:${thread.id}`;
@@ -1815,6 +1866,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const handleArchive = useCallback(() => onArchiveThread(thread), [onArchiveThread, thread]);
 
   const canUnsettle = variant === "slim";
+  const shelved = isShelvedThread(thread);
   // The gate's only time-dependent edge is the queued-turn grace window, so its
   // expiry is known without a clock: evaluate at the message's own timestamp.
   // A gate held by runtime status has no expiry, and no clock tick opens it.
@@ -2114,6 +2166,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       secondary: groupsUnderMore ? [...secondaryMetaItems, ...groupMenuItems] : secondaryMetaItems,
       handOff: handOffActions,
     };
+    const shelveItems = props.shelvingSupported && !shelved ? [localized(SHELVE_MENU_ACTION)] : [];
     const trailingWithArchive = [...copyActions, ...autoSettleMenuItems, archiveAction];
     if (snoozedRow) {
       return layoutThreadListRowMenuActions(
@@ -2125,7 +2178,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               settledOverride: thread.settledOverride,
               settlementSupported: props.settlementSupported,
             })
-              ? [localized(CARD_MENU_ACTIONS[0]!)]
+              ? [localized(CARD_MENU_ACTIONS[0]!), ...shelveItems]
               : []),
             ...quickTail,
           ],
@@ -2152,7 +2205,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       return layoutThreadListRowMenuActions(
         {
           ...shared,
-          direct: [localized(SLIM_MENU_ACTIONS[0]!), ...pinMenuItems, ...quickTail],
+          direct: [
+            ...(shelved
+              ? [localized(UNSHELVE_MENU_ACTION), localized(CARD_MENU_ACTIONS[0]!)]
+              : [localized(SLIM_MENU_ACTIONS[0]!), ...shelveItems]),
+            ...pinMenuItems,
+            ...quickTail,
+          ],
           organize: [
             ...organizeBase,
             ...reorderMenuItems.filter(
@@ -2170,6 +2229,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         ...shared,
         direct: [
           localized(CARD_MENU_ACTIONS[0]!),
+          ...shelveItems,
           ...(swipeActions.secondary === "snooze"
             ? [
                 {
@@ -2201,6 +2261,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     canUnsettle,
     pinMenuItems,
     props.settlementSupported,
+    props.shelvingSupported,
+    shelved,
     reorderMenuItems,
     secondaryMetaItems,
     snoozePresetActions,
@@ -2228,6 +2290,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         joinThreadGroup(thread, id, m);
       }
       if (nativeEvent.event === "settle") handleSettle();
+      if (nativeEvent.event === "shelve") handleShelve();
       if (nativeEvent.event === "unsettle") handleUnsettle();
       if (nativeEvent.event === "unsnooze") handleUnsnooze();
       if (nativeEvent.event === "pin") handlePin();
@@ -2328,6 +2391,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       handleMoveUp,
       handlePin,
       handleSettle,
+      handleShelve,
       handleSnooze,
       handleSetAutoSettle,
       handleSetPriority,
@@ -2360,9 +2424,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     }
     return swipeActions.primary === "unsettle"
       ? {
-          accessibilityLabel: gt`Un-settle ${{ title: thread.title }}`,
+          accessibilityLabel: shelved
+            ? gt`Un-shelve ${{ title: thread.title }}`
+            : gt`Un-settle ${{ title: thread.title }}`,
           icon: "arrow.uturn.backward" as const,
-          label: gt({ context: "verb, thread action" })`Un-settle`,
+          label: shelved
+            ? gt({ context: "verb, thread action" })`Un-shelve`
+            : gt({ context: "verb, thread action" })`Un-settle`,
           onPress: handleUnsettle,
         }
       : {
@@ -2377,6 +2445,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     handleSettle,
     handleUnsettle,
     handleUnsnooze,
+    shelved,
     swipeActions.primary,
     thread.title,
   ]);

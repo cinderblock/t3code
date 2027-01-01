@@ -22,6 +22,14 @@ const SHORT_SUMMARY = {
         other: part`Settled ${{ count }},`,
       },
     )}`,
+  Shelved: ({ count }: { count: number }) =>
+    msg`${plural(
+      { count },
+      {
+        "=1": "Shelved,",
+        other: part`Shelved ${{ count }},`,
+      },
+    )}`,
   Snoozed: ({ count }: { count: number }) =>
     msg`${plural(
       { count },

@@ -1559,6 +1559,13 @@ describe("thread multi-select state and bulk action planning", () => {
         updatedAt: NOW,
       },
     });
+    const shelved = makeThread({
+      id: ThreadId.make("shelved"),
+      title: "Shelved",
+      settledOverride: "settled",
+      settledAt: "2026-06-01T23:59:00.000Z",
+      shelvedAt: "2026-06-01T23:59:00.000Z",
+    });
     const queued = makeThread({
       id: ThreadId.make("queued"),
       title: "Queued",
@@ -1588,6 +1595,7 @@ describe("thread multi-select state and bulk action planning", () => {
         threads,
         now: NOW,
         settlementEnvironmentIds: supported,
+        shelvingEnvironmentIds: new Set([environmentId, readOnlyEnv]),
         snoozeEnvironmentIds: supported,
         pinningEnvironmentIds: supported,
         titleRegenerationEnvironmentIds: supported,
@@ -1599,6 +1607,12 @@ describe("thread multi-select state and bulk action planning", () => {
     const allSettled = plan([settled]);
     expect(allSettled.primaryAction).toBe("unsettle");
     expect(allSettled.secondaryAction).toBe("snooze");
+
+    // A shelved thread can also settle, but the way back stays its main action.
+    const allShelved = plan([shelved]);
+    expect(allShelved.primaryAction).toBe("unsettle");
+    expect(allShelved.settle).toEqual([shelved]);
+    expect(allShelved.shelve).toEqual([]);
 
     const allSnoozed = plan([snoozed]);
     expect(allSnoozed.primaryAction).toBe("settle");
@@ -1633,6 +1647,12 @@ describe("thread multi-select state and bulk action planning", () => {
       "triage-only",
     ]);
     expect(mixed.unsettle.map((thread) => thread.id)).toEqual(["settled"]);
+    expect(mixed.shelve.map((thread) => thread.id)).toEqual([
+      "active",
+      "settled",
+      "snoozed",
+      "pinned-working",
+    ]);
     expect(mixed.snooze.map((thread) => thread.id)).toEqual([
       "active",
       "settled",

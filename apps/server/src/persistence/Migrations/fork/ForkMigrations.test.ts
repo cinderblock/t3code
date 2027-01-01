@@ -26,6 +26,7 @@ const FORK_MIGRATION_LIST: ReadonlyArray<readonly [number, string]> = [
   [11, "ActivityIntervals"],
   [12, "QueuedMessageHold"],
   [13, "ModelMigrations"],
+  [14, "ShelvedThreadIndexes"],
 ];
 
 const tableNames = Effect.gen(function* () {

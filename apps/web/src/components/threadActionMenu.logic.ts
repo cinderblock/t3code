@@ -24,6 +24,7 @@ export type ThreadActionMenuId =
   | "priority:low"
   | "settle"
   | "unsettle"
+  | "shelve"
   | "auto-settle"
   | "auto-settle:enabled"
   | "auto-settle:disabled"
@@ -138,7 +139,9 @@ export interface ThreadActionMenuState {
   readonly branch: string | null;
   readonly isPinned: boolean;
   readonly priority: number | null;
+  /** Also true while shelved. */
   readonly isSettled: boolean;
+  readonly isShelved: boolean;
   readonly autoSettleEnabled: boolean;
   readonly isSnoozed: boolean;
   readonly canSnoozeNow: boolean;
@@ -156,6 +159,7 @@ export interface ThreadActionMenuState {
   readonly canToggleUnread?: boolean;
   readonly supports: {
     readonly settlement: boolean;
+    readonly shelving: boolean;
     readonly autoSettleOptOut: boolean;
     readonly snooze: boolean;
     readonly blocking: boolean;
@@ -232,6 +236,7 @@ export function isThreadTriageAction(action: string): boolean {
   return (
     action === "settle" ||
     action === "unsettle" ||
+    action === "shelve" ||
     action === "snooze" ||
     action === "unsnooze" ||
     action.startsWith("snooze:")
@@ -289,6 +294,7 @@ export const THREAD_ACTION_SHORTCUTS: Partial<Record<ThreadActionMenuId, Keybind
   popout: "thread.popout",
   settle: "thread.settle",
   unsettle: "thread.settle",
+  shelve: "thread.shelve",
   pin: "thread.pin",
   unpin: "thread.pin",
   "regenerate-title": "thread.regenerateTitle",
@@ -541,15 +547,32 @@ export function buildSidebarThreadMenuItems(
       : []),
     ...(state.supports.settlement
       ? [
-          state.isSettled
-            ? {
-                id: "unsettle" as const,
-                label: resolve(msg({ context: "verb, un-settle the thread" })`Un-settle`),
-              }
-            : {
-                id: "settle" as const,
-                label: resolve(msg({ context: "verb, settle the thread" })`Settle`),
-              },
+          ...(state.isSettled
+            ? [
+                {
+                  id: "unsettle" as const,
+                  label: state.isShelved
+                    ? resolve(msg({ context: "verb, un-shelve the thread" })`Un-shelve`)
+                    : resolve(msg({ context: "verb, un-settle the thread" })`Un-settle`),
+                },
+              ]
+            : []),
+          ...(!state.isSettled || state.isShelved
+            ? [
+                {
+                  id: "settle" as const,
+                  label: resolve(msg({ context: "verb, settle the thread" })`Settle`),
+                },
+              ]
+            : []),
+          ...(state.supports.shelving && !state.isShelved
+            ? [
+                {
+                  id: "shelve" as const,
+                  label: resolve(msg({ context: "verb, shelve the thread" })`Shelve`),
+                },
+              ]
+            : []),
         ]
       : []),
     ...withoutIcons(blockingMenuItems(state, resolve)),
@@ -733,13 +756,35 @@ export function buildThreadActionMenuItems(
     ...priorityMenuItems(state, resolve),
     ...(state.supports.settlement
       ? [
-          state.isSettled
-            ? {
-                id: "unsettle" as const,
-                label: resolve(msg("Un-settle thread")),
-                icon: "circle-check",
-              }
-            : { id: "settle" as const, label: resolve(msg("Settle thread")), icon: "circle-check" },
+          ...(state.isSettled
+            ? [
+                {
+                  id: "unsettle" as const,
+                  label: state.isShelved
+                    ? resolve(msg("Un-shelve thread"))
+                    : resolve(msg("Un-settle thread")),
+                  icon: state.isShelved ? "library" : "circle-check",
+                },
+              ]
+            : []),
+          ...(!state.isSettled || state.isShelved
+            ? [
+                {
+                  id: "settle" as const,
+                  label: resolve(msg("Settle thread")),
+                  icon: "circle-check",
+                },
+              ]
+            : []),
+          ...(state.supports.shelving && !state.isShelved
+            ? [
+                {
+                  id: "shelve" as const,
+                  label: resolve(msg("Shelve thread")),
+                  icon: "library",
+                },
+              ]
+            : []),
         ]
       : []),
     ...(state.supports.snooze

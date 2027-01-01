@@ -309,6 +309,7 @@ const Preferences = Schema.Struct({
   threadListToggledGroups: Schema.Array(Schema.String),
   threadListSnoozedShelfExpanded: Schema.Boolean,
   threadListSettledShelfExpanded: Schema.Boolean,
+  threadListShelvedShelfExpanded: Schema.Boolean,
   /** Accounts that chose "Don't show this again" on the post-sign-in T3 Connect sheet. */
   connectOnboardingOptOutAccounts: Schema.Array(Schema.String),
   /** The chosen question kind filter on the Workflows Needs-you tab. */
@@ -387,6 +388,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   threadListToggledGroups: [],
   threadListSnoozedShelfExpanded: false,
   threadListSettledShelfExpanded: false,
+  // Unlike the other shelves: a shelved thread is one to come back to.
+  threadListShelvedShelfExpanded: true,
   connectOnboardingOptOutAccounts: [],
   workflowQuestionKind: null,
   hostPressureDismissals: [],
@@ -621,6 +624,10 @@ export function decodePreferences(raw: string | undefined): Preferences {
     threadListSnoozedShelfExpanded: boolOr(
       record.threadListSnoozedShelfExpanded,
       DEFAULT_PREFERENCES.threadListSnoozedShelfExpanded,
+    ),
+    threadListShelvedShelfExpanded: boolOr(
+      record.threadListShelvedShelfExpanded,
+      DEFAULT_PREFERENCES.threadListShelvedShelfExpanded,
     ),
     threadListSettledShelfExpanded: boolOr(
       record.threadListSettledShelfExpanded,

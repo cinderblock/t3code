@@ -24,6 +24,30 @@ function shell(
 }
 
 describe("partitionThreadList", () => {
+  it("lists shelved threads apart from settled ones, latest first", () => {
+    const at = (day: number) => `2026-04-0${day}T09:00:00.000Z`;
+    const settled = (id: string, day: number, shelvedAt: string | null) => ({
+      ...shell(id, null),
+      settledOverride: "settled" as const,
+      settledAt: at(day),
+      shelvedAt,
+    });
+    const partition = partitionThreadList({
+      threads: [
+        settled("shelved-old", 1, at(1)),
+        settled("done", 2, null),
+        settled("shelved-new", 3, at(3)),
+        // Un-settling leaves the mark behind; it counts only while settled.
+        { ...settled("reopened", 4, at(4)), settledOverride: "active" as const, settledAt: null },
+      ],
+      now: "2026-04-10T12:00:00.000Z",
+    });
+    const ids = (threads: readonly EnvironmentThreadShell[]) => threads.map((thread) => thread.id);
+    expect(ids(partition.shelvedThreads)).toEqual(["shelved-new", "shelved-old"]);
+    expect(ids(partition.settledThreads)).toEqual(["done"]);
+    expect(ids(partition.activeThreads)).toEqual(["reopened"]);
+  });
+
   it("orders snoozed threads by wake time, missing or invalid wakes first, undated ties in input order", () => {
     const partition = partitionThreadList({
       threads: [

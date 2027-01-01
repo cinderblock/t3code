@@ -1,6 +1,7 @@
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
-type SettleAndAdvance = (threadRef: ScopedThreadRef) => void;
+type SettleOptions = { readonly shelved?: boolean };
+type SettleAndAdvance = (threadRef: ScopedThreadRef, options?: SettleOptions) => void;
 
 let registeredSettleAndAdvance: SettleAndAdvance | null = null;
 
@@ -12,9 +13,9 @@ export function registerSettleAndAdvance(handler: SettleAndAdvance): () => void 
 }
 
 /** False means no sidebar is mounted; settle in place. */
-export function settleAndAdvance(threadRef: ScopedThreadRef): boolean {
+export function settleAndAdvance(threadRef: ScopedThreadRef, options?: SettleOptions): boolean {
   if (!registeredSettleAndAdvance) return false;
-  registeredSettleAndAdvance(threadRef);
+  registeredSettleAndAdvance(threadRef, options);
   return true;
 }
 

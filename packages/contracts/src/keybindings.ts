@@ -49,6 +49,7 @@ const THREAD_KEYBINDING_COMMANDS = [
   "thread.toggleRead",
   "thread.settle",
   "thread.settleAndNext",
+  "thread.shelve",
   "thread.pin",
   "thread.priority.raise",
   "thread.priority.lower",

@@ -24,6 +24,7 @@ import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ContextMenuSource } from "@t3tools/contracts/ipc";
+import { isShelvedThread } from "@t3tools/contracts/orchestrationV2";
 import { useRouter } from "@tanstack/react-router";
 import { type M, useMessages, msg } from "gt-react";
 
@@ -54,6 +55,7 @@ import {
   readEnvironmentServerConfigLoaded,
   readEnvironmentSupportsAutoSettleOptOut,
   readEnvironmentSupportsPriority,
+  readEnvironmentSupportsShelving,
   readEnvironmentSupportsBlocking,
   readProjects,
   readThreadShell,
@@ -172,6 +174,7 @@ export function useThreadActionMenu(input: {
     const configLoaded = readEnvironmentServerConfigLoaded(threadRef.environmentId);
     const supports = {
       settlement: configLoaded,
+      shelving: readEnvironmentSupportsShelving(threadRef.environmentId),
       autoSettleOptOut: readEnvironmentSupportsAutoSettleOptOut(threadRef.environmentId),
       snooze: configLoaded,
       blocking: readEnvironmentSupportsBlocking(threadRef.environmentId),
@@ -213,6 +216,7 @@ export function useThreadActionMenu(input: {
         isPinned: thread.pinnedAt != null,
         priority: thread.priority,
         isSettled: supports.settlement && thread.settledOverride === "settled",
+        isShelved: isShelvedThread(thread),
         autoSettleEnabled: thread.autoSettleDisabledAt == null,
         isSnoozed: supports.snooze && effectiveSnoozed(thread, { now: now.toISOString() }),
         canSnoozeNow: canSnooze(thread, { now: now.toISOString() }),
@@ -331,6 +335,12 @@ export function useThreadActionMenu(input: {
         case "settle":
           if (settleAndAdvance(threadRef)) return;
           await reportFailure(m(msg("Failed to settle thread")), () => settleThread(threadRef));
+          return;
+        case "shelve":
+          if (settleAndAdvance(threadRef, { shelved: true })) return;
+          await reportFailure(m(msg("Failed to shelve thread")), () =>
+            settleThread(threadRef, { shelved: true }),
+          );
           return;
         case "unsettle":
           await reportFailure(m(msg("Failed to un-settle thread")), () =>

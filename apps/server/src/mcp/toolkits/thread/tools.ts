@@ -57,7 +57,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const ThreadOrganizeTool = Tool.make("t3_thread_organize", {
   description:
-    "Pin, snooze, block, settle, archive, prioritize, or mark a thread unread. Omit `threadId` for this thread, `snoozedUntil` to never wake. `block` parks a thread that can't go on until another thread is done, and needs `blockerThreadId` and `until`, plus `blockerEnvironmentId` when that thread is on a linked machine; when that happens, or the other thread fails or is archived, the thread returns to the user's inbox and its agent gets a message to continue. Set `continueWhenDone` false to leave out that message. `set_priority` takes `priority`: 1 high, -1 low, 0 or null normal; higher sorts first in the user's inbox. `label` and `unlabel` add or remove one `label` on the thread, such as `personal`; a thread's own labels replace its project's labels when the user focuses the sidebar on one. This thread settles or archives at turn end; a failed turn or queued message cancels it.",
+    "Pin, snooze, block, settle, shelve, archive, prioritize, or mark a thread unread. Omit `threadId` for this thread, `snoozedUntil` to never wake. `shelve` is `settle` for unfinished work the user will probably return to; `unsettle` undoes either. `block` parks a thread that can't go on until another thread is done, and needs `blockerThreadId` and `until`, plus `blockerEnvironmentId` when that thread is on a linked machine; when that happens, or the other thread fails or is archived, the thread returns to the user's inbox and its agent gets a message to continue. Set `continueWhenDone` false to leave out that message. `set_priority` takes `priority`: 1 high, -1 low, 0 or null normal; higher sorts first in the user's inbox. `label` and `unlabel` add or remove one `label` on the thread, such as `personal`; a thread's own labels replace its project's labels when the user focuses the sidebar on one. This thread settles, shelves, or archives at turn end; a failed turn or queued message cancels it.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),
@@ -68,6 +68,7 @@ const ThreadOrganizeTool = Tool.make("t3_thread_organize", {
       "unsnooze",
       "settle",
       "unsettle",
+      "shelve",
       "archive",
       "unarchive",
       "mark_unread",

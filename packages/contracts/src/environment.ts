@@ -165,6 +165,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   threadPriority: Schema.optionalKey(Schema.Boolean),
   /** Fork: a launch takes `priority` and `tags`. Older servers silently drop them. */
   threadLaunchOrganize: Schema.optionalKey(Schema.Boolean),
+  /** Fork: `thread.settle` takes `shelved`. Older servers drop it and settle the thread. */
+  threadShelving: Schema.optionalKey(Schema.Boolean),
   threadBlocking: Schema.optionalKey(Schema.Boolean),
   /** Fork: a released block tells the agent to continue. Older servers drop `continueWhenDone`. */
   threadBlockContinue: Schema.optionalKey(Schema.Boolean),

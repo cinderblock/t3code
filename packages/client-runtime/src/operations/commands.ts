@@ -124,7 +124,10 @@ export interface DeleteThreadInput extends ThreadCommandInput {
 }
 export type ArchiveThreadInput = ThreadCommandInput;
 export type UnarchiveThreadInput = ThreadCommandInput;
-export type SettleThreadInput = ThreadCommandInput;
+export interface SettleThreadInput extends ThreadCommandInput {
+  /** Lists the thread under Shelved. Send only to servers with the `threadShelving` capability. */
+  readonly shelved?: boolean;
+}
 
 export interface UnsettleThreadInput extends ThreadCommandInput {
   readonly reason: "user";
@@ -667,7 +670,7 @@ export const deleteProject = Effect.fn("EnvironmentCommands.deleteProject")(func
 });
 
 function simpleThreadCommand(
-  type: "thread.archive" | "thread.unarchive" | "thread.settle" | "thread.pin" | "thread.unpin",
+  type: "thread.archive" | "thread.unarchive" | "thread.pin" | "thread.unpin",
   input: ThreadCommandInput,
 ) {
   return allocateCommandId(input).pipe(
@@ -787,9 +790,12 @@ function localizeSettleThreadError<E>(error: E): E {
 export const settleThread = Effect.fn("EnvironmentCommands.settleThread")(function* (
   input: SettleThreadInput,
 ) {
-  return yield* simpleThreadCommand("thread.settle", input).pipe(
-    Effect.mapError(localizeSettleThreadError),
-  );
+  return yield* dispatch({
+    type: "thread.settle",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    ...(input.shelved === true ? { shelved: true } : {}),
+  }).pipe(Effect.mapError(localizeSettleThreadError));
 });
 
 export const pinThread = Effect.fn("EnvironmentCommands.pinThread")(function* (

@@ -513,6 +513,8 @@ export const OrchestratorMcpThreadListItem = Schema.Struct({
   openPullRequestCount: Schema.optional(NonNegativeInt),
   settled: Schema.Boolean,
   settledAt: Schema.NullOr(IsoDateTime),
+  /** Settled for now, but likely to be picked up again. Missing on older servers. */
+  shelved: Schema.optional(Schema.Boolean),
   snoozed: Schema.Boolean,
   snoozedUntil: Schema.NullOr(IsoDateTime),
   /** Higher sorts first in the user's inbox; null is normal. Missing on older servers. */
@@ -636,6 +638,8 @@ export const OrchestratorMcpThreadDetail = Schema.Struct({
   archived: Schema.Boolean,
   settled: Schema.Boolean,
   settledAt: Schema.NullOr(IsoDateTime),
+  /** Settled for now, but likely to be picked up again. Missing on older servers. */
+  shelved: Schema.optional(Schema.Boolean),
   snoozed: Schema.Boolean,
   snoozedUntil: Schema.NullOr(IsoDateTime),
   /** Higher sorts first in the user's inbox; null is normal. Missing on older servers. */

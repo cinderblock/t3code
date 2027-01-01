@@ -36,6 +36,7 @@ import {
   ChevronDownIcon,
   CircleCheckIcon,
   EllipsisIcon,
+  LibraryIcon,
   PencilIcon,
   PinIcon,
   PinOffIcon,
@@ -255,6 +256,8 @@ export function SidebarThreadGroup(props: {
   contextDrag: boolean;
   onToggle: () => void;
   onSettle: () => void;
+  /** Left out when the group is already shelved, or a machine cannot shelve. */
+  onShelve: (() => void) | undefined;
   timestampFormat: TimestampFormat;
   onSnooze: (choice: Pick<SnoozePreset, "snoozedUntil">) => void;
   onWake: () => void;
@@ -265,7 +268,7 @@ export function SidebarThreadGroup(props: {
 }) {
   const gt = useGT();
   const { group, active, collapsed, members, id, section } = props.outline;
-  const settled = section === "settled";
+  const settled = section === "settled" || section === "shelved";
   const snoozed = section === "snoozed";
   const m = useMessages();
   const [presets, setPresets] = useState<readonly SnoozePreset[]>([]);
@@ -532,6 +535,12 @@ export function SidebarThreadGroup(props: {
             {settled ? <Undo2Icon /> : <CircleCheckIcon />}
             {settled ? <T>Reopen group</T> : <T>Settle group</T>}
           </MenuItem>
+          {props.onShelve ? (
+            <MenuItem disabled={!props.canSettle} onClick={props.onShelve}>
+              <LibraryIcon />
+              <T>Shelve group</T>
+            </MenuItem>
+          ) : null}
           {snoozed ? (
             <MenuItem disabled={!props.canSettle} onClick={props.onWake}>
               <AlarmClockOffIcon />

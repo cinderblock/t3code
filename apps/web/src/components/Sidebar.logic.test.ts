@@ -721,6 +721,34 @@ describe("Working shelf (beta)", () => {
       expect(resolveSidebarDropVerb("active", "scheduled")).toBeNull();
     });
 
+    it("shelves, settles, and un-shelves by dropping between the two shelves", () => {
+      const shelves: readonly SidebarListItem[] = [
+        ...items.slice(0, -2),
+        marker("shelved-header"),
+        row("v1", "shelved"),
+        marker("settled-header"),
+        row("s1", "settled"),
+      ];
+      const drop = (activeKey: string, activeSection: SidebarSection, overKey: string) =>
+        planSidebarThreadDrop({
+          activeKey,
+          activeSection,
+          target: resolveSidebarDropTarget(shelves, activeKey, overKey)!,
+          pinnedOrder: ["p1"],
+          pinnedKeysById: new Map([["p1", "m"]]),
+          activeOrder: ["a1", "a2"],
+          activeKeysById: new Map([
+            ["a1", "f"],
+            ["a2", "t"],
+          ]),
+          reorderableKeys: new Set(["a1", "a2", "v1"]),
+        });
+      expect(drop("a1", "active", "v1")).toEqual({ kind: "settle", shelved: true });
+      expect(drop("s1", "settled", "v1")).toEqual({ kind: "settle", shelved: true });
+      expect(drop("v1", "shelved", "s1")).toEqual({ kind: "settle", shelved: false });
+      expect(drop("v1", "shelved", "a2")).toMatchObject({ kind: "move-active", unsettle: true });
+    });
+
     it("never drops into the Working shelf, and keeps it out of the inbox order", () => {
       expect(resolveSidebarDropTarget(items, "a1", "w1")).toBeNull();
       expect(resolveSidebarDropTarget(items, "p1", "a2")).toMatchObject({

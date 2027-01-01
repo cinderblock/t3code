@@ -614,9 +614,18 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       const { threads, projection, caller } = yield* readThread(input.threadId);
       const common = { commandId: yield* newCommandId(), threadId: projection.thread.id };
       const byOwnAgent = caller?.id === projection.thread.id;
-      if (input.action === "settle" || (input.action === "archive" && byOwnAgent)) {
+      if (
+        input.action === "settle" ||
+        input.action === "shelve" ||
+        (input.action === "archive" && byOwnAgent)
+      ) {
         return yield* threads
-          .closeThread({ ...common, action: input.action, byOwnAgent })
+          .closeThread({
+            ...common,
+            action: input.action === "archive" ? "archive" : "settle",
+            shelved: input.action === "shelve",
+            byOwnAgent,
+          })
           .pipe(Effect.mapError(dispatchFailure));
       }
       let command: OrchestrationV2Command;

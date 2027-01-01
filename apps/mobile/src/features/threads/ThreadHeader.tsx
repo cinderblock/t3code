@@ -127,16 +127,30 @@ export function ThreadHeader(props: {
         ? { title: gt`Wake thread`, icon: "clock" }
         : id === "unsettleThread"
           ? {
-              title: gt({ context: "verb, thread action" })`Un-settle`,
+              title: menu.shelved
+                ? gt({ context: "verb, thread action" })`Un-shelve`
+                : gt({ context: "verb, thread action" })`Un-settle`,
               icon: "arrow.uturn.backward",
             }
           : settle;
     titleMenu.push({ id, ...action, onPress: () => void triage[id](thread) });
-    if (menu.settleSnoozed) {
+    if (menu.settleSnoozed || (menu.shelved && id === "unsettleThread")) {
       titleMenu.push({
         id: "settleThread",
         ...settle,
         onPress: () => void triage.settleThread(thread),
+      });
+    }
+    if (
+      serverConfig.environment.capabilities.threadShelving === true &&
+      !menu.shelved &&
+      (id !== "unsnoozeThread" || menu.settleSnoozed)
+    ) {
+      titleMenu.push({
+        id: "shelveThread",
+        title: gt({ context: "verb, thread action" })`Shelve`,
+        icon: "books.vertical",
+        onPress: () => void triage.shelveThread(thread),
       });
     }
   }

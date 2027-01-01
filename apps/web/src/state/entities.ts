@@ -155,7 +155,7 @@ const projectOrganizationEnvironmentIdsAtom = Atom.make((get) => {
 }).pipe(Atom.withLabel("web-project-organization-environment-ids"));
 
 const environmentIdsWithCapabilityAtom = Atom.family(
-  (capability: "threadBlocking" | "threadPriority") =>
+  (capability: "threadBlocking" | "threadPriority" | "threadShelving") =>
     Atom.make((get) => {
       const next = new Set<EnvironmentId>();
       for (const [environmentId, config] of get(environmentPresentations.serverConfigsAtom)) {
@@ -168,7 +168,7 @@ const environmentIdsWithCapabilityAtom = Atom.family(
 
 /** Enabled environments whose server supports the feature; skips unrelated config pushes. */
 export function useEnvironmentIdsWithCapability(
-  capability: "threadBlocking" | "threadPriority",
+  capability: "threadBlocking" | "threadPriority" | "threadShelving",
 ): ReadonlySet<EnvironmentId> {
   return useAtomValue(environmentIdsWithCapabilityAtom(capability));
 }
@@ -643,6 +643,13 @@ export function readEnvironmentSupportsPriority(environmentId: EnvironmentId): b
   return (
     appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId)?.environment.capabilities
       .threadPriority === true
+  );
+}
+
+export function readEnvironmentSupportsShelving(environmentId: EnvironmentId): boolean {
+  return (
+    appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId)?.environment.capabilities
+      .threadShelving === true
   );
 }
 

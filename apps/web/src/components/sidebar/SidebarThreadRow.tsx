@@ -53,6 +53,7 @@ import {
   FolderGit2Icon,
   GitBranchIcon,
   HourglassIcon,
+  LibraryIcon,
   PinIcon,
   PinOffIcon,
   SquarePenIcon,
@@ -751,6 +752,18 @@ const dropVerbBadge: Record<SidebarDropVerb, ReactNode> = {
       <T>Un-settle</T>
     </>
   ),
+  shelve: (
+    <>
+      <LibraryIcon aria-hidden className="size-3" />
+      <T>Shelve</T>
+    </>
+  ),
+  unshelve: (
+    <>
+      <Undo2Icon aria-hidden className="size-3" />
+      <T>Un-shelve</T>
+    </>
+  ),
   wake: (
     <>
       <AlarmClockOffIcon aria-hidden className="size-3" />
@@ -1437,6 +1450,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const rowSurfaceClassName = cn(
     "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     variantAction === "unsettle" &&
+      props.section !== "shelved" &&
       !props.isActive &&
       "[&:not(:hover):not(:focus-within)_*:not(.live-activity-focus_*)]:text-secondary-label",
     props.isActive
@@ -1713,6 +1727,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         "size-4 shrink-0",
         variant === "outline" &&
           variantAction === "unsettle" &&
+          props.section !== "shelved" &&
           `transition-opacity ${DIMMED_PROJECT_ICON_CLASS_NAME}`,
       )}
     />
@@ -2256,7 +2271,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     render={
                       <button
                         type="button"
-                        aria-label={gt`Un-settle thread`}
+                        aria-label={
+                          props.section === "shelved" ? gt`Un-shelve thread` : gt`Un-settle thread`
+                        }
                         onClick={handleUnsettleClick}
                         onPointerDown={handleActionPointerDown}
                         className={cn(
@@ -2266,9 +2283,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       />
                     }
                     label={
-                      <>
+                      props.section === "shelved" ? (
+                        <T>Un-shelve thread</T>
+                      ) : (
                         <T>Un-settle thread</T>
-                      </>
+                      )
                     }
                   >
                     <Undo2Icon className="mb-px size-3.5" />

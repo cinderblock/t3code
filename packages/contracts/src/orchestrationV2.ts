@@ -707,6 +707,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
   unsettledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
+  /** When it was shelved. Only counts while settled: see `isShelvedThread`. */
+  shelvedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   snoozedUntil: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   snoozedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   lastSnoozeWakeAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
@@ -2987,6 +2989,8 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   settledOverride: Schema.NullOr(Schema.Literals(["settled", "active"])),
   settledAt: Schema.NullOr(Schema.DateTimeUtc),
   unsettledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
+  /** When it was shelved. Only counts while settled: see `isShelvedThread`. */
+  shelvedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   snoozedUntil: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   snoozedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   limitRecovery: Schema.optional(Schema.NullOr(OrchestrationV2LimitRecovery)),
@@ -3093,6 +3097,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   settledOverride: Schema.optionalKey(OrchestrationV2ThreadShell.fields.settledOverride),
   settledAt: Schema.optionalKey(OrchestrationV2ThreadShell.fields.settledAt),
   unsettledAt: OrchestrationV2ThreadShell.fields.unsettledAt,
+  shelvedAt: OrchestrationV2ThreadShell.fields.shelvedAt,
   snoozedUntil: OrchestrationV2ThreadShell.fields.snoozedUntil,
   snoozedAt: OrchestrationV2ThreadShell.fields.snoozedAt,
   limitRecovery: OrchestrationV2ThreadShell.fields.limitRecovery,
@@ -3143,14 +3148,26 @@ export function isLiveSubagentShell(
 }
 
 /**
+ * Settled, but likely to be picked up again. Only `thread.settle` writes `shelvedAt`, so a thread
+ * that left the shelf another way keeps a stale one, which counts for nothing until it is settled.
+ */
+export function isShelvedThread(thread: {
+  readonly settledOverride: OrchestrationV2ThreadShell["settledOverride"];
+  readonly shelvedAt?: unknown;
+}): boolean {
+  return thread.settledOverride === "settled" && thread.shelvedAt != null;
+}
+
+/**
  * A settled top-level thread settled before `beforeMs`. Shells that omit older settled threads
  * count every such thread, so the server and clients share this one rule. A task delegated from a
- * linked environment never is: only the client knows whether it lists it under its parent.
+ * linked environment never is: only the client knows whether it lists it under its parent. Nor is a
+ * shelved thread, which stays listed however long ago it was shelved.
  */
 export function isOlderSettledThreadShell(
   thread: Pick<
     OrchestrationV2ThreadShell,
-    "lineage" | "delegatedFrom" | "settledOverride" | "settledAt"
+    "lineage" | "delegatedFrom" | "settledOverride" | "settledAt" | "shelvedAt"
   >,
   beforeMs: number,
 ): boolean {
@@ -3158,6 +3175,7 @@ export function isOlderSettledThreadShell(
     isListedThreadLineage(thread.lineage) &&
     thread.delegatedFrom == null &&
     thread.settledOverride === "settled" &&
+    !isShelvedThread(thread) &&
     thread.settledAt !== null &&
     DateTime.toEpochMillis(thread.settledAt) < beforeMs
   );
@@ -3166,17 +3184,18 @@ export function isOlderSettledThreadShell(
 /**
  * Whether a block has run its course. `blocker` is null once the thread is gone. A blocker that is
  * itself blocked hasn't finished, and a stop only counts for `settled` if it ended after the block,
- * so a thread can wait on one that failed earlier and is being fixed.
+ * so a thread can wait on one that failed earlier and is being fixed. Shelving a blocker puts it
+ * aside unfinished, so it does not count as settling it.
  */
 export function threadBlockReleased(
   block: Pick<OrchestrationV2ThreadBlock, "until" | "blockedAt">,
   blocker: Pick<
     OrchestrationV2ThreadShell,
-    "archivedAt" | "settledOverride" | "status" | "latestRunCompletedAt" | "blockedOn"
+    "archivedAt" | "settledOverride" | "shelvedAt" | "status" | "latestRunCompletedAt" | "blockedOn"
   > | null,
 ): boolean {
   if (blocker === null || blocker.archivedAt !== null) return true;
-  if (blocker.settledOverride === "settled") return true;
+  if (blocker.settledOverride === "settled" && !isShelvedThread(blocker)) return true;
   switch (blocker.status) {
     case "idle":
     case "completed":
@@ -3367,6 +3386,7 @@ export const OrchestrationV2AppThreadJson = OrchestrationV2AppThread.mapFields((
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
   unsettledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
+  shelvedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   snoozedUntil: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   snoozedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   lastSnoozeWakeAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
@@ -3599,6 +3619,7 @@ export const OrchestrationV2ThreadShellJson = OrchestrationV2ThreadShell.mapFiel
   archivedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
   settledAt: Schema.NullOr(Schema.DateTimeUtcFromString),
   unsettledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
+  shelvedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   snoozedUntil: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   snoozedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   pinnedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
@@ -3914,6 +3935,8 @@ export const OrchestrationV2Command = Schema.Union([
     threadId: ThreadId,
     expectedLatestRunId: Schema.optional(RunId),
     settledAt: Schema.optional(Schema.DateTimeUtc),
+    /** Lists it under Shelved: put aside, but likely to be picked up again. */
+    shelved: Schema.optional(Schema.Boolean),
   }),
   /** Rejects changes since snapshotAt to preserve user actions. */
   Schema.Struct({

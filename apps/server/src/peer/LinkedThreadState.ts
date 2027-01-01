@@ -86,7 +86,8 @@ function awaitedThreadFromRead(read: OrchestratorMcpThreadReadResult): AwaitedTh
   return {
     title: thread.title,
     archivedAt: thread.archived ? DateTime.makeUnsafe(thread.updatedAt) : null,
-    settledOverride: thread.settled ? "settled" : null,
+    // Shelved puts a thread aside unfinished, so a wait on it goes on.
+    settledOverride: thread.settled && thread.shelved !== true ? "settled" : null,
     status: thread.status,
     latestRunCompletedAt:
       latestRun?.completedAt == null ? null : DateTime.makeUnsafe(latestRun.completedAt),

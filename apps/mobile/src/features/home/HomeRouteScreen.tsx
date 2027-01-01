@@ -130,6 +130,7 @@ export function HomeRouteScreen() {
     archiveThread,
     confirmDeleteThread,
     settleThread,
+    shelveThread,
     snoozeThread,
     unsnoozeThread,
     pinThread,
@@ -249,6 +250,7 @@ export function HomeRouteScreen() {
         onArchiveThread={archiveThread}
         onDeleteThread={confirmDeleteThread}
         onSettleThread={settleThread}
+        onShelveThread={shelveThread}
         onSnoozeThread={snoozeThread}
         onUnsnoozeThread={unsnoozeThread}
         onUnsettleThread={unsettleThread}

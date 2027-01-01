@@ -44,6 +44,7 @@ import { chooseCustomSnooze } from "./threadListActions.ts";
 const SHELF_LABELS = {
   working: msg({ context: "thread list section" })`Working`,
   snoozed: msg({ context: "thread list section" })`Snoozed`,
+  shelved: msg({ context: "thread list section" })`Shelved`,
   settled: msg({ context: "thread list section" })`Settled`,
 } as const;
 
@@ -106,6 +107,7 @@ const GROUP_MENU_ACTION_IDS = {
   ungroup: "group:ungroup",
   pin: "group:pin",
   settle: "group:settle",
+  shelve: "group:shelve",
   wake: "group:wake",
   snooze: "group:snooze",
   snoozeCustom: "snooze:custom",
@@ -144,6 +146,8 @@ export function ThreadGroupHeader(props: {
   readonly canPin: boolean;
   /** Every machine under the heading supports settling and lets this connection triage. */
   readonly canSettle: boolean;
+  /** The group is not shelved, and every machine under it can shelve it from this connection. */
+  readonly canShelve: boolean;
   /** Every machine under the heading supports snoozing and lets this connection triage. */
   readonly canSnooze: boolean;
   /** The snooze presets of the heading's first machine. */
@@ -163,7 +167,7 @@ export function ThreadGroupHeader(props: {
   const countLabel = `${heading.count}${heading.partial ? "+" : ""}`;
   const pullRequestLabel = `${heading.pullRequestCount}${heading.partial ? "+" : ""}`;
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
-  const settled = heading.section === "settled";
+  const settled = heading.section === "settled" || heading.section === "shelved";
   const snoozed = heading.section === "snoozed";
   const pinned = heading.section === "pinned";
   const snoozeTitle = m(msg("Snooze group"));
@@ -188,6 +192,9 @@ export function ThreadGroupHeader(props: {
       systemImage: settled ? "arrow.uturn.backward" : "checkmark",
       disabled: !props.canSettle,
     },
+    ...(props.canShelve
+      ? [{ id: GROUP_MENU_ACTION_IDS.shelve, title: m(msg("Shelve group")), systemImage: "book" }]
+      : []),
   ];
   const editEntries: ReadonlyArray<MenuEntry> = [
     {
@@ -311,6 +318,9 @@ export function ThreadGroupHeader(props: {
     }
     if (id === GROUP_MENU_ACTION_IDS.settle && props.canSettle) {
       void runThreadGroupHeadingAction(heading, "settle");
+    }
+    if (id === GROUP_MENU_ACTION_IDS.shelve && props.canShelve) {
+      void runThreadGroupHeadingAction(heading, "shelve");
     }
     if (id === GROUP_MENU_ACTION_IDS.wake && props.canSnooze) {
       void runThreadGroupHeadingAction(heading, "wake");

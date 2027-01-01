@@ -119,6 +119,7 @@ export function SidebarSectionHeader(props: {
     | "scheduled-header"
     | "blocked-header"
     | "snoozed-header"
+    | "shelved-header"
     | "settled-header";
   label: string;
   /** A muted trailing count, or null when the list leaves some of them out. */
@@ -141,7 +142,9 @@ export function SidebarSectionHeader(props: {
             ? "blocked"
             : props.marker === "snoozed-header"
               ? "snoozed"
-              : "settled";
+              : props.marker === "shelved-header"
+                ? "shelved"
+                : "settled";
   // An unknown count still has rows behind it.
   const hasRows = props.count !== 0;
   return (

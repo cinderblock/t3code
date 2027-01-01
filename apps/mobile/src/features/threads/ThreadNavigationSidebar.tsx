@@ -103,6 +103,7 @@ import {
   ThreadListPendingRow,
   ThreadListRow,
   ThreadListSettledShelfHeader,
+  ThreadListShelvedShelfHeader,
   ThreadListShowMoreRow,
   ThreadListSnoozedShelfHeader,
   ThreadListWorkingShelfHeader,
@@ -204,6 +205,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     archiveThread,
     confirmDeleteThread,
     settleThread,
+    shelveThread,
     snoozeThread,
     unsnoozeThread,
     unsettleThread,
@@ -325,6 +327,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const {
     loaded: shelfPreferencesLoaded,
     settledShelfExpanded,
+    shelvedShelfExpanded,
     snoozedShelfExpanded,
     workingShelfEnabled,
     workingShelfExpanded,
@@ -334,6 +337,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     toggledGroupKeys,
     toggleThreadGroup,
     toggleSettledShelf,
+    toggleShelvedShelf,
     toggleSnoozedShelf,
     toggleWorkingShelf,
     toggleProjectFolder,
@@ -363,6 +367,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     pinningEnvironmentIds,
     autoSettleOptOutEnvironmentIds,
     priorityEnvironmentIds,
+    shelvingEnvironmentIds,
     pinReorderEnvironmentIds,
     activeReorderEnvironmentIds,
     titleRegenerationEnvironmentIds,
@@ -424,6 +429,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     workingShelfExpanded,
     projectFolders,
     snoozedShelfExpanded,
+    shelvedShelfExpanded,
     settledShelfExpanded,
     selectedThreadKey,
     toggledGroupKeys,
@@ -560,6 +566,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     snoozeEnvironmentIds,
     pinningEnvironmentIds,
     autoSettleOptOutEnvironmentIds,
+    shelvingEnvironmentIds,
     titleRegenerationEnvironmentIds,
     snoozePresetsByEnvironmentId,
     rowPermissionsByEnvironmentId,
@@ -704,6 +711,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             canMoveThreads={rowPermissions.canMoveThreads}
             settlementSupported={snoozePresetsByEnvironmentId.has(thread.environmentId)}
             onSettleThread={settleThread}
+            shelvingSupported={shelvingEnvironmentIds.has(thread.environmentId)}
+            onShelveThread={shelveThread}
             snoozeSupported={snoozePresetsByEnvironmentId.has(thread.environmentId)}
             snoozePresets={snoozePresetsByEnvironmentId.get(thread.environmentId)}
             pinningSupported={pinningEnvironmentIds.has(thread.environmentId)}
@@ -740,6 +749,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
               },
               pinningEnvironmentIds,
               settlementEnvironmentIds,
+              shelvingEnvironmentIds,
               snoozeEnvironmentIds,
             })}
             snoozePresets={resolvedSnoozePresets.get(item.heading.environmentIds[0]!)}
@@ -783,6 +793,16 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             disabled={item.disabled}
             expanded={item.expanded}
             onToggle={toggleSnoozedShelf}
+            pane="sidebar"
+          />
+        );
+      case "list-shelved-shelf":
+        return (
+          <ThreadListShelvedShelfHeader
+            count={item.count}
+            disabled={item.disabled}
+            expanded={item.expanded}
+            onToggle={toggleShelvedShelf}
             pane="sidebar"
           />
         );

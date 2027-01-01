@@ -1,4 +1,4 @@
-import { latestResultCompletedAt } from "@t3tools/contracts/orchestrationV2";
+import { isShelvedThread, latestResultCompletedAt } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 import type {
@@ -10,6 +10,7 @@ import type {
   SetThreadGroupInput,
   SetThreadPriorityInput,
   SetThreadTagInput,
+  SettleThreadInput,
   SnoozeThreadInput,
   UnsettleThreadInput,
   UpdateThreadMetadataInput,
@@ -35,24 +36,33 @@ export function applyOnce(update: object, source: Row, apply: (source: Row) => R
 /** What each thread command does to the thread's shell row, shown before the server answers. */
 
 // Until accepted, a thread with work or a question in progress stays: the server may refuse it.
-export const settle: ThreadShellUpdate = (thread, now, accepted) =>
-  !accepted &&
-  (thread.pendingRuntimeRequest !== null ||
-    ["preparing", "queued", "starting", "running", "waiting"].includes(thread.status))
-    ? thread
-    : {
-        ...thread,
-        pendingRuntimeRequest: null,
-        settledOverride: "settled",
-        settledAt: thread.settledOverride === "settled" ? (thread.settledAt ?? now) : now,
-        unsettledAt: thread.activeOrderKey == null ? thread.unsettledAt : null,
-        activeOrderKey: null,
-        activeOrderAt: null,
-        pinnedAt: null,
-        pinOrderKey: null,
-        snoozedAt: null,
-        snoozedUntil: null,
-      };
+export const settle =
+  (input: Pick<SettleThreadInput, "shelved">): ThreadShellUpdate =>
+  (thread, now, accepted) => {
+    if (
+      !accepted &&
+      (thread.pendingRuntimeRequest !== null ||
+        ["preparing", "queued", "starting", "running", "waiting"].includes(thread.status))
+    )
+      return thread;
+    const shelved = input.shelved === true;
+    // Moving between Settled and Shelved is a new settlement, as on the server.
+    const stays = thread.settledOverride === "settled" && isShelvedThread(thread) === shelved;
+    return {
+      ...thread,
+      pendingRuntimeRequest: null,
+      settledOverride: "settled",
+      settledAt: stays ? (thread.settledAt ?? now) : now,
+      shelvedAt: shelved ? (stays ? thread.shelvedAt : now) : null,
+      unsettledAt: thread.activeOrderKey == null ? thread.unsettledAt : null,
+      activeOrderKey: null,
+      activeOrderAt: null,
+      pinnedAt: null,
+      pinOrderKey: null,
+      snoozedAt: null,
+      snoozedUntil: null,
+    };
+  };
 
 export const unsettle =
   (input: Pick<UnsettleThreadInput, "reason" | "restoreUnsettledAt">): ThreadShellUpdate =>

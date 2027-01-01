@@ -29,6 +29,7 @@ import {
 } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { isShelvedThread } from "@t3tools/contracts/orchestrationV2";
 import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { effectiveSnoozed, threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
@@ -70,7 +71,12 @@ import { threadTitlesRead } from "../../state/orchestration";
 import { linkedThreadRouteParams } from "../../linkedThreadSurface";
 import { threadEnvironment } from "../../state/threads";
 import { vcsEnvironment } from "../../state/vcs";
-import { useChildThreadInputs, readThreadShell, waitForThreadShell } from "../../state/entities";
+import {
+  readEnvironmentSupportsShelving,
+  readThreadShell,
+  useChildThreadInputs,
+  waitForThreadShell,
+} from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
 import { environmentShell } from "../../state/shell";
 import {
@@ -272,6 +278,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
   });
   const activeThreadSettled =
     serverConfigLoaded && activeThreadShell?.settledOverride === "settled";
+  const activeThreadShelved = activeThreadShell != null && isShelvedThread(activeThreadShell);
   const unsettleThreadMutation = useOrchestrationCommand(
     threadEnvironment.unsettle,
     { reportFailure: false },
@@ -737,6 +744,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
   ) : activeThreadSettled ? (
     <SettledThreadStatusLine
       settledAt={settledAt}
+      shelved={activeThreadShelved}
       isUnsettling={isUnsettling}
       actionDisabled={!canTriageThread || isUnsettling}
       onAction={() => void handleUnsettleActiveThreadStable()}
@@ -807,6 +815,21 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       if (settleAndAdvance(activeThreadRef)) return;
       void settleThread(activeThreadRef).then(
         toastThreadActionFailure(messages(msg("Failed to settle thread"))),
+      );
+    },
+    "thread.shelve": ({ event }) => {
+      if (eventDocument(event).querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null)
+        return false;
+      if (!threadTriagePermitted(environmentId)) return false;
+      if (!readEnvironmentSupportsShelving(environmentId)) return false;
+      if (event.repeat || !activeThreadShell || !activeThreadRef) return;
+      if (activeThreadShelved) {
+        void handleUnsettleActiveThread();
+        return;
+      }
+      if (settleAndAdvance(activeThreadRef, { shelved: true })) return;
+      void settleThread(activeThreadRef, { shelved: true }).then(
+        toastThreadActionFailure(messages(msg("Failed to shelve thread"))),
       );
     },
     // Unlike thread.settle this never toggles, and a held key cannot follow a panel-tab close.

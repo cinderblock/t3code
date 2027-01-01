@@ -1,3 +1,4 @@
+import { isShelvedThread } from "@t3tools/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
 import type * as AsyncResult from "effect/reactivity/AsyncResult";
 
@@ -49,6 +50,8 @@ export function invalidate(kind: string, threadKey: string) {
 
 export type ThreadUndoStep =
   | { readonly action: "unsettle"; readonly restoreUnsettledAt?: string | null }
+  /** Puts a thread moved between Settled and Shelved back where it was. */
+  | { readonly action: "settle"; readonly shelved: boolean }
   | { readonly action: "unsnooze" }
   /** `orderKey: null` restores a pin saved without a manual order; omitted pins at the top. */
   | { readonly action: "pin"; readonly orderKey?: string | null }
@@ -62,6 +65,8 @@ export type ThreadUndoSource = {
   readonly pinOrderKey?: string | null;
   readonly activeOrderKey?: string | null;
   readonly unsettledAt?: string | null;
+  readonly settledOverride?: "settled" | "active" | null;
+  readonly shelvedAt?: string | null;
 } & Partial<ThreadSnoozeShell>;
 
 export function planThreadUndo(
@@ -88,6 +93,17 @@ export function planThreadUndo(
       return [{ action: "snooze", snoozedUntil }];
     }
     return [{ action: "unsnooze" }];
+  }
+  if (action === "settle" && thread?.settledOverride === "settled") {
+    return [
+      {
+        action: "settle",
+        shelved: isShelvedThread({
+          settledOverride: thread.settledOverride,
+          shelvedAt: thread.shelvedAt,
+        }),
+      },
+    ];
   }
   const pin: ThreadUndoStep = {
     action: "pin",

@@ -2425,6 +2425,7 @@ describe("subagent worktree ownership", () => {
     "recent-settle",
     "child-settled-now",
     "child-settled-only",
+    "shelved",
   ] as const)("checks the whole owner group (%s)", (scenario) =>
     Effect.gen(function* () {
       yield* TestClock.setTime(NOW_MS);
@@ -2440,6 +2441,9 @@ describe("subagent worktree ownership", () => {
         branch: ["branchless", "branchless-running"].includes(scenario) ? null : "feature",
         worktreePath: fixture.worktree,
         settledAt: scenario === "child-settled-only" ? null : at(-20 * DAY_MS),
+        ...(scenario === "shelved"
+          ? { settledOverride: "settled" as const, shelvedAt: at(-20 * DAY_MS) }
+          : {}),
         ...(scenario === "isolated-owner" || scenario === "fork-owner"
           ? {
               lineage: {

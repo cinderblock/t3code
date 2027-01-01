@@ -74,6 +74,7 @@ import type {
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   isProviderNativeSubagentThread,
+  isShelvedThread,
   type OrchestrationV2PromptSuggestion,
   type OrchestrationV2ProviderSession,
 } from "@t3tools/contracts/orchestrationV2";
@@ -861,6 +862,7 @@ function ThreadDetailBody(
   const lifecycleSnoozed =
     snoozed && !threadLimitRecoveryOwnsSnooze(props.selectedThread, Date.parse(lifecycleNow));
   const settled = configLoaded && props.selectedThread.settledOverride === "settled";
+  const shelved = settled && isShelvedThread(props.selectedThread);
   const wokeAt = configLoaded ? threadWokeAt(props.selectedThread, { now: lifecycleNow }) : null;
   const woke = isThreadWokeUnseen({
     wokeAt,
@@ -983,25 +985,32 @@ function ThreadDetailBody(
     if (contentPresentationKind !== "ready" || !(lifecycleSnoozed || settled || woke)) return null;
     const actionLabel = lifecycleSnoozed
       ? gt`Wake now`
-      : settled
-        ? gt({ context: "verb, thread action" })`Un-settle`
-        : gt`Dismiss`;
+      : shelved
+        ? gt({ context: "verb, thread action" })`Un-shelve`
+        : settled
+          ? gt({ context: "verb, thread action" })`Un-settle`
+          : gt`Dismiss`;
     return {
       key: "lifecycle",
-      icon: settled && !lifecycleSnoozed ? "checkmark.circle" : "alarm",
+      icon:
+        lifecycleSnoozed || !settled ? "alarm" : shelved ? "books.vertical" : "checkmark.circle",
       label: lifecycleSnoozed
         ? (snoozeRemainingLabel(snoozedUntil, { now: lifecycleNow }, messages) ??
           gt({ context: "thread state" })`Snoozed`)
-        : settled
-          ? gt({ context: "thread state" })`Settled`
-          : gt`Woke from snooze`,
+        : shelved
+          ? gt({ context: "thread state" })`Shelved`
+          : settled
+            ? gt({ context: "thread state" })`Settled`
+            : gt`Woke from snooze`,
       action: {
         label: statusPending
           ? lifecycleSnoozed
             ? gt`Waking...`
-            : settled
-              ? gt`Un-settling...`
-              : gt`Dismissing...`
+            : shelved
+              ? gt`Un-shelving...`
+              : settled
+                ? gt`Un-settling...`
+                : gt`Dismissing...`
           : actionLabel,
         accessibilityLabel: actionLabel,
         disabled:

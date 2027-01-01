@@ -8,6 +8,7 @@ import {
   type OrchestrationV2SearchThreadsInput,
   type OrchestrationV2SearchThreadsResult,
   type OrchestrationV2ThreadShellSnapshot,
+  isShelvedThread,
 } from "@t3tools/contracts/orchestrationV2";
 import {
   ThreadLinkedPullRequest,
@@ -171,7 +172,8 @@ const ThreadOpensRow = Schema.Struct({
   latestUserMessageAt: Schema.NullOr(IsoDateTime),
   hasAnyUserRoleMessage: Schema.Number,
   createdBy: Schema.NullOr(Schema.String),
-  settledOverride: Schema.NullOr(Schema.String),
+  settledOverride: Schema.NullOr(Schema.Literals(["settled", "active"])),
+  shelvedAt: Schema.NullOr(Schema.String),
   pinnedAt: Schema.NullOr(Schema.String),
 });
 const decodeThreadOpens = Schema.decodeUnknownOption(
@@ -520,6 +522,7 @@ export const olderSettledTitleCandidatesQuery = (
   INNER JOIN projection_projects AS projects
     ON projects.project_id = threads.project_id
   WHERE (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.settledOverride') END) = 'settled'
+    AND (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.shelvedAt') END) IS NULL
     AND (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.settledAt') END) < ${before}
     AND ${searchableThreadCondition(sql, "threads")}
     AND projects.deleted_at IS NULL
@@ -834,6 +837,7 @@ const decodeTitleCandidateFields = Schema.decodeUnknownEffect(
       appThreadFields.createdBy,
       Schema.NullOr(Schema.DateTimeUtcFromString),
       Schema.NullOr(Schema.Literals(["settled", "active"])),
+      Schema.NullOr(Schema.DateTimeUtcFromString),
     ]),
   ),
 );
@@ -955,6 +959,7 @@ export const make = Effect.gen(function* () {
         ${hasAnyUserRoleMessage(sql)} AS "hasAnyUserRoleMessage",
         json_extract(threads.payload_json, '$.createdBy') AS "createdBy",
         json_extract(threads.payload_json, '$.settledOverride') AS "settledOverride",
+        json_extract(threads.payload_json, '$.shelvedAt') AS "shelvedAt",
         json_extract(threads.payload_json, '$.pinnedAt') AS "pinnedAt"
       FROM orchestration_v2_projection_threads AS threads
       WHERE threads.thread_id IN (SELECT value FROM json_each(${threadIds}))
@@ -986,7 +991,7 @@ export const make = Effect.gen(function* () {
           threads.payload_json,
           '$.id', '$.projectId', '$.title', '$.branch', '$.pullRequests', '$.linkedPullRequest',
           '$.branchPullRequest', '$.issues', '$.opens', '$.createdAt', '$.createdBy', '$.pinnedAt',
-          '$.settledOverride'
+          '$.settledOverride', '$.shelvedAt'
         ) END AS fields,
         projects.title AS "projectTitle"
       FROM orchestration_v2_projection_threads AS threads
@@ -1023,6 +1028,7 @@ export const make = Effect.gen(function* () {
       INNER JOIN projection_projects AS projects
         ON projects.project_id = threads.project_id
       WHERE (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.settledOverride') END) = 'settled'
+        AND (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.shelvedAt') END) IS NULL
         AND (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.settledAt') END) < ${before}
         AND ${searchableThreadCondition(sql, "threads")}
         AND projects.deleted_at IS NULL
@@ -1045,6 +1051,7 @@ export const make = Effect.gen(function* () {
       FROM orchestration_v2_projection_threads AS threads
       WHERE threads.thread_id IN (SELECT value FROM json_each(${threadIds}))
         AND (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.settledOverride') END) = 'settled'
+        AND (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.shelvedAt') END) IS NULL
         AND (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.settledAt') END) < ${before}
         AND ${searchableThreadCondition(sql, "threads")}
         AND (${projectIds} IS NULL
@@ -1161,7 +1168,8 @@ export const make = Effect.gen(function* () {
               row.hasAnyUserRoleMessage,
               decodedOpens,
             ),
-            settled: row.settledOverride === "settled",
+            settled: row.settledOverride === "settled" && !isShelvedThread(row),
+            shelved: isShelvedThread(row),
             pinned: row.pinnedAt !== null,
           },
         ];
@@ -1258,9 +1266,11 @@ export const make = Effect.gen(function* () {
           createdBy,
           pinnedAt,
           settledOverride,
+          shelvedAt,
         ]): TitleCandidateSubject => {
           const opens = decodeOpens(rawOpens);
           const createdAtIso = DateTime.formatIso(createdAt);
+          const shelved = isShelvedThread({ settledOverride, shelvedAt });
           return {
             fields: row.fields,
             projectTitle: row.projectTitle,
@@ -1282,7 +1292,8 @@ export const make = Effect.gen(function* () {
               activityAt: Date.parse(createdAtIso),
               opens,
               untouchedAutomated: isUntouchedAutomated(createdBy, null, 0, opens),
-              settled: settledOverride === "settled",
+              settled: settledOverride === "settled" && !shelved,
+              shelved,
               pinned: pinnedAt !== null,
             },
           };

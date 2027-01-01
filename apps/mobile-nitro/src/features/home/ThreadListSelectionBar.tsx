@@ -32,6 +32,7 @@ export function ThreadListSelectionBar(props: {
   readonly onCancel: () => void;
   readonly onToggleSelectAll: () => void;
   readonly onSettle: () => void;
+  readonly onShelve: () => void;
   readonly onUnsettle: () => void;
   readonly onSnooze: (snoozedUntil: string) => void;
   readonly onUnsnooze: () => void;
@@ -76,6 +77,9 @@ export function ThreadListSelectionBar(props: {
   const settleLabel = isSubset(plan.settle.length)
     ? m(msg`Settle (${{ count: plan.settle.length }})`)
     : m(msg({ context: "verb, thread action" })`Settle`);
+  const shelveLabel = isSubset(plan.shelve.length)
+    ? m(msg`Shelve (${{ count: plan.shelve.length }})`)
+    : m(msg({ context: "verb, thread action" })`Shelve`);
   const unsettleLabel = isSubset(plan.unsettle.length)
     ? m(msg`Un-settle (${{ count: plan.unsettle.length }})`)
     : m(msg({ context: "verb, thread action" })`Un-settle`);
@@ -181,6 +185,12 @@ export function ThreadListSelectionBar(props: {
   const secondaryLabel = secondaryIsWake ? wakeLabel : snoozeLabel;
 
   const moreItems: MenuItem[] = [
+    ...(plan.primaryAction === "unsettle" && plan.settle.length > 0
+      ? [{ id: "settle", title: settleLabel, systemImage: "checkmark", group: "", on: false }]
+      : []),
+    ...(plan.shelve.length > 0
+      ? [{ id: "shelve", title: shelveLabel, systemImage: "book", group: "", on: false }]
+      : []),
     ...(plan.primaryAction !== "unsettle" && plan.unsettle.length > 0
       ? [
           {
@@ -244,7 +254,9 @@ export function ThreadListSelectionBar(props: {
   ];
 
   const handleMoreSelect = (id: string) => {
-    if (id === "unsettle") props.onUnsettle();
+    if (id === "settle") props.onSettle();
+    else if (id === "shelve") props.onShelve();
+    else if (id === "unsettle") props.onUnsettle();
     else if (id === "unsnooze") props.onUnsnooze();
     else if (id === "pin") props.onPin();
     else if (id === "unpin") props.onUnpin();

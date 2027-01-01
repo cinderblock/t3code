@@ -1,6 +1,7 @@
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   isListedThreadLineage,
+  isShelvedThread,
   OrchestrationV2SearchThreadsInput,
   type OrchestrationV2SearchThreadsResult,
   type OrchestrationV2ThreadFamily,
@@ -483,6 +484,7 @@ export type ThreadSearchShell = Pick<
       EnvironmentThreadShell,
       | "projectId"
       | "settledOverride"
+      | "shelvedAt"
       | "pinnedAt"
       | "pullRequests"
       | "linkedPullRequest"
@@ -534,7 +536,14 @@ function buildThreadSearchSubject(
     activityAt,
     opens,
     ...(untouchedAutomated ? { untouchedAutomated: true } : {}),
-    ...(thread.settledOverride === "settled" ? { settled: true } : {}),
+    ...(isShelvedThread({
+      settledOverride: thread.settledOverride ?? null,
+      shelvedAt: thread.shelvedAt,
+    })
+      ? { shelved: true }
+      : thread.settledOverride === "settled"
+        ? { settled: true }
+        : {}),
     ...(thread.pinnedAt != null ? { pinned: true } : {}),
   };
 }

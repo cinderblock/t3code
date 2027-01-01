@@ -758,6 +758,27 @@ describe("settle and snooze while the environment is offline", () => {
     }),
   );
 
+  it.effect("sends a shelve queued before a restart as a shelve", () =>
+    Effect.gen(function* () {
+      const storage = { value: null as string | null };
+      const before = yield* makeHarness({ connected: false, storage });
+      yield* Effect.exit(
+        before.commands.settle.run(before.registry, {
+          ...target,
+          input: { ...target.input, shelved: true },
+        }),
+      );
+      const h = yield* makeHarness({ connected: false, storage });
+      yield* waitFor(h.registry, h.pendingSyncAtom, (threads) => threads.has(THREAD_ID));
+      expect(h.registry.get(h.visibleAtom)?.threads[0]?.shelvedAt).toBeTruthy();
+      yield* h.reconnect();
+      const request = yield* Queue.take(h.requests);
+      expect(request.command).toMatchObject({ type: "thread.settle", shelved: true });
+      yield* Deferred.succeed(request.reply, { sequence: 2 });
+      yield* nothingPending(h);
+    }),
+  );
+
   it.effect("sends a settle queued before a restart", () =>
     Effect.gen(function* () {
       const storage = { value: null as string | null };

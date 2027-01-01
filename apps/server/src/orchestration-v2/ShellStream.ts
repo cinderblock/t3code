@@ -17,6 +17,7 @@ import {
   isLiveSubagentShell,
   isMovedThreadId,
   isOlderSettledThreadShell,
+  isShelvedThread,
 } from "@t3tools/contracts/orchestrationV2";
 import { turnItemCanChangeUserWait } from "@t3tools/shared/agentAwareness";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
@@ -244,7 +245,7 @@ function buildActiveShellSnapshot(input: {
 
 type ShellTrimRow = Pick<
   OrchestrationV2ThreadShell,
-  "id" | "projectId" | "lineage" | "settledOverride" | "settledAt"
+  "id" | "projectId" | "lineage" | "settledOverride" | "settledAt" | "shelvedAt"
 > & { readonly hasRemoteTasks?: boolean };
 
 /**
@@ -273,6 +274,7 @@ function newestSettledCutMs(rows: ReadonlyArray<ShellTrimRow>): number | undefin
     .flatMap((row) =>
       isListedThreadLineage(row.lineage) &&
       row.settledOverride === "settled" &&
+      !isShelvedThread(row) &&
       row.settledAt !== null
         ? [DateTime.toEpochMillis(row.settledAt)]
         : [],

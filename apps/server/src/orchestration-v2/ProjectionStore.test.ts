@@ -3803,6 +3803,7 @@ it.effect("SQL list older settled threads below a cursor", () =>
     const createThread = (input: {
       readonly name: string;
       readonly settledDay: number | null;
+      readonly shelved?: boolean;
       readonly project?: string;
       readonly subagent?: boolean;
       readonly workflowStep?: boolean;
@@ -3826,6 +3827,7 @@ it.effect("SQL list older settled threads below a cursor", () =>
             archivedAt: input.archived === true ? now : null,
             settledOverride: input.settledDay === null ? null : "settled",
             settledAt: input.settledDay === null ? null : at(input.settledDay),
+            shelvedAt: input.shelved === true ? at(input.settledDay!) : null,
             snoozedUntil: input.snoozedUntilDay === undefined ? null : at(input.snoozedUntilDay),
           }),
         ),
@@ -3837,6 +3839,8 @@ it.effect("SQL list older settled threads below a cursor", () =>
     yield* createThread({ name: "snoozed", settledDay: 2, snoozedUntilDay: 30 });
     yield* createThread({ name: "recent", settledDay: 20 });
     yield* createThread({ name: "unsettled", settledDay: null });
+    // A shelved thread is always listed, so it is neither counted nor paged in.
+    yield* createThread({ name: "shelved", settledDay: 4, shelved: true });
     yield* createThread({ name: "child", settledDay: 1, subagent: true });
     yield* createThread({
       name: "remote",

@@ -162,7 +162,7 @@ export type ThreadGroupHeadingChoice =
   | Exclude<ThreadGroupHeadingAction, "snooze">
   | { readonly snoozedUntil: string };
 
-/** A group heading's Pin, Settle, Snooze and Wake run the bulk thread actions on its threads. */
+/** A group heading's Pin, Settle, Shelve, Snooze and Wake run the bulk thread actions on its threads. */
 export function runThreadGroupHeadingAction(
   heading: ThreadListGroupHeading,
   choice: ThreadGroupHeadingChoice,
@@ -171,6 +171,7 @@ export function runThreadGroupHeadingAction(
     | "pinThreads"
     | "unpinThreads"
     | "settleThreads"
+    | "shelveThreads"
     | "unsettleThreads"
     | "snoozeThreads"
     | "unsnoozeThreads"
@@ -190,6 +191,8 @@ export function runThreadGroupHeadingAction(
       return void actions.unpinThreads(plan.threads);
     case "settle":
       return void actions.settleThreads(plan.threads);
+    case "shelve":
+      return void actions.shelveThreads(plan.threads);
     case "unsettle":
       return void actions.unsettleThreads(plan.threads);
     case "unsnooze":

@@ -77,11 +77,9 @@ const applyQueuedTriage = (
   action: PendingThreadTriage["action"],
   queuedAt: DateTime.Utc,
 ) =>
-  (action.type === "settle" ? ThreadShellUpdates.settle : ThreadShellUpdates.snooze(action))(
-    thread,
-    queuedAt,
-    false,
-  );
+  (action.type === "settle"
+    ? ThreadShellUpdates.settle(action)
+    : ThreadShellUpdates.snooze(action))(thread, queuedAt, false);
 
 /** The snapshot with the environment's queued changes; the snapshot itself when there are none. */
 export function applyQueuedTriages(

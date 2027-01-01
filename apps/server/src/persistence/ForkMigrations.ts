@@ -21,6 +21,7 @@ import ForkMigration0010 from "./Migrations/fork/010_ProjectLabels.ts";
 import ForkMigration0011 from "./Migrations/fork/011_ActivityIntervals.ts";
 import ForkMigration0012 from "./Migrations/fork/012_QueuedMessageHold.ts";
 import ForkMigration0013 from "./Migrations/fork/013_ModelMigrations.ts";
+import ForkMigration0014 from "./Migrations/fork/014_ShelvedThreadIndexes.ts";
 
 /** Tracking table for fork migrations, kept apart from upstream's `effect_sql_migrations`. */
 export const FORK_MIGRATIONS_TABLE = "t3fork_migrations";
@@ -39,6 +40,7 @@ const forkMigrationEntries = [
   [11, "ActivityIntervals", ForkMigration0011],
   [12, "QueuedMessageHold", ForkMigration0012],
   [13, "ModelMigrations", ForkMigration0013],
+  [14, "ShelvedThreadIndexes", ForkMigration0014],
 ] as const;
 
 const makeForkMigrationLoader = (throughId?: number) =>

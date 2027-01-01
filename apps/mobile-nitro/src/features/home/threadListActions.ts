@@ -13,6 +13,7 @@ import { canSnooze, resolveCustomSnooze } from "@t3tools/client-runtime/state/th
 import { pinOrderKeyBetween } from "@t3tools/client-runtime/state/thread-sort";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { isShelvedThread } from "@t3tools/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, part, plural } from "gt-i18n";
@@ -46,7 +47,7 @@ import { showThreadUndoNotice } from "./threadUndoNotice.ts";
 // native menus and swipes, outside React.
 
 type Thread = EnvironmentThreadShell;
-type ListAction = "archive" | "delete" | "settle" | "unsettle";
+type ListAction = "archive" | "delete" | "settle" | "shelve" | "unsettle";
 
 const threadKey = (thread: Pick<Thread, "environmentId" | "id">) =>
   `${thread.environmentId}:${thread.id}`;
@@ -55,6 +56,7 @@ const ACTION_FAILURE_TITLES: Record<ListAction, string> = {
   archive: msg("Could not archive thread"),
   delete: msg("Could not delete thread"),
   settle: msg("Could not settle thread"),
+  shelve: msg("Could not shelve thread"),
   unsettle: msg("Could not un-settle thread"),
 };
 
@@ -62,6 +64,7 @@ const ACTION_FAILURES: Record<ListAction, string> = {
   archive: msg("The thread could not be archived."),
   delete: msg("The thread could not be deleted."),
   settle: msg("The thread could not be settled."),
+  shelve: msg("The thread could not be shelved."),
   unsettle: msg("The thread could not be un-settled."),
 };
 
@@ -132,14 +135,15 @@ async function executeAction(
   } = {},
 ): Promise<boolean> {
   const title = m(ACTION_FAILURE_TITLES[action]);
-  if (!checkPermission(thread, title, action === "settle" || action === "unsettle")) return false;
+  const triage = action === "settle" || action === "shelve" || action === "unsettle";
+  if (!checkPermission(thread, title, triage)) return false;
   const key = threadKey(thread);
   // Drop only a repeat of the latest pending action; Settle → Un-settle → Settle must all send.
   if (pendingActions.get(key) === action) return false;
   pendingActions.set(key, action);
   impactHaptic();
   const succeeded = await (async () => {
-    if ((action === "settle" || action === "unsettle") && !configLoaded(thread)) {
+    if (triage && !configLoaded(thread)) {
       alert(
         title,
         m(
@@ -170,16 +174,22 @@ async function executeAction(
                 : { restoreUnsettledAt: options.restoreUnsettledAt }),
             },
           })
-        : await runAtomCommand(
-            appAtomRegistry,
-            action === "settle"
-              ? threadEnvironment.settle
-              : action === "archive"
-                ? threadEnvironment.archive
-                : threadEnvironment.delete,
-            target,
-            { reportFailure: false },
-          );
+        : action === "settle" || action === "shelve"
+          ? await runAtomCommand(
+              appAtomRegistry,
+              threadEnvironment.settle,
+              {
+                environmentId: thread.environmentId,
+                input: { threadId: thread.id, ...(action === "shelve" ? { shelved: true } : {}) },
+              },
+              { reportFailure: false },
+            )
+          : await runAtomCommand(
+              appAtomRegistry,
+              action === "archive" ? threadEnvironment.archive : threadEnvironment.delete,
+              target,
+              { reportFailure: false },
+            );
     if (result._tag === "Failure") {
       alert(title, failureText(result.cause, m(ACTION_FAILURES[action])));
       return false;
@@ -196,7 +206,7 @@ async function executeAction(
 
 async function runUndoPlan(
   thread: Thread,
-  action: "Settled" | "Snoozed" | "Unpinned",
+  action: "Settled" | "Shelved" | "Snoozed" | "Unpinned",
   plan: ThreadUndo.ThreadUndoPlan,
 ) {
   let cancelledOnDevice = false;
@@ -214,6 +224,8 @@ async function runUndoPlan(
               cancelledOnDevice = ThreadUndo.cancelledOnDevice(value);
             },
           });
+        case "settle":
+          return executeAction(step.shelved ? "shelve" : "settle", thread);
         case "unsnooze":
           return unsnoozeThread(thread);
         case "pin":
@@ -237,7 +249,9 @@ async function runUndoPlan(
               ? m(msg("Could not restore snooze"))
               : action === "Unpinned"
                 ? m(msg("Could not undo unpin"))
-                : m(msg("Could not undo settle"));
+                : action === "Shelved"
+                  ? m(msg("Could not undo shelve"))
+                  : m(msg("Could not undo settle"));
           if (!checkPermission(thread, title, true)) return false;
           const result = await ThreadUndo.restoreSnooze(plan, step, () =>
             runAtomCommand(
@@ -269,7 +283,7 @@ async function runUndoPlan(
 
 function offerUndo(
   thread: Thread,
-  action: "Settled" | "Snoozed" | "Unpinned",
+  action: "Settled" | "Shelved" | "Snoozed" | "Unpinned",
   claim: ReturnType<typeof ThreadUndo.begin>,
   plan: ThreadUndo.ThreadUndoPlan,
   sequence: number,
@@ -299,7 +313,7 @@ function offerBulkUndo(
     readonly claim: ReturnType<typeof ThreadUndo.begin>;
     readonly plan: ThreadUndo.ThreadUndoPlan;
   }>,
-  action: "Settled" | "Snoozed" | "Unpinned",
+  action: "Settled" | "Shelved" | "Snoozed" | "Unpinned",
   sequence: number,
 ) {
   const currentEntries = entries.filter((entry) => entry.claim.isCurrent());
@@ -357,13 +371,21 @@ export async function confirmDeleteThread(thread: Thread) {
   return confirmed && executeAction("delete", live);
 }
 
-export async function settleThread(input: Thread) {
+export function settleThread(input: Thread) {
+  return parkThread(input, false);
+}
+
+export function shelveThread(input: Thread) {
+  return parkThread(input, true);
+}
+
+async function parkThread(input: Thread, shelved: boolean) {
   const thread = liveThread(input);
   const key = threadKey(thread);
   const plan = ThreadUndo.planThreadUndo("settle", thread);
   const sequence = ThreadUndo.nextSequence();
   let claim: ReturnType<typeof ThreadUndo.begin> | undefined;
-  const succeeded = await executeAction("settle", thread, {
+  const succeeded = await executeAction(shelved ? "shelve" : "settle", thread, {
     onStarted: () => {
       ThreadUndo.invalidate("pin", key);
       ThreadUndo.invalidate("snooze", key);
@@ -371,7 +393,7 @@ export async function settleThread(input: Thread) {
     },
   });
   if (claim) {
-    if (succeeded) offerUndo(thread, "Settled", claim, plan, sequence);
+    if (succeeded) offerUndo(thread, shelved ? "Shelved" : "Settled", claim, plan, sequence);
     else claim.finish();
   }
   return succeeded;
@@ -926,13 +948,21 @@ async function sendMoves(
   return true;
 }
 
-export async function settleThreads(inputThreads: ReadonlyArray<Thread>): Promise<number> {
+export function settleThreads(threads: ReadonlyArray<Thread>): Promise<number> {
+  return parkThreads(threads, false);
+}
+
+export function shelveThreads(threads: ReadonlyArray<Thread>): Promise<number> {
+  return parkThreads(threads, true);
+}
+
+async function parkThreads(inputThreads: ReadonlyArray<Thread>, shelved: boolean): Promise<number> {
   const threads = deduplicateLiveThreads(inputThreads);
   if (threads.length === 0) return 0;
   const failures: string[] = [];
   const eligible: Thread[] = [];
   for (const thread of threads) {
-    if (thread.settledOverride === "settled") continue;
+    if (thread.settledOverride === "settled" && isShelvedThread(thread) === shelved) continue;
     if (!hasPermission(thread, true)) {
       failures.push(m(msg("This connection cannot change threads.")));
       continue;
@@ -966,32 +996,45 @@ export async function settleThreads(inputThreads: ReadonlyArray<Thread>): Promis
       const result = await runAtomCommand(
         appAtomRegistry,
         threadEnvironment.settle,
-        { environmentId: thread.environmentId, input: { threadId: thread.id } },
+        {
+          environmentId: thread.environmentId,
+          input: { threadId: thread.id, ...(shelved ? { shelved } : {}) },
+        },
         { reportFailure: false },
       );
       if (result._tag === "Failure") {
         claim.finish();
-        failures.push(failureText(result.cause, m(ACTION_FAILURES.settle)));
+        failures.push(failureText(result.cause, m(ACTION_FAILURES[shelved ? "shelve" : "settle"])));
         return;
       }
       succeeded.push({ thread, claim, plan });
     }),
   );
-  if (succeeded.length > 0) offerBulkUndo(succeeded, "Settled", sequence);
+  if (succeeded.length > 0) offerBulkUndo(succeeded, shelved ? "Shelved" : "Settled", sequence);
   if (failures.length > 0) {
     const count = failures.length;
     alert(
       count === 1
-        ? m(ACTION_FAILURE_TITLES.settle)
-        : m(
-            msg`${plural(
-              { count },
-              {
-                one: part`Could not settle ${{ count }} thread`,
-                other: part`Could not settle ${{ count }} threads`,
-              },
-            )}`,
-          ),
+        ? m(ACTION_FAILURE_TITLES[shelved ? "shelve" : "settle"])
+        : shelved
+          ? m(
+              msg`${plural(
+                { count },
+                {
+                  one: part`Could not shelve ${{ count }} thread`,
+                  other: part`Could not shelve ${{ count }} threads`,
+                },
+              )}`,
+            )
+          : m(
+              msg`${plural(
+                { count },
+                {
+                  one: part`Could not settle ${{ count }} thread`,
+                  other: part`Could not settle ${{ count }} threads`,
+                },
+              )}`,
+            ),
       failures[0]!,
     );
   }

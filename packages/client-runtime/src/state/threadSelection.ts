@@ -1,4 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isShelvedThread } from "@t3tools/contracts/orchestrationV2";
 
 import { threadRuntimeCanArchive } from "./models.ts";
 import type { EnvironmentThreadShell } from "./shell.ts";
@@ -122,6 +123,7 @@ export interface BulkThreadActionsPlan {
   readonly selectedThreads: ReadonlyArray<EnvironmentThreadShell>;
   readonly settle: ReadonlyArray<EnvironmentThreadShell>;
   readonly unsettle: ReadonlyArray<EnvironmentThreadShell>;
+  readonly shelve: ReadonlyArray<EnvironmentThreadShell>;
   readonly snooze: ReadonlyArray<EnvironmentThreadShell>;
   readonly unsnooze: ReadonlyArray<EnvironmentThreadShell>;
   readonly pin: ReadonlyArray<EnvironmentThreadShell>;
@@ -155,6 +157,7 @@ export function resolveBulkThreadActions(input: {
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly now: string;
   readonly settlementEnvironmentIds: ReadonlySet<EnvironmentId>;
+  readonly shelvingEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly snoozeEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly pinningEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly titleRegenerationEnvironmentIds: ReadonlySet<EnvironmentId>;
@@ -164,6 +167,7 @@ export function resolveBulkThreadActions(input: {
 }): BulkThreadActionsPlan {
   const settle: EnvironmentThreadShell[] = [];
   const unsettle: EnvironmentThreadShell[] = [];
+  const shelve: EnvironmentThreadShell[] = [];
   const snooze: EnvironmentThreadShell[] = [];
   const unsnooze: EnvironmentThreadShell[] = [];
   const pin: EnvironmentThreadShell[] = [];
@@ -185,11 +189,12 @@ export function resolveBulkThreadActions(input: {
     const isSnoozed = snoozeSupported && effectiveSnoozed(thread, { now: input.now });
 
     if (canTriage && settlementSupported) {
-      if (thread.settledOverride === "settled") {
-        if (input.queuedThreadKeys?.has(key) !== true) unsettle.push(thread);
-      } else {
-        settle.push(thread);
-      }
+      const parked = thread.settledOverride === "settled";
+      const shelved = isShelvedThread(thread);
+      const queued = parked && input.queuedThreadKeys?.has(key) === true;
+      if (parked && !queued) unsettle.push(thread);
+      if (!parked || (shelved && !queued)) settle.push(thread);
+      if (!shelved && !queued && input.shelvingEnvironmentIds.has(envId)) shelve.push(thread);
     }
     if (canTriage && snoozeSupported) {
       if (isSnoozed) unsnooze.push(thread);
@@ -213,17 +218,16 @@ export function resolveBulkThreadActions(input: {
     }
   }
 
-  const primaryAction: BulkPrimaryThreadAction =
-    settle.length > 0
-      ? "settle"
-      : unsettle.length > 0
-        ? "unsettle"
-        : archive.length > 0 &&
-            input.threads.every(
-              (thread) => !input.settlementEnvironmentIds.has(thread.environmentId),
-            )
-          ? "archive"
-          : null;
+  const primaryAction: BulkPrimaryThreadAction = settle.some(
+    (thread) => thread.settledOverride !== "settled",
+  )
+    ? "settle"
+    : unsettle.length > 0
+      ? "unsettle"
+      : archive.length > 0 &&
+          input.threads.every((thread) => !input.settlementEnvironmentIds.has(thread.environmentId))
+        ? "archive"
+        : null;
 
   const secondaryAction: BulkSecondaryThreadAction =
     input.threads.length > 0 && unsnooze.length === input.threads.length ? "unsnooze" : "snooze";
@@ -232,6 +236,7 @@ export function resolveBulkThreadActions(input: {
     selectedThreads: input.threads,
     settle,
     unsettle,
+    shelve,
     snooze,
     unsnooze,
     pin,

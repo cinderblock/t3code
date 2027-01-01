@@ -36,6 +36,7 @@ const DATE_KEYS = keysOf<KeysWith<Thread, DateTime.Utc>>({
   archivedAt: true,
   settledAt: true,
   unsettledAt: true,
+  shelvedAt: true,
   snoozedUntil: true,
   snoozedAt: true,
   pinnedAt: true,

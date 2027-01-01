@@ -22,7 +22,7 @@ For a missing workspace, restore it and choose **Check again**, **Choose folder*
 
 - Search by title, branch, PR, project or message with `Cmd/Ctrl+K` or mobile thread search. Quote an exact phrase. Missing results? On web or desktop check **Projects → All environments** beside Search. An environment marked **offline** isn't connected, so its threads stay off the list until it reconnects. Drag the left window edge to restore a hidden sidebar.
 - **Copy reference** prefers the PR. Use **Copy link** (**Copy thread** on mobile) for the conversation or **Copy other → Thread ID** for scripts.
-- Pin or drag threads to reorder them. On mobile use **Arrange threads**. **Settings → General → Working section** moves busy threads out of Active until they finish or need you. **Boring sidebar (group by project)** disables this and manual thread ordering. Blocked, Snoozed and Settled stay below its project folders. Within a folder, high priority threads come first and low priority last, and a thread with a send-later message stays put with its row reading **Scheduled**.
+- Pin or drag threads to reorder them. On mobile use **Arrange threads**. **Settings → General → Working section** moves busy threads out of Active until they finish or need you. **Boring sidebar (group by project)** disables this and manual thread ordering. Blocked, Snoozed, Shelved and Settled stay below its project folders. Within a folder, high priority threads come first and low priority last, and a thread with a send-later message stays put with its row reading **Scheduled**.
 - Enable **Settings → Labs → Thread groups** on each machine. From the thread menu choose **Add to group**, **Move to group** or **Remove from group** (long-press → **More** on mobile). Use the group menu to start a thread, edit or ungroup. Reopen a settled member to find a fully settled group. Joining an entirely snoozed group can snooze the new member too.
 
 ### Filter the list
@@ -44,7 +44,7 @@ The open thread always stays in the list. Threads these filters hide make no sou
 
 ### See only what needs you
 
-Click **Your turn** in the same row to list only unread threads that are waiting on you: finished, failed, or back from a snooze and not opened since, plus any that still need your answer or approval. It ignores the label buttons, so it also shows threads with hidden labels. Working, scheduled, blocked, snoozed, and settled threads stay out, and so do drafts. A finished thread leaves the list once you open it and move on.
+Click **Your turn** in the same row to list only unread threads that are waiting on you: finished, failed, or back from a snooze and not opened since, plus any that still need your answer or approval. It ignores the label buttons, so it also shows threads with hidden labels. Working, scheduled, blocked, snoozed, shelved, and settled threads stay out, and so do drafts. A finished thread leaves the list once you open it and move on.
 
 Click **Your turn** again to go back to the list you had, or pick **All** or a label. You can also search the command palette for **Show only your turn**, or bind **Sidebar: Show Only Your Turn** in [Keybindings](./keybindings.md). Search still finds every thread. **Your turn** doesn't change which threads notify you.
 
@@ -77,12 +77,13 @@ Choose **Priority → High**, **Normal**, or **Low** from a thread's menu. On we
 
 Priority also controls **usage pace gating** (**Settings → Threads → Usage limits**): by default, **High** runs immediately, **Normal** queues when 5-hour or weekly/monthly usage has spent more than 15% of what even pace still has left (so the allowed lead shrinks as a reset nears), and **Low** queues whenever usage is ahead of pace. When a weekly or monthly limit runs ahead, pace starts again from current usage every 6 hours, so queued threads wait hours rather than days (**Even out usage every**). In the last 2 hours before a weekly or monthly reset, queued threads may spend whatever is left, so it isn't lost (**Spend leftover usage before reset**). Press `Ctrl+Enter` (`Cmd+Enter` on macOS) to send immediately, or click **Send now** on a queued message—including from upstream web (`app.t3.codes`) and mobile clients, where the server holds over-pace messages in the thread's native queue until pace recovers. Pace-gated starts on the same provider account wait 5 minutes (or until active runs finish) and require a fresh usage reading before releasing the next thread.
 
-## Settle, snooze, and archive
+## Settle, shelve, snooze, and archive
 
 Use the thread menu. On web and desktop, `mod+z` undoes a change while the notice is visible.
 
 - **Snooze** until a preset time, **Custom…** or **Indefinitely**. Work continues. Input requests, errors and messages can wake it early. Expand **Snoozed** in the sidebar and choose **Wake thread**. Edit presets in **Settings → Threads → Snooze options**. When the thread's provider reports its usage resets, **After 5-hour reset** and **After weekly reset** wake it when that allowance returns. A multi-thread snooze offers them only when every selected thread shares the same reset.
 - **Settle** keeps the thread searchable. Reopen from **Settled** or send a message. Idle terminals close and [settle actions](./t3-json.md) can run. Check [worktree cleanup](./project-settings.md#storage-cleanup) before leaving uncommitted work.
+- **Shelve**: use it instead of **Settle** for a thread you expect to come back to. It stays under **Shelved**, above **Settled**, indefinitely, and search ranks it ahead of equally good matches. Settle actions don't run, worktree cleanup on settle skips it, and a thread waiting for it to settle keeps waiting. Choose **Un-shelve** or send a message to bring it back, or choose **Settle** once it's done. You can also bind **Thread: Shelve** in [Keybindings](./keybindings.md). **Shelve** appears once the thread's machine supports it; older apps list shelved threads under **Settled**.
 - **Archive** removes it from search and blocks messages, including scheduled tasks. Restore in **Settings → Archive**.
 
 On web and desktop, drag from **Settle**, **Un-settle** or **Wake** across several rows. Press `Esc` to cancel.

@@ -55,6 +55,7 @@ export function draftThreadShell(
     settledOverride: null,
     settledAt: null,
     unsettledAt: null,
+    shelvedAt: null,
     snoozedUntil: null,
     snoozedAt: null,
     pinnedAt: null,

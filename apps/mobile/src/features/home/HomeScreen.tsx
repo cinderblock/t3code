@@ -96,6 +96,7 @@ import {
   ThreadListPendingRow,
   ThreadListRow,
   ThreadListSettledShelfHeader,
+  ThreadListShelvedShelfHeader,
   ThreadListShowMoreRow,
   ThreadListSnoozedShelfHeader,
   ThreadListWorkingShelfHeader,
@@ -174,6 +175,7 @@ interface HomeScreenProps {
   readonly onArchiveThread: (thread: EnvironmentThreadShell) => void;
   readonly onDeleteThread: (thread: EnvironmentThreadShell) => void;
   readonly onSettleThread: (thread: EnvironmentThreadShell) => Promise<boolean>;
+  readonly onShelveThread: (thread: EnvironmentThreadShell) => Promise<boolean>;
   readonly onSnoozeThread: (
     thread: EnvironmentThreadShell,
     snoozedUntil: string,
@@ -471,6 +473,7 @@ export function HomeScreen(props: HomeScreenProps) {
     selectedThreadKey,
   });
   const handleSettleThread = props.onSettleThread;
+  const handleShelveThread = props.onShelveThread;
   const handleSnoozeThread = props.onSnoozeThread;
   const handleUnsnoozeThread = props.onUnsnoozeThread;
   const handlePinThread = props.onPinThread;
@@ -495,6 +498,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const {
     loaded: shelfPreferencesLoaded,
     settledShelfExpanded,
+    shelvedShelfExpanded,
     snoozedShelfExpanded,
     workingShelfEnabled,
     workingShelfExpanded,
@@ -504,6 +508,7 @@ export function HomeScreen(props: HomeScreenProps) {
     toggledGroupKeys,
     toggleThreadGroup,
     toggleSettledShelf,
+    toggleShelvedShelf,
     toggleSnoozedShelf,
     toggleWorkingShelf,
     toggleProjectFolder,
@@ -533,6 +538,7 @@ export function HomeScreen(props: HomeScreenProps) {
     pinningEnvironmentIds,
     autoSettleOptOutEnvironmentIds,
     priorityEnvironmentIds,
+    shelvingEnvironmentIds,
     pinReorderEnvironmentIds,
     activeReorderEnvironmentIds,
     titleRegenerationEnvironmentIds,
@@ -592,6 +598,7 @@ export function HomeScreen(props: HomeScreenProps) {
     workingShelfExpanded,
     projectFolders,
     snoozedShelfExpanded,
+    shelvedShelfExpanded,
     settledShelfExpanded,
     selectedThreadKey,
     toggledGroupKeys,
@@ -781,6 +788,7 @@ export function HomeScreen(props: HomeScreenProps) {
             },
             pinningEnvironmentIds,
             settlementEnvironmentIds,
+            shelvingEnvironmentIds,
             snoozeEnvironmentIds,
           })}
           snoozePresets={resolvedSnoozePresets.get(item.heading.environmentIds[0]!)}
@@ -826,6 +834,17 @@ export function HomeScreen(props: HomeScreenProps) {
           disabled={item.disabled}
           expanded={item.expanded}
           onToggle={toggleSnoozedShelf}
+          pane={sidebarSurface ? "sidebar" : "screen"}
+        />
+      );
+    }
+    if (item.type === "list-shelved-shelf") {
+      return (
+        <ThreadListShelvedShelfHeader
+          count={item.count}
+          disabled={item.disabled}
+          expanded={item.expanded}
+          onToggle={toggleShelvedShelf}
           pane={sidebarSurface ? "sidebar" : "screen"}
         />
       );
@@ -913,6 +932,8 @@ export function HomeScreen(props: HomeScreenProps) {
         canMoveThreads={rowPermissions.canMoveThreads}
         settlementSupported={snoozePresetsByEnvironmentId.has(thread.environmentId)}
         onSettleThread={handleSettleThread}
+        shelvingSupported={shelvingEnvironmentIds.has(thread.environmentId)}
+        onShelveThread={handleShelveThread}
         snoozeSupported={snoozePresetsByEnvironmentId.has(thread.environmentId)}
         snoozePresets={snoozePresetsByEnvironmentId.get(thread.environmentId)}
         pinningSupported={pinningEnvironmentIds.has(thread.environmentId)}

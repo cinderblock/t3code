@@ -1,6 +1,6 @@
 import { snoozeRemainingLabel } from "@t3tools/client-runtime/state/thread-settled";
 import { useGT, useMessages } from "gt-react";
-import { AlarmClockIcon, CheckCircle2Icon } from "lucide-react";
+import { AlarmClockIcon, CheckCircle2Icon, LibraryIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -58,6 +58,7 @@ export function SnoozedThreadStatusLine(props: {
 
 export function SettledThreadStatusLine(props: {
   readonly settledAt: string | null;
+  readonly shelved: boolean;
   readonly isUnsettling: boolean;
   readonly actionDisabled: boolean;
   readonly onAction: () => void;
@@ -66,6 +67,22 @@ export function SettledThreadStatusLine(props: {
   const messages = useMessages();
   const nowMinute = useNowMinute();
   const nowMs = Date.parse(`${nowMinute}:00.000Z`);
+  if (props.shelved) {
+    return (
+      <ThreadStatusLine
+        icon={<LibraryIcon />}
+        label={
+          props.settledAt
+            ? gt`Shelved ${{ time: formatRelativeTimeLabel(props.settledAt, messages, nowMs) }}`
+            : gt({ context: "thread status" })`Shelved`
+        }
+        clockMinute={nowMinute}
+        actionLabel={props.isUnsettling ? gt`Un-shelving...` : gt`Un-shelve`}
+        actionDisabled={props.actionDisabled}
+        onAction={props.onAction}
+      />
+    );
+  }
   return (
     <ThreadStatusLine
       icon={<CheckCircle2Icon />}

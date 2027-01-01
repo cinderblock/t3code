@@ -51,5 +51,6 @@ t3 thread list
 - `--wait` prints the reply and exits `1` on failure/stop or `2` when waiting for user input. Add `--json` for structured output including the thread ID.
 - `configure` changes the next turn's model. Wait for idle before switching providers.
 - `send` answers a pending question. Use `--fresh` for a new session after answering. Literal `/clear` here sends text.
+- Use `t3 thread shelve` instead of `settle` for work you expect to continue.
 - Use `t3 thread unsettle` or send a message to reopen.
 - `--environment <name-or-id>` reaches a thread on a linked machine through this machine's T3 Code. Name a project there by its id or by its folder on that machine: `t3 thread send --environment "Build server" "$id" "Check the new slide"`.

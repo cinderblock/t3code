@@ -659,6 +659,7 @@ export interface ThreadManagementServiceShape {
    * A new user turn or an unsuccessful ending leaves the thread active. */
   readonly closeAfterRun: (input: {
     readonly action: "settle" | "archive";
+    readonly shelved?: boolean;
     readonly projectId: ProjectId;
     readonly threadId: ThreadId;
     readonly runId: RunId;
@@ -666,6 +667,8 @@ export interface ThreadManagementServiceShape {
   /** Settles or archives a thread; from its own running agent, only once the turn ends. */
   readonly closeThread: (input: {
     readonly action: "settle" | "archive";
+    /** With `settle`, shelves the thread. */
+    readonly shelved?: boolean;
     readonly threadId: ThreadId;
     readonly commandId: CommandId;
     readonly byOwnAgent: boolean;
@@ -2289,7 +2292,10 @@ const make = Effect.gen(function* () {
       return yield* orchestrator
         .closeThreadIfUnchanged({
           action: input.action,
-          commandId: CommandId.make(`server:${input.action}-after-run:${input.runId}:${sequence}`),
+          ...(input.shelved === true ? { shelved: true } : {}),
+          commandId: CommandId.make(
+            `server:${input.shelved === true ? "shelve" : input.action}-after-run:${input.runId}:${sequence}`,
+          ),
           threadId: input.threadId,
           expectedLatestRunId: latest.id,
           requestedAt,
@@ -2345,6 +2351,7 @@ const make = Effect.gen(function* () {
       // Whatever cancels this request also cancels an older one, so only the newest waits.
       yield* closeAfterRun({
         action: input.action,
+        ...(input.shelved === true ? { shelved: true } : {}),
         projectId: shell.projectId,
         threadId: shell.id,
         runId: shell.activeRunId,
@@ -2360,6 +2367,7 @@ const make = Effect.gen(function* () {
       type: `thread.${input.action}`,
       commandId: input.commandId,
       threadId: input.threadId,
+      ...(input.shelved === true ? { shelved: true } : {}),
     });
     return { sequence: result.sequence };
   });

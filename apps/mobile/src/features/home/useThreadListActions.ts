@@ -7,6 +7,7 @@ import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./thread-undo-notice";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { isShelvedThread } from "@t3tools/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
 import * as Haptics from "expo-haptics";
 import { type M, useMessages, msg, part, plural } from "gt-react-native";
@@ -77,13 +78,14 @@ function environmentSupportsAutoSettleOptOut(
   );
 }
 
-type ThreadListAction = "archive" | "unarchive" | "delete" | "settle" | "unsettle";
+type ThreadListAction = "archive" | "unarchive" | "delete" | "settle" | "shelve" | "unsettle";
 
 const ACTION_FAILURES: Record<ThreadListAction, string> = {
   archive: msg("The thread could not be archived."),
   unarchive: msg("The thread could not be unarchived."),
   delete: msg("The thread could not be deleted."),
   settle: msg("The thread could not be settled."),
+  shelve: msg("The thread could not be shelved."),
   unsettle: msg("The thread could not be un-settled."),
 };
 
@@ -103,6 +105,7 @@ function actionFailureTitle(m: M, action: ThreadListAction): string {
   if (action === "archive") return m(msg("Could not archive thread"));
   if (action === "unarchive") return m(msg("Could not unarchive thread"));
   if (action === "settle") return m(msg("Could not settle thread"));
+  if (action === "shelve") return m(msg("Could not shelve thread"));
   if (action === "unsettle") return m(msg("Could not un-settle thread"));
   return m(msg("Could not delete thread"));
 }
@@ -183,7 +186,7 @@ function useThreadActionExecutor(
     restoreUnsettledAt?: string | null,
     onSucceeded?: (value: unknown) => void,
   ) => {
-    const triage = action === "settle" || action === "unsettle";
+    const triage = action === "settle" || action === "shelve" || action === "unsettle";
     if (!checkThreadOperationPermission(m, thread, actionFailureTitle(m, action), triage))
       return false;
     const key = scopedThreadKey(thread.environmentId, thread.id);
@@ -196,10 +199,7 @@ function useThreadActionExecutor(
     latestPendingActions.current.set(key, pending);
     selectionHaptic();
     const succeeded = await (async () => {
-      if (
-        (action === "settle" || action === "unsettle") &&
-        !environmentSupportsTriage(thread.environmentId)
-      ) {
+      if (triage && !environmentSupportsTriage(thread.environmentId)) {
         Dialog.alert(
           actionFailureTitle(m, action),
           m(
@@ -233,18 +233,21 @@ function useThreadActionExecutor(
                   ...(restoreUnsettledAt === undefined ? {} : { restoreUnsettledAt }),
                 },
               })
-            : await (
-                action === "settle"
-                  ? settleMutation
-                  : action === "archive"
+            : action === "settle" || action === "shelve"
+              ? await settleMutation({
+                  environmentId: thread.environmentId,
+                  input: { threadId: thread.id, ...(action === "shelve" ? { shelved: true } : {}) },
+                })
+              : await (
+                  action === "archive"
                     ? archiveMutation
                     : action === "unarchive"
                       ? unarchiveMutation
                       : deleteMutation
-              )({
-                environmentId: thread.environmentId,
-                input: { threadId: thread.id },
-              }),
+                )({
+                  environmentId: thread.environmentId,
+                  input: { threadId: thread.id },
+                }),
         (result) => result._tag === "Success",
       );
       if (result._tag === "Failure") {
@@ -295,6 +298,7 @@ export function useThreadListActions(): {
   readonly archiveThread: (thread: EnvironmentThreadShell) => Promise<boolean>;
   readonly confirmDeleteThread: (thread: EnvironmentThreadShell) => void;
   readonly settleThread: (thread: EnvironmentThreadShell) => Promise<boolean>;
+  readonly shelveThread: (thread: EnvironmentThreadShell) => Promise<boolean>;
   readonly snoozeThread: (thread: EnvironmentThreadShell, snoozedUntil: string) => Promise<boolean>;
   readonly unsnoozeThread: (thread: EnvironmentThreadShell) => Promise<boolean>;
   readonly unsettleThread: (thread: EnvironmentThreadShell) => Promise<boolean>;
@@ -316,6 +320,7 @@ export function useThreadListActions(): {
   readonly renameThread: (thread: EnvironmentThreadShell) => void;
   readonly regenerateThreadTitle: (thread: EnvironmentThreadShell) => Promise<boolean>;
   readonly settleThreads: (threads: ReadonlyArray<EnvironmentThreadShell>) => Promise<number>;
+  readonly shelveThreads: (threads: ReadonlyArray<EnvironmentThreadShell>) => Promise<number>;
   readonly unsettleThreads: (threads: ReadonlyArray<EnvironmentThreadShell>) => Promise<number>;
   readonly snoozeThreads: (
     threads: ReadonlyArray<EnvironmentThreadShell>,
@@ -366,7 +371,7 @@ export function useThreadListActions(): {
   const archiveThread = (thread: EnvironmentThreadShell) => executeAction("archive", thread);
   const runUndoPlan = async (
     thread: EnvironmentThreadShell,
-    action: "Settled" | "Snoozed" | "Unpinned",
+    action: "Settled" | "Shelved" | "Snoozed" | "Unpinned",
     plan: ThreadUndo.ThreadUndoPlan,
   ) => {
     let cancelledOnDevice = false;
@@ -391,6 +396,8 @@ export function useThreadListActions(): {
             return unsettleThread(thread, step.restoreUnsettledAt, (value) => {
               cancelledOnDevice = ThreadUndo.cancelledOnDevice(value);
             });
+          case "settle":
+            return executeAction(step.shelved ? "shelve" : "settle", thread);
           case "unsnooze":
             return unsnoozeThread(thread);
           case "pin":
@@ -409,7 +416,9 @@ export function useThreadListActions(): {
                 ? m(msg("Could not restore snooze"))
                 : action === "Unpinned"
                   ? m(msg("Could not undo unpin"))
-                  : m(msg("Could not undo settle"));
+                  : action === "Shelved"
+                    ? m(msg("Could not undo shelve"))
+                    : m(msg("Could not undo settle"));
             if (!checkThreadOperationPermission(m, thread, failureTitle, true)) return false;
             const result = await ThreadUndo.restoreSnooze(plan, step, () =>
               snoozeMutation({
@@ -438,7 +447,7 @@ export function useThreadListActions(): {
   };
   const offerUndo = (
     thread: EnvironmentThreadShell,
-    action: "Settled" | "Snoozed" | "Unpinned",
+    action: "Settled" | "Shelved" | "Snoozed" | "Unpinned",
     claim: ReturnType<typeof ThreadUndo.begin>,
     plan: ThreadUndo.ThreadUndoPlan,
     sequence: number,
@@ -466,7 +475,7 @@ export function useThreadListActions(): {
       readonly claim: ReturnType<typeof ThreadUndo.begin>;
       readonly plan: ThreadUndo.ThreadUndoPlan;
     }>,
-    action: "Settled" | "Snoozed" | "Unpinned",
+    action: "Settled" | "Shelved" | "Snoozed" | "Unpinned",
     sequence: number,
   ) => {
     const currentEntries = entries.filter((entry) => entry.claim.isCurrent());
@@ -505,18 +514,18 @@ export function useThreadListActions(): {
       },
     });
   };
-  const settleThread = async (thread: EnvironmentThreadShell) => {
+  const settleThread = async (thread: EnvironmentThreadShell, shelved = false) => {
     const key = scopedThreadKey(thread.environmentId, thread.id);
     const plan = ThreadUndo.planThreadUndo("settle", thread);
     const sequence = ThreadUndo.nextSequence();
     let claim: ReturnType<typeof ThreadUndo.begin> | undefined;
-    const succeeded = await executeAction("settle", thread, () => {
+    const succeeded = await executeAction(shelved ? "shelve" : "settle", thread, () => {
       ThreadUndo.invalidate("pin", key);
       ThreadUndo.invalidate("snooze", key);
       claim = ThreadUndo.begin("settle", key);
     });
     if (claim) {
-      if (succeeded) offerUndo(thread, "Settled", claim, plan, sequence);
+      if (succeeded) offerUndo(thread, shelved ? "Shelved" : "Settled", claim, plan, sequence);
       else claim.finish();
     }
     return succeeded;
@@ -1055,13 +1064,16 @@ export function useThreadListActions(): {
   const confirmDeleteThread = (thread: EnvironmentThreadShell) =>
     confirmThreadDeletion(m, executeAction, thread);
 
-  const settleThreads = async (inputThreads: ReadonlyArray<EnvironmentThreadShell>) => {
+  const settleThreads = async (
+    inputThreads: ReadonlyArray<EnvironmentThreadShell>,
+    shelved = false,
+  ) => {
     const threads = deduplicateLiveThreads(inputThreads);
     if (threads.length === 0) return 0;
     const failures: string[] = [];
     const eligible: EnvironmentThreadShell[] = [];
     for (const thread of threads) {
-      if (thread.settledOverride === "settled") continue;
+      if (thread.settledOverride === "settled" && isShelvedThread(thread) === shelved) continue;
       if (!hasThreadOperationPermission(thread, true)) {
         failures.push(m(msg("This connection cannot change threads.")));
         continue;
@@ -1094,31 +1106,43 @@ export function useThreadListActions(): {
         const claim = ThreadUndo.begin("settle", key);
         const result = await settleMutation({
           environmentId: thread.environmentId,
-          input: { threadId: thread.id },
+          input: { threadId: thread.id, ...(shelved ? { shelved } : {}) },
         });
         if (result._tag === "Failure") {
           claim.finish();
-          failures.push(causeErrorText(result.cause, m(ACTION_FAILURES.settle), m));
+          failures.push(
+            causeErrorText(result.cause, m(ACTION_FAILURES[shelved ? "shelve" : "settle"]), m),
+          );
           return;
         }
         succeeded.push({ thread, claim, plan });
       }),
     );
-    if (succeeded.length > 0) offerBulkUndo(succeeded, "Settled", sequence);
+    if (succeeded.length > 0) offerBulkUndo(succeeded, shelved ? "Shelved" : "Settled", sequence);
     if (failures.length > 0) {
       const count = failures.length;
       Dialog.alert(
         count === 1
-          ? actionFailureTitle(m, "settle")
-          : m(
-              msg`${plural(
-                { count },
-                {
-                  one: part`Could not settle ${{ count }} thread`,
-                  other: part`Could not settle ${{ count }} threads`,
-                },
-              )}`,
-            ),
+          ? actionFailureTitle(m, shelved ? "shelve" : "settle")
+          : shelved
+            ? m(
+                msg`${plural(
+                  { count },
+                  {
+                    one: part`Could not shelve ${{ count }} thread`,
+                    other: part`Could not shelve ${{ count }} threads`,
+                  },
+                )}`,
+              )
+            : m(
+                msg`${plural(
+                  { count },
+                  {
+                    one: part`Could not settle ${{ count }} thread`,
+                    other: part`Could not settle ${{ count }} threads`,
+                  },
+                )}`,
+              ),
         failures[0]!,
       );
     }
@@ -1821,6 +1845,9 @@ export function useThreadListActions(): {
     settleThread: useStableCallback((thread: EnvironmentThreadShell) =>
       settleThread(liveThread(thread)),
     ),
+    shelveThread: useStableCallback((thread: EnvironmentThreadShell) =>
+      settleThread(liveThread(thread), true),
+    ),
     snoozeThread: useStableCallback((thread: EnvironmentThreadShell, snoozedUntil: string) =>
       snoozeThread(liveThread(thread), snoozedUntil),
     ),
@@ -1848,7 +1875,12 @@ export function useThreadListActions(): {
     regenerateThreadTitle: useStableCallback((thread: EnvironmentThreadShell) =>
       regenerateThreadTitle(liveThread(thread)),
     ),
-    settleThreads: useStableCallback(settleThreads),
+    settleThreads: useStableCallback((threads: ReadonlyArray<EnvironmentThreadShell>) =>
+      settleThreads(threads),
+    ),
+    shelveThreads: useStableCallback((threads: ReadonlyArray<EnvironmentThreadShell>) =>
+      settleThreads(threads, true),
+    ),
     unsettleThreads: useStableCallback(unsettleThreads),
     snoozeThreads: useStableCallback(snoozeThreads),
     unsnoozeThreads: useStableCallback(unsnoozeThreads),

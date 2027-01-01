@@ -166,6 +166,7 @@ describe("threadBlock", () => {
       isPinned: false,
       priority: null,
       isSettled: false,
+      isShelved: false,
       autoSettleEnabled: true,
       isSnoozed: false,
       canSnoozeNow: true,
@@ -181,6 +182,7 @@ describe("threadBlock", () => {
       hasCompletedRun: true,
       supports: {
         settlement: true,
+        shelving: false,
         autoSettleOptOut: false,
         snooze: true,
         blocking: true,

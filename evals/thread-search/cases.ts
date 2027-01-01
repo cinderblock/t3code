@@ -11,6 +11,8 @@ export interface SearchThread {
   readonly machine?: string;
   /** The thread the user searches from. */
   readonly open?: boolean;
+  /** Put aside under Shelved to come back to. */
+  readonly shelved?: boolean;
 }
 
 export interface SearchCase {
@@ -241,5 +243,17 @@ export const cases: ReadonlyArray<SearchCase> = [
       },
     ],
     expect: { thread: "Speed up the build", within: VISIBLE_ROWS, above: "Certificate errors" },
+  },
+  {
+    id: "shelved-thread-to-continue",
+    kind: "guard",
+    source: "A shelved thread is one the user means to continue, so it leads equal matches.",
+    query: "importer",
+    threads: [
+      { title: "Importer retries", project: "ops", daysAgo: 4 },
+      { title: "Importer logging", project: "ops", daysAgo: 4 },
+      { title: "Importer rewrite", project: "ops", daysAgo: 4, shelved: true },
+    ],
+    expect: { thread: "Importer rewrite", within: 1 },
   },
 ];

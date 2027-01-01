@@ -211,7 +211,7 @@ import {
 import { useBottomInset, useListBottomPadding } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
 
-type ShelfKind = "working" | "snoozed" | "settled";
+type ShelfKind = "working" | "snoozed" | "shelved" | "settled";
 
 const SELECTION_DISMISS_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
   "back",
@@ -273,6 +273,7 @@ const LIST_END_GAP = 16;
 const SHELF_PREFERENCE = {
   working: "threadListWorkingShelfExpanded",
   snoozed: "threadListSnoozedShelfExpanded",
+  shelved: "threadListShelvedShelfExpanded",
   settled: "threadListSettledShelfExpanded",
 } as const;
 
@@ -410,6 +411,7 @@ const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]
     left.data.canEdit === right.data.canEdit &&
     left.data.canPin === right.data.canPin &&
     left.data.canSettle === right.data.canSettle &&
+    left.data.canShelve === right.data.canShelve &&
     left.data.canSnooze === right.data.canSnooze &&
     left.data.snoozePresetSettings === right.data.snoozePresetSettings &&
     left.data.newThreadDestinations === right.data.newThreadDestinations &&
@@ -942,6 +944,7 @@ function ChatsContent() {
   );
   const {
     settlementEnvironmentIds,
+    shelvingEnvironmentIds,
     snoozeEnvironmentIds,
     pinReorderEnvironmentIds,
     activeReorderEnvironmentIds,
@@ -978,6 +981,7 @@ function ChatsContent() {
   const {
     threadListWorkingShelfExpanded: workingShelfExpanded,
     threadListSnoozedShelfExpanded: snoozedShelfExpanded,
+    threadListShelvedShelfExpanded: shelvedShelfExpanded,
     threadListSettledShelfExpanded: settledShelfExpanded,
     threadListToggledGroups,
   } = preferences;
@@ -1038,6 +1042,7 @@ function ChatsContent() {
         inboxReturnAt: inbox.returnedAt,
         isWorking: inbox.isWorking,
         snoozedShelfExpanded,
+        shelvedShelfExpanded,
         settledShelfExpanded,
         selectedThreadKey,
         toggledGroupKeys,
@@ -1061,6 +1066,7 @@ function ChatsContent() {
       projectFolders,
       inbox,
       snoozedShelfExpanded,
+      shelvedShelfExpanded,
       settledShelfExpanded,
       toggledGroupKeys,
       isListedSettled,
@@ -1098,6 +1104,9 @@ function ChatsContent() {
         snoozedCount: layout.snoozedCount,
         snoozedShelfExpanded,
         snoozedShelfHeaderIndex: layout.snoozedShelfHeaderIndex,
+        shelvedCount: layout.shelvedCount,
+        shelvedShelfExpanded,
+        shelvedShelfHeaderIndex: layout.shelvedShelfHeaderIndex,
         settledCount: layout.settledCount,
         settledShelfExpanded,
         settledShelfHeaderIndex: layout.settledShelfHeaderIndex,
@@ -1111,6 +1120,7 @@ function ChatsContent() {
       pendingTasks,
       workingShelfExpanded,
       snoozedShelfExpanded,
+      shelvedShelfExpanded,
       settledShelfExpanded,
       snoozeLabelNow,
       moveAvailability,
@@ -1180,6 +1190,7 @@ function ChatsContent() {
         threads: selectedThreads,
         now,
         settlementEnvironmentIds,
+        shelvingEnvironmentIds,
         snoozeEnvironmentIds,
         pinningEnvironmentIds: listEnvironments.pinningEnvironmentIds,
         titleRegenerationEnvironmentIds: listEnvironments.titleRegenerationEnvironmentIds,
@@ -1194,6 +1205,7 @@ function ChatsContent() {
       selectedThreads,
       now,
       settlementEnvironmentIds,
+      shelvingEnvironmentIds,
       snoozeEnvironmentIds,
       listEnvironments.pinningEnvironmentIds,
       listEnvironments.titleRegenerationEnvironmentIds,
@@ -1311,6 +1323,7 @@ function ChatsContent() {
         providers: listEnvironments.providersByEnvironmentId.get(environmentId),
         providerInstance: resolveProviderInstance(thread),
         settlementSupported: settlementEnvironmentIds.has(environmentId),
+        shelvingSupported: shelvingEnvironmentIds.has(environmentId),
         snoozeSupported: snoozeEnvironmentIds.has(environmentId),
         snoozePresets: listEnvironments.snoozePresetsByEnvironmentId.get(environmentId),
         pinningSupported: listEnvironments.pinningEnvironmentIds.has(environmentId),
@@ -1346,6 +1359,7 @@ function ChatsContent() {
       listEnvironments,
       resolveProviderInstance,
       settlementEnvironmentIds,
+      shelvingEnvironmentIds,
       snoozeEnvironmentIds,
       pinReorderEnvironmentIds,
       activeReorderDisabled,
@@ -1454,7 +1468,10 @@ function ChatsContent() {
   // avoiding re-renders at cold launch and on every navigation-bar collapse frame while scrolling.
   const mightFitShelves =
     items.length * SHELF_MIN_HEIGHT < height &&
-    (layout.workingCount > 0 || layout.snoozedCount > 0 || layout.settledCount > 0);
+    (layout.workingCount > 0 ||
+      layout.snoozedCount > 0 ||
+      layout.shelvedCount > 0 ||
+      layout.settledCount > 0);
   const topInset = useSafeArea(
     ...(Platform.OS === "ios" && mightFitShelves ? ["top" as const] : []),
   ).top;
@@ -1555,6 +1572,7 @@ function ChatsContent() {
               canTriage: (id) => operateScopes.get(id)?.denied !== true,
               pinningEnvironmentIds: listEnvironments.pinningEnvironmentIds,
               settlementEnvironmentIds,
+              shelvingEnvironmentIds,
               snoozeEnvironmentIds,
             }),
             snoozePresetSettings: listEnvironments.snoozePresetsByEnvironmentId.get(
@@ -1625,7 +1643,9 @@ function ChatsContent() {
             ? "working"
             : entry.type === "list-snoozed-shelf"
               ? "snoozed"
-              : "settled";
+              : entry.type === "list-shelved-shelf"
+                ? "shelved"
+                : "settled";
         listRows.push({
           type: "shelf",
           key: entry.key,
@@ -1702,6 +1722,7 @@ function ChatsContent() {
     operateScopes,
     listEnvironments,
     settlementEnvironmentIds,
+    shelvingEnvironmentIds,
     snoozeEnvironmentIds,
     folderScopeByKey,
     preferredFolderProjectRef,
@@ -1801,6 +1822,11 @@ function ChatsContent() {
     if (deletingSelection || bulkPlan.settle.length === 0) return;
     cancelSelection();
     void Actions.settleThreads(bulkPlan.settle);
+  };
+  const handleBulkShelve = () => {
+    if (deletingSelection || bulkPlan.shelve.length === 0) return;
+    cancelSelection();
+    void Actions.shelveThreads(bulkPlan.shelve);
   };
   const handleBulkUnsettle = () => {
     if (deletingSelection || bulkPlan.unsettle.length === 0) return;
@@ -1953,6 +1979,7 @@ function ChatsContent() {
           onCancel={cancelSelection}
           onToggleSelectAll={toggleSelectAll}
           onSettle={handleBulkSettle}
+          onShelve={handleBulkShelve}
           onUnsettle={handleBulkUnsettle}
           onSnooze={handleBulkSnooze}
           onUnsnooze={handleBulkUnsnooze}

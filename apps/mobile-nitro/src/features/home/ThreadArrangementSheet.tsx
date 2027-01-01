@@ -20,6 +20,7 @@ import {
   type ThreadMoveDestination,
 } from "@t3tools/client-runtime/state/thread-order";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import { isShelvedThread } from "@t3tools/contracts/orchestrationV2";
 import { DEFAULT_SIDEBAR_INBOX_SORT_DIRECTIONS } from "@t3tools/contracts/settings";
 import { sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
 import { msg, part, plural } from "gt-i18n";
@@ -70,7 +71,7 @@ const ROW_HEIGHT = 60;
 const HEADER_HEIGHT = 44;
 
 const keyOf = (thread: EnvironmentThreadShell) => `${thread.environmentId}:${thread.id}`;
-type Section = "pinned" | "active" | "snoozed" | "settled";
+type Section = "pinned" | "active" | "snoozed" | "shelved" | "settled";
 type Destination = Exclude<ThreadMoveDestination, string>;
 
 type Row = {
@@ -95,6 +96,7 @@ const SECTION_LABELS = {
   pinned: msg({ context: "thread list section" })`Pinned`,
   active: msg({ context: "thread list section" })`Active`,
   snoozed: msg({ context: "thread list section" })`Snoozed`,
+  shelved: msg({ context: "thread list section" })`Shelved`,
   settled: msg({ context: "thread list section" })`Settled`,
 } as const;
 
@@ -225,7 +227,7 @@ export function ThreadArrangementSheet() {
   const workingShelfEnabled = useAtomValue(preferencesAtom, (prefs) => prefs.workingShelfEnabled);
   const boringSidebarEnabled = useAtomValue(preferencesAtom, (prefs) => prefs.boringSidebarEnabled);
   const now = useThreadListNow(threads);
-  const [expanded, setExpanded] = useState({ snoozed: false, settled: false });
+  const [expanded, setExpanded] = useState({ snoozed: false, shelved: true, settled: false });
   const [settledVisibleCount, setSettledVisibleCount] = useState(THREAD_LIST_SETTLED_INITIAL_COUNT);
   // Older settled threads load in pages, as in the thread list.
   const olderSettledScopes = useMemo(
@@ -270,7 +272,12 @@ export function ThreadArrangementSheet() {
             )
           : active,
       snoozed: parked.filter((thread) => effectiveSnoozed(thread, { now })),
-      settled: sortSettledThreads(parked.filter((thread) => !effectiveSnoozed(thread, { now }))),
+      shelved: sortSettledThreads(
+        parked.filter((thread) => !effectiveSnoozed(thread, { now }) && isShelvedThread(thread)),
+      ),
+      settled: sortSettledThreads(
+        parked.filter((thread) => !effectiveSnoozed(thread, { now }) && !isShelvedThread(thread)),
+      ),
     };
   }, [threads, now, pendingOrder, workingShelfEnabled, boringSidebarEnabled]);
 
@@ -307,11 +314,12 @@ export function ThreadArrangementSheet() {
   const rows = useMemo(() => {
     const result: Row[] = [];
     let offset = 0;
-    for (const section of ["pinned", "active", "snoozed", "settled"] as const) {
-      if (section === "snoozed" && sections[section].length === 0) continue;
+    for (const section of ["pinned", "active", "snoozed", "shelved", "settled"] as const) {
+      if ((section === "snoozed" || section === "shelved") && sections[section].length === 0)
+        continue;
       result.push({ key: section, section, offset, height: HEADER_HEIGHT });
       offset += HEADER_HEIGHT;
-      if ((section === "snoozed" || section === "settled") && !expanded[section]) continue;
+      if (section !== "pinned" && section !== "active" && !expanded[section]) continue;
       for (const thread of section === "settled" ? visibleSettled : sections[section]) {
         result.push({ key: keyOf(thread), section, thread, offset, height: ROW_HEIGHT });
         offset += ROW_HEIGHT;
@@ -555,7 +563,9 @@ export function ThreadArrangementSheet() {
                   }
                   if (
                     ((section === "pinned" || thread.pinnedAt != null) && !configLoaded) ||
-                    (section === "active" && item.section === "settled" && !configLoaded) ||
+                    (section === "active" &&
+                      (item.section === "settled" || item.section === "shelved") &&
+                      !configLoaded) ||
                     (section === "active" && item.section === "snoozed" && !configLoaded)
                   ) {
                     continue;
@@ -671,7 +681,7 @@ export function ThreadArrangementSheet() {
                     <Pressable
                       onPress={() => {
                         const section = item.section;
-                        if (section === "snoozed" || section === "settled") {
+                        if (section !== "pinned" && section !== "active") {
                           setExpanded((value) => ({ ...value, [section]: !value[section] }));
                         }
                       }}
@@ -693,7 +703,7 @@ export function ThreadArrangementSheet() {
                           }})`,
                         )}
                       </Text>
-                      {item.section === "snoozed" || item.section === "settled" ? (
+                      {item.section !== "pinned" && item.section !== "active" ? (
                         <Icon
                           name={expanded[item.section] ? "chevron.up" : "chevron.down"}
                           size={11}

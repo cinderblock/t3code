@@ -1627,17 +1627,28 @@ const ThreadOrganized = Schema.Union([
   Schema.Struct({ settlesWhenTurnEnds: Schema.Literal(true) }),
 ]);
 
-const makeSettlementCommand = (action: "settle" | "unsettle") =>
+const SETTLEMENT_COMMANDS = {
+  settle: {
+    description: "Settle a thread so it leaves the active list. A new message brings it back.",
+    done: "Settled.",
+  },
+  shelve: {
+    description: "Shelve a thread you expect to return to. A new message brings it back.",
+    done: "Shelved.",
+  },
+  unsettle: {
+    description: "Bring a settled or shelved thread back to the active list.",
+    done: "Unsettled.",
+  },
+} as const;
+
+const makeSettlementCommand = (action: keyof typeof SETTLEMENT_COMMANDS) =>
   Command.make(action, {
     ...projectLocationFlags,
     thread: threadArgument,
     json: jsonFlag,
   }).pipe(
-    Command.withDescription(
-      action === "settle"
-        ? "Settle a thread so it leaves the active list. A new message brings it back."
-        : "Bring a settled thread back to the active list.",
-    ),
+    Command.withDescription(SETTLEMENT_COMMANDS[action].description),
     Command.withHandler((flags) =>
       Effect.gen(function* () {
         const threadId = yield* decodeThreadId(flags.thread);
@@ -1646,8 +1657,12 @@ const makeSettlementCommand = (action: "settle" | "unsettle") =>
           Effect.fn("cli.thread.organize")(function* (tools) {
             yield* tools.call("t3_thread_organize", { threadId, action }, ThreadOrganized);
             yield* flags.json
-              ? printJson({ threadId, settled: action === "settle" })
-              : Console.log(action === "settle" ? "Settled." : "Unsettled.");
+              ? printJson({
+                  threadId,
+                  settled: action !== "unsettle",
+                  ...(action === "shelve" ? { shelved: true } : {}),
+                })
+              : Console.log(SETTLEMENT_COMMANDS[action].done);
           }),
         );
       }).pipe(reportThreadErrors),
@@ -1663,6 +1678,7 @@ export const threadCommand = Command.make("thread").pipe(
     threadShowCommand,
     threadConfigureCommand,
     makeSettlementCommand("settle"),
+    makeSettlementCommand("shelve"),
     makeSettlementCommand("unsettle"),
   ]),
 );

@@ -31,6 +31,7 @@ interface ListEnvironment {
   readonly machineKind: EnvironmentMachineKind;
   readonly threadAutoSettleOptOut: boolean;
   readonly threadPriority: boolean;
+  readonly threadShelving: boolean;
   readonly snoozePresets: ServerConfig["settings"]["snoozePresets"];
 }
 
@@ -110,6 +111,7 @@ function selectEnvironment(
   const machineKind = resolveEnvironmentMachineKind(config);
   const threadAutoSettleOptOut = config.environment.capabilities.threadAutoSettleOptOut === true;
   const threadPriority = config.environment.capabilities.threadPriority === true;
+  const threadShelving = config.environment.capabilities.threadShelving === true;
   const snoozePresets =
     prior !== undefined && sameSnoozePresets(prior.snoozePresets, config.settings.snoozePresets)
       ? prior.snoozePresets
@@ -121,6 +123,7 @@ function selectEnvironment(
     machineKind,
     threadAutoSettleOptOut,
     threadPriority,
+    threadShelving,
     snoozePresets,
   };
 }
@@ -133,6 +136,7 @@ interface ThreadListEnvironments {
   readonly pinningEnvironmentIds: Set<EnvironmentId>;
   readonly autoSettleOptOutEnvironmentIds: Set<EnvironmentId>;
   readonly priorityEnvironmentIds: Set<EnvironmentId>;
+  readonly shelvingEnvironmentIds: Set<EnvironmentId>;
   readonly pinReorderEnvironmentIds: Set<EnvironmentId>;
   readonly activeReorderEnvironmentIds: Set<EnvironmentId>;
   readonly titleRegenerationEnvironmentIds: Set<EnvironmentId>;
@@ -149,6 +153,7 @@ function collectEnvironments(
   const nextLoadedEnvironmentIds = new Set<EnvironmentId>();
   const nextAutoSettleOptOutEnvironmentIds = new Set<EnvironmentId>();
   const nextPriorityEnvironmentIds = new Set<EnvironmentId>();
+  const nextShelvingEnvironmentIds = new Set<EnvironmentId>();
   const nextReorderableEnvironmentIds = new Set<EnvironmentId>();
   const nextSnoozePresetsByEnvironmentId = new Map<
     EnvironmentId,
@@ -156,7 +161,15 @@ function collectEnvironments(
   >();
   for (const [
     id,
-    { providers, machineKind, threadAutoSettleOptOut, threadPriority, isConnected, snoozePresets },
+    {
+      providers,
+      machineKind,
+      threadAutoSettleOptOut,
+      threadPriority,
+      threadShelving,
+      isConnected,
+      snoozePresets,
+    },
   ] of environments) {
     nextProvidersByEnvironmentId.set(id, providers);
     nextSnoozePresetsByEnvironmentId.set(id, snoozePresets);
@@ -164,6 +177,7 @@ function collectEnvironments(
     nextLoadedEnvironmentIds.add(id);
     if (threadAutoSettleOptOut) nextAutoSettleOptOutEnvironmentIds.add(id);
     if (threadPriority) nextPriorityEnvironmentIds.add(id);
+    if (threadShelving) nextShelvingEnvironmentIds.add(id);
     if (isConnected) nextReorderableEnvironmentIds.add(id);
   }
   const providersByEnvironmentId =
@@ -188,6 +202,10 @@ function collectEnvironments(
     previous !== undefined && sameSet(previous.priorityEnvironmentIds, nextPriorityEnvironmentIds)
       ? previous.priorityEnvironmentIds
       : nextPriorityEnvironmentIds;
+  const shelvingEnvironmentIds =
+    previous !== undefined && sameSet(previous.shelvingEnvironmentIds, nextShelvingEnvironmentIds)
+      ? previous.shelvingEnvironmentIds
+      : nextShelvingEnvironmentIds;
   const reorderableEnvironmentIds =
     previous !== undefined &&
     sameSet(previous.pinReorderEnvironmentIds, nextReorderableEnvironmentIds)
@@ -205,6 +223,7 @@ function collectEnvironments(
     loadedEnvironmentIds === previous.settlementEnvironmentIds &&
     autoSettleOptOutEnvironmentIds === previous.autoSettleOptOutEnvironmentIds &&
     priorityEnvironmentIds === previous.priorityEnvironmentIds &&
+    shelvingEnvironmentIds === previous.shelvingEnvironmentIds &&
     reorderableEnvironmentIds === previous.pinReorderEnvironmentIds &&
     snoozePresetsByEnvironmentId === previous.snoozePresetsByEnvironmentId
   ) {
@@ -218,6 +237,7 @@ function collectEnvironments(
     pinningEnvironmentIds: loadedEnvironmentIds,
     autoSettleOptOutEnvironmentIds,
     priorityEnvironmentIds,
+    shelvingEnvironmentIds,
     pinReorderEnvironmentIds: reorderableEnvironmentIds,
     activeReorderEnvironmentIds: reorderableEnvironmentIds,
     titleRegenerationEnvironmentIds: loadedEnvironmentIds,
@@ -246,7 +266,8 @@ export function createThreadListEnvironmentsAtom(
         prior.isConnected === selected.isConnected &&
         prior.snoozePresets === selected.snoozePresets &&
         prior.threadAutoSettleOptOut === selected.threadAutoSettleOptOut &&
-        prior.threadPriority === selected.threadPriority;
+        prior.threadPriority === selected.threadPriority &&
+        prior.threadShelving === selected.threadShelving;
       next.set(id, selected);
       if (!unchanged) changed = true;
     }
