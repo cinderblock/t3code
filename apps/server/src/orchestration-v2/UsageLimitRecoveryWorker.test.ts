@@ -912,6 +912,8 @@ describe("limitRecoveryCommand arming", () => {
             const parent = yield* orchestrator.getThreadProjection(parentThreadId);
             const retired = parent.subagents.find((item) => item.id === unsent.delegatedTaskId);
             assert.equal(retired?.completionDelivery?.state, "disposed");
+            // The fork spaces automatic resumes, so the second one waits its turn.
+            yield* TestClock.adjust(ResetTriggerPacer.RESET_TRIGGER_COOLDOWN_MS);
             yield* sweep;
           }
           yield* worker.drain();
