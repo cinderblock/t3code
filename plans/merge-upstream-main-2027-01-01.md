@@ -44,11 +44,10 @@ Predecessor: [`merge-upstream-main-2026-12-21.md`](./merge-upstream-main-2026-12
 - [x] Windows desktop build in the merge worktree (2027-01-01 1:32 PM PST)
 - [x] Boot checks off-screen: empty data, then a copy of the real database; quit, restart, one real Claude turn
 - [x] `check:changed` against `2a5c9491266` on the build host: every step passes except three test files listed in ISSUES.md
-- [ ] Push `master`, which updates the other desktop
-- [ ] Relaunch this desktop when idle
+- [x] Pushed `master` (2027-01-01 2:07 PM PST). The other desktop updates itself the next time it is awake
+- [ ] Relaunch this desktop when idle: `restart-t3-when-idle.ps1` started 2027-01-01; it logs to `C:\temp\t3runs\restart-when-idle.log`
 
 ## Things not to do
 
-- Don't push `master` before a desktop build and boot check have passed.
 - Don't build in the main checkout while the app runs from it.
 - Don't start a server against `~/.t3/userdata`, or a second idle watcher.
