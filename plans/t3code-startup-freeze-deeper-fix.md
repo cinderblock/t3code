@@ -11,7 +11,7 @@ First run on the fix (backend started 20:19:57Z, commit `d057bed87`):
 | ---------------------------------------- | ------------------------------------------- | ------------------------------- |
 | `shell.isExecutableFile`                 | 22,680                                      | **5,883** (−74%)                |
 | `externalLauncher.buildAvailableEditors` | once per bootstrap                          | **1 of 4 calls** (3 cache hits) |
-| Noook reconnect loop                     | continuous, 26.2s apart, 13h in one session | **stopped after 20:22:30**      |
+| Dev machine reconnect loop               | continuous, 26.2s apart, 13h in one session | **stopped after 20:22:30**      |
 
 The 24 disconnects this run are the startup burst backing off (12 → 14 → 16 → 18 → 26s) and then
 **terminating**, instead of grinding at a fixed 26s forever. Nearly 3 minutes clean at 20:25, where
@@ -38,18 +38,18 @@ The rebuilt client finally emitted `socket-close`. **The close code does not mea
 previous entry assumed.** Ordering, from one cycle:
 
 ```
-19:41:54.139  lost-after-connect: Noook   attempt 24   reason: transport
-19:41:56.095  socket close: Noook   code 1000 wasClean=true    <-- 2s AFTER the loss
+19:41:54.139  lost-after-connect: <dev machine>   attempt 24   reason: transport
+19:41:56.095  socket close: <dev machine>   code 1000 wasClean=true    <-- 2s AFTER the loss
 ```
 
 The clean 1000 arrives _after_ the client already declared the connection lost, in every cycle
 (2-4s later). So the 1000 is Effect's scope teardown calling `close()` on a socket that was
 **still open**. It is the consequence of giving up, not the reason.
 
-Control in the same log, same minute: **BlackHole closed with `code 1006`** — a real transport
-death with no close frame. Noook never does that. So:
+Control in the same log, same minute: **The remote PC closed with `code 1006`** — a real transport
+death with no close frame. The dev machine never does that. So:
 
-> The Noook socket is healthy when the client kills it. Whatever ends the session ends it at the
+> The dev machine's socket is healthy when the client kills it. Whatever ends the session ends it at the
 > **RPC/session layer**, not the transport.
 
 Cycle shape: close -> 16s backoff (`RETRY_DELAYS_MS` caps at 16_000) -> connect -> **alive only
@@ -146,9 +146,9 @@ Ruled out this session while waiting:
   throughout. Stable pid, no runId churn.
 - **Not two instances fighting over 3773.** One listener, one launch; the other electron
   pids are that launch's renderer/GPU/utility children.
-- **Not the remote LAN boxes.** "Noook" is the _local_ backend, not a saved remote —
-  `saved-environments.json` holds only deskypi / 10828390-t3code / uberfall / BlackHole.
-  BlackHole was concurrently ESTABLISHED and healthy while Noook flapped.
+- **Not the remote LAN boxes.** It is the _local_ backend, not a saved remote —
+  `saved-environments.json` holds only four other machines.
+  The remote PC was concurrently ESTABLISHED and healthy while the dev machine flapped.
 - **Not the keybinding SchemaError.** That log line is from 07-30 and is stale; `composer.stash`
   is a legitimate command in the merged source (`packages/contracts/src/keybindings.ts`).
   It was only failing because the then-running build predated the command being added — the

@@ -13,15 +13,15 @@ errors worth fixing, in support of the ongoing crash/startup-freeze investigatio
 - Analysis scripts (reusable): `C:\temp\netlog-scan.mjs` (failures by host),
   `C:\temp\netlog-urls.mjs` (distinct URLs), `C:\temp\netlog-host.mjs` (per-host status codes).
   Run with `node <script> C:\temp\netlog.json [host]`. They tolerate a netlog still being written.
-- Local machine has no `10.255.7.187` / `10.100.122.213` interface (checked `Get-NetIPAddress`) —
+- Local machine has no `192.0.2.10` / `192.0.2.20` interface (checked `Get-NetIPAddress`) —
   those are remote machines (saved environments), not self-probes.
 
 ## Findings
 
 ### 1. Dead saved environments are retried every 16 s forever (biggest churn)
 
-- `http://10.255.7.187:3773/.well-known/t3/environment` and
-  `http://10.100.122.213:3773/...` — 89 attempts each in ~21 min, every one
+- `http://192.0.2.10:3773/.well-known/t3/environment` and
+  `http://192.0.2.20:3773/...` — 89 attempts each in ~21 min, every one
   `ERR_CONNECTION_TIMED_OUT` (~10 s hang per attempt, 616 netlog failure events total).
 - Cause: `packages/client-runtime/src/connection/supervisor.ts:32`
   `RETRY_DELAYS_MS = [1s, 2s, 4s, 8s, 16s]` — backoff **caps at 16 s** with no further growth,
@@ -45,13 +45,13 @@ errors worth fixing, in support of the ongoing crash/startup-freeze investigatio
 - `wpad:80` — 48× `ERR_PAC_NOT_IN_DHCP` + 32× `ERR_NAME_NOT_RESOLVED`: Windows proxy
   auto-detection noise. Could silence in dev with `--no-proxy-server`.
 - `ERR_CACHE_RACE` (4×, worker js), `ERR_WS_UPGRADE` (2×, cancelled during reload): benign.
-- `10.255.7.45:3773` connected fine (2 requests, no loop) — healthy saved environment.
+- `192.0.2.30:3773` connected fine (2 requests, no loop) — healthy saved environment.
 - The earlier one-off console errors (`aa.online-metrix.net` -105, `-181` handshake) were from
   third-party web content, not app code; not present in this capture.
 
 ## Open questions for the user
 
-1. What are `10.255.7.187` and `10.100.122.213`? (Presumably saved environments for machines
+1. What are `192.0.2.10` and `192.0.2.20`? (Presumably saved environments for machines
    now offline / re-addressed.) Remove them from the connections list, or keep and fix retry
    backoff first?
 2. Is the homeassistant t3 server (t3ha?) expected to be current? Its

@@ -757,7 +757,7 @@ it.effect("--environment names the linked environment on every call, by id or la
       expiresAt: "2030-01-01T00:00:00.000Z",
       lastError: status === "reachable" ? null : "timed out",
     });
-    const remoteRoot = "C:\\Users\\chris\\git\\deck";
+    const remoteRoot = "C:\\Users\\sam\\git\\deck";
     const calls: Array<{ readonly tool: string; readonly args: Record<string, unknown> }> = [];
     const call: McpToolSession["call"] = (tool, args) => {
       calls.push({ tool, args });
@@ -767,8 +767,8 @@ it.effect("--environment names the linked environment on every call, by id or la
             structuredContent: {
               environmentId: "env-here",
               links: [
-                link("env-chris", "BlackHole", "reachable"),
-                link("env-off", "Quasar", "unreachable"),
+                link("env-office", "OfficePC", "reachable"),
+                link("env-off", "HomePC", "unreachable"),
               ],
               notListed: "",
             },
@@ -809,23 +809,23 @@ it.effect("--environment names the linked environment on every call, by id or la
       calls.filter((call) => call.tool !== "t3_environment_links").map((call) => call.args);
 
     // A label, any case, and a project matched by its root as it is over there.
-    yield* run(["start", "--environment", "blackhole", "C:/Users/chris/git/deck/", "Look"]);
-    yield* run(["send", "--environment", "env-chris", threadId, "Hello"]);
+    yield* run(["start", "--environment", "officepc", "C:/Users/sam/git/deck/", "Look"]);
+    yield* run(["send", "--environment", "env-office", threadId, "Hello"]);
     assert.deepStrictEqual(
       remoteCalls().map((args) => args.environmentId),
-      ["env-chris", "env-chris", "env-chris", "env-chris"],
+      ["env-office", "env-office", "env-office", "env-office"],
     );
     assert.strictEqual(remoteCalls()[1]?.projectId, "deck");
 
     // A local path never matches a project on another machine.
     calls.length = 0;
-    const local = yield* Effect.flip(run(["start", "--environment", "BlackHole", ".", "Look"]));
-    assert.match(String(local), /No project on BlackHole matches/);
+    const local = yield* Effect.flip(run(["start", "--environment", "OfficePC", ".", "Look"]));
+    assert.match(String(local), /No project on OfficePC matches/);
     assert.isFalse(calls.some((call) => call.tool === "t3_thread_launch"));
 
     for (const [environment, expected] of [
-      ["Nowhere", /No linked environment matches 'Nowhere'\. Linked: BlackHole, Quasar\./],
-      ["quasar", /Quasar is unreachable: timed out\./],
+      ["Nowhere", /No linked environment matches 'Nowhere'\. Linked: OfficePC, HomePC\./],
+      ["homepc", /HomePC is unreachable: timed out\./],
     ] as const) {
       const failure = yield* Effect.flip(
         run(["send", "--environment", environment, threadId, "x"]),

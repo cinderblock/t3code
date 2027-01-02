@@ -7,7 +7,7 @@ import {
 } from "./shellStreamDiagnostics.ts";
 
 const transition = (overrides: Partial<ShellTransition> = {}): ShellTransition => ({
-  environmentId: "Noook",
+  environmentId: "env-local",
   itemKind: "thread-upserted",
   itemSequence: 100,
   previousSequence: 90,

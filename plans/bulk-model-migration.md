@@ -87,9 +87,9 @@ Hidden models and model order are preferences about the picker, so they stay as 
 - Retrying makes a second record, so the dialog's Undo goes back through all of them.
 
 - Scale: the live database has about 2,000 threads on Opus 5.5. Counting uses there takes about
-  90 ms. Moving 2,000 test threads took 3.2 s on sentinel, and undoing them 3.6 s. Item lists are
+  90 ms. Moving 2,000 test threads took 3.2 s on the build host, and undoing them 3.6 s. Item lists are
   virtual for that reason.
-- `vp run check:changed` needs history that a sentinel snapshot lacks. Fetch the base commit there
+- `vp run check:changed` needs history that a build host snapshot lacks. Fetch the base commit there
   and give the snapshot that parent first (`git commit-tree HEAD^{tree} -p <base>`).
 
 ## Design
@@ -171,7 +171,7 @@ a slug that doesn't parse gets no prompt.
 8. [x] `vp run check:changed`, merge to `master`. The idle restart picks it up; other machines need
        the update too before the dialog can move anything on them
 9. [x] Evals: not run. Asked whether to run the paid evals, Cameron said "Nah" (2026-12-23, relayed
-       by the sentinel orchestrator thread)
+       by the build host's orchestrator thread)
 
 ## Open questions
 

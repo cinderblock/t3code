@@ -39,19 +39,19 @@ investigation after CPU for weeks.
 
 ## Already refuted — do NOT re-run these
 
-| Hypothesis                                                                                                       | How it was killed                                                                                                                                                                                                                                              | Date       |
-| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| Health-probe timeouts cause the drops (the original theory for months)                                           | **Zero `health-check-slow` records, ever.** The probe path is healthy.                                                                                                                                                                                         | 2026-07-31 |
-| `navigator.onLine` flapping tears down the socket                                                                | **`network-changed: 0`** — connectivity never reported offline                                                                                                                                                                                                 | 2026-08-02 |
-| Backend crashes / is killed and restarted                                                                        | Single PID across a whole storm, **zero** `sinceStartupMs` regressions                                                                                                                                                                                         | 2026-08-02 |
-| Auth credential rejection closes connections                                                                     | Zero rejections in the trace during a storm                                                                                                                                                                                                                    | 2026-08-02 |
-| The 3.3 GB database is the bottleneck                                                                            | Real query shapes measured at **0.16–15 ms**, all indexed                                                                                                                                                                                                      | 2026-07-27 |
-| Synchronous PATH walk in `resolveSpawnExecutableWithNode` (long-held "most likely culprit")                      | Full 77-entry PATH walk = **27.7 ms**, zero slow entries                                                                                                                                                                                                       | 2026-07-27 |
-| Expensive spawns (antivirus etc.)                                                                                | **REOPENED 2026-08-03 -- see the Defender entry.** Measured 9.2 ms/spawn and called it "normal for Windows", but that phrase already includes Defender, and it never asked who else was burning CPU. Spawn **count** still matters; cost is no longer settled. | 2026-07-28 |
-| Stalls directly cause the socket closes                                                                          | Worst pre-close stall **1.7 s**, far below any timeout. With stalls at a 29% duty cycle, finding one before any close is **expected by chance** — this correlation is NOT evidence.                                                                            | 2026-08-02 |
-| `application-active-reconnect` wakeup replaces the lease                                                         | **Mobile-only**; never fires on desktop                                                                                                                                                                                                                        | 2026-08-02 |
-| Quasar's fork lost noook for good because it only retried the Tailscale route, with no LAN route to fall back to | Quasar's trace: saved route is noook's public https address (no LAN route in the catalog; upstream uses the same one), and the fork **reconnected over it 36 s after the loss**. See the 2026-12-10 entry.                                                     | 2026-12-10 |
-| Slow Claude turns come from too many Claude sessions starting at once (needs inrush limiting)                    | 29 session opens in 75 min: never more than 2 overlapping, and an open takes the **same ~11 s alone or paired** (median 10.7 s vs 11.6 s). See the 2026-12-10 "Claude feels slow" entry.                                                                       | 2026-12-10 |
+| Hypothesis                                                                                                                             | How it was killed                                                                                                                                                                                                                                              | Date       |
+| -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Health-probe timeouts cause the drops (the original theory for months)                                                                 | **Zero `health-check-slow` records, ever.** The probe path is healthy.                                                                                                                                                                                         | 2026-07-31 |
+| `navigator.onLine` flapping tears down the socket                                                                                      | **`network-changed: 0`** — connectivity never reported offline                                                                                                                                                                                                 | 2026-08-02 |
+| Backend crashes / is killed and restarted                                                                                              | Single PID across a whole storm, **zero** `sinceStartupMs` regressions                                                                                                                                                                                         | 2026-08-02 |
+| Auth credential rejection closes connections                                                                                           | Zero rejections in the trace during a storm                                                                                                                                                                                                                    | 2026-08-02 |
+| The 3.3 GB database is the bottleneck                                                                                                  | Real query shapes measured at **0.16–15 ms**, all indexed                                                                                                                                                                                                      | 2026-07-27 |
+| Synchronous PATH walk in `resolveSpawnExecutableWithNode` (long-held "most likely culprit")                                            | Full 77-entry PATH walk = **27.7 ms**, zero slow entries                                                                                                                                                                                                       | 2026-07-27 |
+| Expensive spawns (antivirus etc.)                                                                                                      | **REOPENED 2026-08-03 -- see the Defender entry.** Measured 9.2 ms/spawn and called it "normal for Windows", but that phrase already includes Defender, and it never asked who else was burning CPU. Spawn **count** still matters; cost is no longer settled. | 2026-07-28 |
+| Stalls directly cause the socket closes                                                                                                | Worst pre-close stall **1.7 s**, far below any timeout. With stalls at a 29% duty cycle, finding one before any close is **expected by chance** — this correlation is NOT evidence.                                                                            | 2026-08-02 |
+| `application-active-reconnect` wakeup replaces the lease                                                                               | **Mobile-only**; never fires on desktop                                                                                                                                                                                                                        | 2026-08-02 |
+| The second desktop's fork lost the dev machine for good because it only retried the Tailscale route, with no LAN route to fall back to | The second desktop's trace: saved route is the dev machine's public https address (no LAN route in the catalog; upstream uses the same one), and the fork **reconnected over it 36 s after the loss**. See the 2026-12-10 entry.                               | 2026-12-10 |
+| Slow Claude turns come from too many Claude sessions starting at once (needs inrush limiting)                                          | 29 session opens in 75 min: never more than 2 overlapping, and an open takes the **same ~11 s alone or paired** (median 10.7 s vs 11.6 s). See the 2026-12-10 "Claude feels slow" entry.                                                                       | 2026-12-10 |
 
 ## Attempts log
 
@@ -581,26 +581,26 @@ are in `C:\temp\stall-1019\`.
   (CPU starvation) each points to a different fix. Sizing: CPU-only is about 620 MB per save and
   takes about 2 min to write; adding `FileIO` and `DiskIO` produced 2 GB per 10 s on this machine.
 
-### 2026-12-10 — Quasar (no Tailscale) lost noook on the fork — **premise refuted; fork's descriptor retry trimmed**
+### 2026-12-10 — the second desktop (no Tailscale) lost the dev machine on the fork — **premise refuted; fork's descriptor retry trimmed**
 
-Quasar ran the fork (`39c63fa804`) 1:45–1:54 AM PST (09:45–09:54Z); a message to a noook thread
-failed "Noook is not connected" and Quasar went back to upstream 0.1.13. The Quasar thread blamed
-"retries only at the Tailscale address `100.64.0.1`, never the LAN `10.255.0.77`". Plan:
-`plans/peer-route-lan-fallback.md`. Data pulled read-only from Quasar into
-`P:\tmp\quasar-noook-routes\` (`timeline.txt` answers at the top).
+The second desktop ran the fork (`39c63fa804`) 1:45–1:54 AM PST (09:45–09:54Z); a message to a dev machine thread
+failed "<machine> is not connected" and the second desktop went back to upstream 0.1.13. Its thread blamed
+"retries only at the Tailscale address `<tailnet-ip>`, never the LAN `192.0.2.40`". Plan:
+`plans/peer-route-lan-fallback.md`. Data pulled read-only from the second desktop into
+a private folder (`timeline.txt` answers at the top).
 
-- **Routes** (Quasar `server.trace` HTTP child spans; the catalog is safeStorage-encrypted):
-  saved noook's public https address (public, via noook's local proxy, `client.address` 127.0.0.1 on
-  noook) plus learned `http://100.64.0.1:3773` (noook reports it as tailnet, so it may borrow the
-  HTTPS-paired token). `10.255.0.77` exists only in the June legacy `saved-environments.json`;
+- **Routes** (the second desktop's `server.trace` HTTP child spans; the catalog is safeStorage-encrypted):
+  saved the dev machine's public https address (public, via the dev machine's local proxy, `client.address` 127.0.0.1 on
+  the dev machine) plus learned `http://<tailnet-ip>:3773` (the dev machine reports it as tailnet, so it may borrow the
+  HTTPS-paired token). `192.0.2.40` exists only in the June legacy `saved-environments.json`;
   `mergeLearnedRoutes` refuses to learn it because the token was not paired over plain http
-  (upstream rule). Upstream 0.1.13 connected over the same noook's public https address at 09:54:17.
+  (upstream rule). Upstream 0.1.13 connected over the same dev machine's public https address at 09:54:17.
 - **What happened:** connected over https at 09:46:35. From 09:51:40 the socket probe slowed
-  (2.4 s), at 09:52:51 a probe hung 15 s; loss at 09:53:06. On noook the descriptor handler
+  (2.4 s), at 09:52:51 a probe hung 15 s; loss at 09:53:06. On the dev machine the descriptor handler
   (`environment.metadata.descriptor`) itself took **1.8–2.4 s** at 09:53:05–09:53:12 (normally
   ~0.1 s) while `probeClaudeWorkspaceSnapshot` (85 s) and a `GitVcsDriver.probeWorkTree` storm ran;
-  no stall over the monitor's threshold was logged. The 09:52:51 probe never reached noook's handler.
-  So noook answering slowly, not the route choice, caused the loss. A LAN route would have faced
+  no stall over the monitor's threshold was logged. The 09:52:51 probe never reached the dev machine's handler.
+  So the dev machine answering slowly, not the route choice, caused the loss. A LAN route would have faced
   the same 2 s handler.
 - **Fork amplifier found:** `f8808967e5` (2026-07-03, a blind fix for the local backend at
   startup) retried every timed-out descriptor read 3×. That turned the 2.5 s route check into
@@ -613,9 +613,9 @@ failed "Noook is not connected" and Quasar went back to upstream 0.1.13. The Qua
   (web primary/secondary registration, resolver primary). Measured against blackhole
   `http://192.0.2.1:3773`: 2.5 s check **10,083 ms → 2,627 ms**; default read ~30 s → 10,129 ms.
 - **Not fixed here:** a message sent while the environment is reconnecting is dropped (logged in
-  `ISSUES.md`), and noook's slow descriptor handler under probe load (this file's backend-load
-  thread). The learned `100.64.0.1` route still ranks ahead of the public https route and is
-  probed every 2 min from Quasar; harmless now that each probe costs 2.5 s, not 9.5 s.
+  `ISSUES.md`), and the dev machine's slow descriptor handler under probe load (this file's backend-load
+  thread). The learned `<tailnet-ip>` route still ranks ahead of the public https route and is
+  probed every 2 min from the second desktop; harmless now that each probe costs 2.5 s, not 9.5 s.
 
 ### 2026-12-10 — "Claude feels slow": not inrush; each new Claude session costs ~10 s to open
 

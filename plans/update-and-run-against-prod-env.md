@@ -44,8 +44,8 @@ Build/run a **local** T3 Code desktop build from the latest source, pointed at t
 
 ## Actual crash symptom (2026-07-01): connection health-check timeout
 
-- User's real error: "Noook: Failed to connect. Reconnecting… Noook did not respond to a
-  connection health check." ("Noook" = user's own hostname NOOOK.)
+- User's real error: "<machine>: Failed to connect. Reconnecting… <machine> did not respond to a
+  connection health check." (It names the user's own machine.)
 - Source: `packages/client-runtime/src/connection/supervisor.ts:413`. The "health check" is a
   full RPC round-trip `serverGetConfig` over the EXISTING socket (`rpc/session.ts:122`),
   fired ONLY on `application-active` wakeup (supervisor.ts:405).
@@ -58,13 +58,13 @@ Build/run a **local** T3 Code desktop build from the latest source, pointed at t
 - CONCLUSION: raising the timeout is WRONG (slower recovery). Options: (A) LOWER probe timeout to
   ~3-4s to fail fast; (B) reconnect-on-wake instead of probing stale socket; (C) add client
   keepalive/heartbeat (root fix, matches AGENTS.md reliability priority). Recommend C long-term,
-  A as quick mitigation. Caveat: if host "Noook" also slept, backend is down → reconnect fails
+  A as quick mitigation. Caveat: if the dev machine also slept, backend is down → reconnect fails
   regardless of timeout (separate issue).
 - Awaiting user decision on fix direction before editing.
 
 ## ROOT CAUSE FOUND (2026-07-01) — evidence-based
 
-- "Noook" = the LOCAL backend (user confirmed): renderer <-> loopback WS <-> child server process.
+- The dev machine = the LOCAL backend (user confirmed): renderer <-> loopback WS <-> child server process.
 - NOT the old crash-loop: `desktop-main.log`'s 5201 "backend exited unexpectedly (code=1)" are
   ALL from Apr 2-20 (stale old-format log). Current `desktop.trace.ndjson` (through today) = 0
   backend exits. Backend is stable now. (Corrected an earlier over-claim.)
@@ -123,12 +123,12 @@ with the health-check probe). Threaded a `refreshRemote` flag contracts -> serve
 - User had "network access" ENABLED, recently disabled it "for more reliability."
 - "Network access" = `DesktopServerExposure`: ON binds LAN host + Tailscale serve + advertised
   endpoints (`DesktopServerExposure.ts:113 loopback` vs `:128 LAN bind`); OFF = loopback only.
-- Likely reconciliation: with it ON, "Noook" (user hostname) was reached over a NETWORK path
+- Likely reconciliation: with it ON, the dev machine was reached over a NETWORK path
   (LAN/Tailscale HTTPS), which has real failure modes (half-open sockets, DERP/relay hiccups, TLS,
   NAT) → "did not respond to a connection health check" on refocus. OFF -> loopback -> reliable.
   This makes the ORIGINAL half-open/network hypothesis correct for the network-access-ON regime;
   the git-fetch-on-focus fix is a separate contributor that can trip the probe even on loopback.
-- connection-catalog.json is ENCRYPTED on disk (couldn't confirm Noook's endpoint directly).
+- connection-catalog.json is ENCRYPTED on disk (couldn't confirm the dev machine's endpoint directly).
 - User answers: connects same-machine desktop app; WANTS network access reliable (needs multi-device);
   hasn't re-tested since disabling. => network-reliability fix (keepalive / reconnect-on-wake) is
   the real long-term goal so they can re-enable network access.
@@ -164,22 +164,22 @@ STATUS: `pnpm build:desktop` running in background (task bawp43gzo). Then start:
   directly by `node`). User must fully quit the installed prod app first (shared profile), then
   rerun `pnpm start:desktop`. Fallback if still failing: `pnpm dist:desktop:win` (packaged identity).
 
-## BLACKHOLE analysis (2026-07-01) — user pulled logs to T:\log dump\blackhole
+## Remote PC analysis (2026-07-01) — from logs the user pulled
 
 - CONFIRMED same slow-git problem: 955 `git fetch ... timed out`, ALL on ONE repo
-  `C:\Users\ChrisTacklind\git\TWILL\odrive-balance\.git` (remote unreachable/slow from BlackHole).
+  `C:\Users\<user>\git\<project>\.git` (remote unreachable/slow from the remote PC).
 - Trace storm: `shell.isExecutableFile` 11,428 calls (uncached exec resolution) + ~100MB trace/15min.
-  isExecutableFile uses async fs.stat -> LOAD not a hard event-loop block => BlackHole is thrashing,
-  "too busy to answer the relay's 10s health check" -> "BlackHole disconnected" + 10000ms timeout
+  isExecutableFile uses async fs.stat -> LOAD not a hard event-loop block => the remote PC is thrashing,
+  "too busy to answer the relay's 10s health check" -> "<machine> disconnected" + 10000ms timeout
   (relay EnvironmentConnector health probe, ENVIRONMENT_MINT_REQUEST_TIMEOUT_MS=10s). Some genuine
   TransportError/HttpClientError too.
-- CORRECTION: remote is NOT unreachable. `odrive-balance` origin = git@github.com:TWILL-Tech/
-  odrive-balance.git (SSH). Log reason is purely "timed out" (killed at 5s STATUS*UPSTREAM_REFRESH*
-  TIMEOUT), no SSH/auth error. Manual `git fetch` on BlackHole = 2.34s (well under 5s). => the 915
+- CORRECTION: remote is NOT unreachable. `<project>` origin = git@github.com:<org>/
+  <project>.git (SSH). Log reason is purely "timed out" (killed at 5s STATUS*UPSTREAM_REFRESH*
+  TIMEOUT), no SSH/auth error. Manual `git fetch` on the remote PC = 2.34s (well under 5s). => the 915
   timeouts were SELF-INFLICTED LOAD: every-5s retry storm + uncached PATH walks saturated the box,
   pushing a 2.3s fetch past 5s -> timeout -> retry -> more load. The backoff + exec-cache commits
   break this loop, so fetches should succeed once load drops. Do NOT bump the 5s timeout (adequate).
-  Optional zero-code extra margin: SSH ControlMaster/ControlPersist for github.com on BlackHole
+  Optional zero-code extra margin: SSH ControlMaster/ControlPersist for github.com on the remote PC
   (2.3s is mostly cold-handshake; multiplexing -> ~0.2s).
 - User wanted (as SEPARATE commits): (1) remote-fetch backoff; (2) cache resolved git exec path.
 
@@ -189,13 +189,13 @@ STATUS: `pnpm build:desktop` running in background (task bawp43gzo). Then start:
   VcsStatusBroadcaster.refreshStatus {refreshUpstream} + ws.ts handler + GitActionsControl focus).
 - d2427c84f fix(desktop): pin userData dir (start-electron.mjs --user-data-dir) — VERIFIED session loads.
 - fb4c91f54 fix(vcs): exponential backoff for failing status remote fetches (GitVcsDriverCore: per-remote
-  failure streak Map + timeToLive(exit,key), 5s→…→cap 5min). Targets the odrive-balance retry storm.
+  failure streak Map + timeToLive(exit,key), 5s→…→cap 5min). Targets the <project> retry storm.
 - 740898bea perf(shell): memoize spawn executable resolution (shell.ts: bounded cache keyed by
   platform+command+PATH; kills per-git-spawn synchronous statSync PATH walk).
 - Leftover working tree: pnpm-lock.yaml (from `vp i`) NOT committed — decide separately. plans/ untracked.
 - Rebuilding desktop (backoff+exec-cache are server-side) → restart start:desktop to pick them up.
-  Deploy this build to BlackHole's backend to help its storm; still worth fixing WHY odrive-balance's
-  remote is unreachable from BlackHole (zero-code win). User OK with me running builds (see memory).
+  Deploy this build to the remote PC's backend to help its storm; still worth fixing WHY <project>'s
+  remote is unreachable from the remote PC (zero-code win). User OK with me running builds (see memory).
 
 ## PILEUP FIX (2026-07-02) — the real local-blip cause: concurrent fetch storm
 

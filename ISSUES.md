@@ -302,32 +302,32 @@ Why it matters: AGENTS.md says to copy the live DB in for test data. A copy that
 runs would spend real tokens and repeat real side effects (emails, pushes, deploys) from a dev
 server, alongside the live app doing the same work.
 
-## noook's desktop app stopped syncing BlackHole on 2026-12-04
+## The dev machine's desktop app stopped syncing the remote PC on 2026-12-04
 
-The renderer's IndexedDB shell cache for BlackHole (`t3code:connection-runtime` → `shell`) was
+The renderer's IndexedDB shell cache for the remote PC (`t3code:connection-runtime` → `shell`) was
 last written from a snapshot taken 2026-12-04 10:14 AM PST (18:14Z), with origin `serverVersion`
 0.1.13 and `databaseMigration` 119. It still held that copy on 2026-12-08 through reloads and
-full restarts, so the desktop hasn't loaded BlackHole's shell since. BlackHole answers
-`/.well-known/t3/environment` at `http://10.255.7.187:3773/` from noook (0.1.14, migration 130),
-and the noook server's own peer link to BlackHole works. The sidebar used to show the stale copy
+full restarts, so the desktop hasn't loaded the remote PC's shell since. The remote PC answers
+`/.well-known/t3/environment` at `http://192.0.2.10:3773/` from the dev machine (0.1.14, migration 130),
+and the dev machine's own peer link to the remote PC works. The sidebar used to show the stale copy
 as live; it now marks the host offline (`plans/sidebar-offline-hosts.md`).
 
-Reproduce: open the desktop app on noook and look at BlackHole in Settings → Connections.
+Reproduce: open the desktop app on the dev machine and look at the remote PC in Settings → Connections.
 
-Why it matters: BlackHole's threads can't be seen or driven from noook's desktop app.
+Why it matters: the remote PC's threads can't be seen or driven from the dev machine's desktop app.
 
 ## A message sent while a remote environment reconnects is dropped
 
-On Quasar's fork run, 2026-12-10 1:53:06 AM PST (09:53:06Z), noook's socket failed its health
-check and the supervisor started reconnecting. A message sent to a noook thread in that moment
-failed with "Noook is not connected." and was not kept or resent; the connection was back 36 s
-later. Data: `P:\tmp\quasar-noook-routes\timeline.txt`.
+On the second desktop's fork run, 2026-12-10 1:53:06 AM PST (09:53:06Z), the dev machine's socket failed its health
+check and the supervisor started reconnecting. A message sent to a dev machine thread in that moment
+failed with "<machine> is not connected." and was not kept or resent; the connection was back 36 s
+later.
 
 Reproduce: with a remote environment connected, make its host stop answering for ~20 s (pause
 its backend or the network path), send a message to one of its threads, then let it recover.
 
 Why it matters: the user loses what they typed and has to notice it, so a short blip looks like
-a broken connection (it sent Quasar back to upstream).
+a broken connection (it sent the second desktop back to upstream).
 
 ## `ws.test.ts` "access changes made while the snapshot loads reach the client after it" times out
 
@@ -341,23 +341,23 @@ hides real regressions in the socket layer.
 
 ## Local images don't load on a remote client: `html_render` frames and Markdown `![](C:/…)`
 
-**Fixed 2026-12-12** (the `html_render` half). The remote client reached noook through the
+**Fixed 2026-12-12** (the `html_render` half). The remote client reached the dev machine through the
 Cloudflare tunnel, whose zone-wide response-header rule sets `X-Frame-Options: SAMEORIGIN`, so the
 desktop renderer (`t3code://app`) was refused the cross-origin asset frame and showed a blank page.
 Inline asset responses now carry `frame-ancestors * t3code://app t3code-dev://app`, which browsers
 honor over `X-Frame-Options` (`*` alone does not match the desktop's custom scheme). The Markdown half
 has a different cause and its own entry below. Kept below for the record.
 
-Seen 2026-12-12 1:01 AM PST (09:01Z) on a noook thread viewed from a remote fork client. An
+Seen 2026-12-12 1:01 AM PST (09:01Z) on a dev machine thread viewed from a remote fork client. An
 `html_render` of a page whose `<img src>` were absolute local paths (inlined by `html_preview`,
-~600 KB total, height 959) showed as a blank white frame remotely, while the same message on noook's
+~600 KB total, height 959) showed as a blank white frame remotely, while the same message on the dev machine's
 own client rendered fine. Earlier in the same thread, Markdown image embeds with absolute local paths
 (`![x](T:/Clients/…/foo.jpg)`, paths containing spaces) also didn't load on the remote client.
 Attachment id of the render: `c4cfa7b2-61cf-4f5c-b062-8349bba9e616-0a61cb52-1119-47e7-b679-dfc35034d6df-html`.
 Screenshots: `C:\Users\camer\.t3\userdata\attachments\c4cfa7b2-61cf-4f5c-b062-8349bba9e616-48bfa5e0-c245-482e-a907-c3f5b212baba.png`
-(remote, blank) and `…-ae186578-1ba0-4f84-871a-8861baed288d.png` (noook, working).
+(remote, blank) and `…-ae186578-1ba0-4f84-871a-8861baed288d.png` (the dev machine, working).
 
-Reproduce: from a thread on noook, `html_render` a page with a few local JPG/PNG `<img>` paths, and
+Reproduce: from a thread on the dev machine, `html_render` a page with a few local JPG/PNG `<img>` paths, and
 send a Markdown reply embedding a local image path; open the thread from a remote client.
 
 Why it matters: visuals the agent shows (charts, photos, renders) are invisible to the user whenever

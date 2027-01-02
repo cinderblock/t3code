@@ -1,7 +1,7 @@
 /**
  * Packs the built server (`vp run --filter t3 build` first) into `t3-<version>.tgz` plus an
  * install-root `package.json`: `node scripts/pack-server-tarball.ts [--out <dir>]`. On the target:
- * `npm install`, then `node node_modules/t3/dist/bin.mjs serve`. See plans/sentinel-fork-backend.md.
+ * `npm install`, then `node node_modules/t3/dist/bin.mjs serve`. See plans/build-host-fork-backend.md.
  */
 
 // oxlint-disable effecttsgo/node-builtin-import -- standalone `node scripts/...` utility, no Effect runtime

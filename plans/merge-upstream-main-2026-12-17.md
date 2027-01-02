@@ -107,7 +107,7 @@ allowlist, Windows-only failures).
 - [x] `master` fast-forwarded to `07846695fa0`, 2026-12-18 ~3:55 AM PST
 - [x] Pushed `master` at `5207458fa86`; idle watcher via WMI, pid 32740, 2026-12-18 4:09 AM PST
       (7 threads busy then; relaunches after 2 quiet minutes, `vp i` runs because the lockfile moved)
-- [x] Noook runs the merge: `C:\temp\t3runs\20261218-124536`, backend up after the user's own
+- [x] The dev machine runs the merge: `C:\temp\t3runs\20261218-124536`, backend up after the user's own
       relaunch at 12:45 PM PST. The machine had rebooted at 12:22 PM (the watcher died with it), and
       `vp i` failed twice first on empty `package.json` files under `node_modules`
       (`ERR_PNPM_CMD_SHIM_PARSE_MANIFEST`).
@@ -115,7 +115,7 @@ allowlist, Windows-only failures).
       chart is now the display, one per limit length, full width, with the readings as its legend.
       Only limits without recorded history keep a bar. The on-click/always setting is gone.
 - [x] Auto-updaters merged into one (Decisions 1)
-- [x] Charts and the updater live on Noook: the watcher relaunched it, backend up 2026-12-18 5:08 PM PST
+- [x] Charts and the updater live on the dev machine: the watcher relaunched it, backend up 2026-12-18 5:08 PM PST
       (`C:\temp\t3runs\20261218-170141`)
 - [x] Release wait survives restarts (Decisions 1)
 

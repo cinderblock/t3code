@@ -3,7 +3,7 @@
 ## Goal
 
 Merge latest `upstream/main` (`11a46f02b56`, 2026-12-21) into the fork's `master` (`0fe052f778b`),
-verify, push, and get Noook and Quasar running it once they are idle.
+verify, push, and get the dev machine and the second desktop running it once they are idle.
 
 Predecessor: [`merge-upstream-main-2026-12-17.md`](./merge-upstream-main-2026-12-17.md) (its
 Findings apply: lockfile, i18n scripts, Windows-only failures).
@@ -12,7 +12,7 @@ Findings apply: lockfile, i18n scripts, Windows-only failures).
 
 - Worktree `C:\Users\camer\.t3\worktrees\t3code\merge-upstream-2026-12-21`, branch
   `merge/upstream-2026-12-21`. 506 upstream commits; 67 conflicting files (22 i18n catalogs).
-- Typecheck, lint and tests run on sentinel (`rbuild`); build and boot stay on Noook.
+- Typecheck, lint and tests run on the build host (`rbuild`); build and boot stay on the dev machine.
 
 ## Decisions
 
@@ -36,9 +36,9 @@ Findings apply: lockfile, i18n scripts, Windows-only failures).
   undoing upstream #57384. Only the browser tests caught it, so run them after sidebar merges.
 - New upstream tests assume upstream defaults: telemetry on (fork: off), 4 status fetches (fork: 2),
   no fork settings in `policy/fixtures/current.json`. Tests and fixture updated, not the behavior.
-- Migrations 162-173 took 5 s on a copy of Noook's real 8.9 GB database.
-- `vp test run` for `apps/server` in one go ran past an hour on sentinel; `--shard=i/8`, four at a
-  time, takes about 13 minutes. sentinel now has Playwright's headless shell 1248.
+- Migrations 162-173 took 5 s on a copy of the dev machine's real 8.9 GB database.
+- `vp test run` for `apps/server` in one go ran past an hour on the build host; `--shard=i/8`, four at a
+  time, takes about 13 minutes. The build host now has Playwright's headless shell 1248.
 - To separate merge damage from old failures, run the same files on `upstream/main` and old `master`.
 
 ## Progress
@@ -49,12 +49,12 @@ Findings apply: lockfile, i18n scripts, Windows-only failures).
       failures all fail on old `master` or upstream too (ISSUES.md)
 - [x] Desktop build; built server boots on empty data; web app pairs and loads in headless Chrome
 - [x] Merge commit `a5004d57323`, plus the test-driven fixes after it
-- [x] `check:changed` (on sentinel, against `0fe052f778b`): every step passes except the tests, killed
+- [x] `check:changed` (on the build host, against `0fe052f778b`): every step passes except the tests, killed
       at its 900 s limit as in past merges; the suites ran separately
 - [x] Pushed `master` at `5a24b64d25d`, 2026-12-21 8:24 PM PST
-- [x] Merge worktrees and sentinel checkouts removed
-- [ ] Noook relaunch: idle watcher started 8:24 PM PST, pid 24252
-- [ ] Quasar relaunch: hourly update task, started early through its fork thread
+- [x] Merge worktrees and build host checkouts removed
+- [ ] Dev machine relaunch: idle watcher started 8:24 PM PST, pid 24252
+- [ ] Second desktop relaunch: hourly update task, started early through its fork thread
 
 ## Things not to do
 

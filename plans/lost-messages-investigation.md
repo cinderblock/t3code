@@ -3,7 +3,7 @@
 ## Status: root cause found and fixed by a peer session
 
 The user-visible message loss was **not** the socket drops investigated here. It was a UI
-gate: `allEnvironmentShellsBootstrappedAtom` let one unreachable environment (BlackHole)
+gate: `allEnvironmentShellsBootstrappedAtom` let one unreachable environment (the remote PC)
 blank the whole shell, so a draft thread was never created server-side and the typed
 prompt — client-only state — was discarded on navigation.
 
@@ -28,8 +28,8 @@ fork does not ship, and the kill mechanism is hardcoded in the `effect` library.
   `debug/crash-investigation`). Investigated at `83c40f170`; the 6 commits that were
   local at the time have since been pushed to `origin/master`.
 - Two environments in play, and the distinction is the whole story:
-  - **Noook** — the local backend. Runs _our fork's_ `apps/server/dist/bin.mjs`.
-  - **BlackHole** — a _remote environment_. Runs **stock upstream** from npm
+  - **The dev machine** — the local backend. Runs _our fork's_ `apps/server/dist/bin.mjs`.
+  - **The remote PC** — a _remote environment_. Runs **stock upstream** from npm
     (`npx --yes t3@<ver>`), so none of the fork's server code executes there.
 - Evidence sources: `~/.t3/userdata/logs/renderer.log` (7.7 MB, fork-added crash log),
   `server.trace.ndjson*` (covers 2026-08-21 04:22→19:47 only),
@@ -70,7 +70,7 @@ Smooth decay from 500 ms to 5 s = load/queueing. A contended machine produces sc
 a timer would produce a spike. **p90 of 2833 ms against a hard 5000 ms kill leaves very
 little margin even when things look healthy.**
 
-### Noook (local, our fork) — was bad, currently quiet
+### The dev machine (local, our fork) — was bad, currently quiet
 
 448 ping-timeout kills total. Killed-at-ping-sequence distribution:
 
@@ -89,10 +89,10 @@ the socket is killed at ping 3, it retries in 3 s, and does the same burst again
 
 Peak 87 kills in one hour (2026-08-20T09) — a reconnect every ~40 s.
 
-**Today (2026-08-21): Noook has zero ping-timeouts and zero socket-closes.** Only a
+**Today (2026-08-21): the dev machine has zero ping-timeouts and zero socket-closes.** Only a
 handful of slow-pong reports. The spiral is dormant, not demonstrably fixed.
 
-### BlackHole (remote, stock upstream) — failing right now, on a metronome
+### The remote PC (remote, stock upstream) — failing right now, on a metronome
 
 Every hour today, ~2 disconnects, at an interval of **30.8 minutes ± 0.1**:
 
@@ -141,13 +141,13 @@ running on the relay — the fork does not ship it.**
   There is a documented trap in that code path: a windowed cache resuming against a
   server without pagination support drops history.
 - Server traces only retain ~15 hours (10 MB × 10 rotation) — they did **not** cover the
-  Aug 20 Noook spiral, so that correlation could not be run.
+  dev machine's Aug 20 spiral, so that correlation could not be run.
 
 ## Answer to "have we been messing with it too much?"
 
 No, not for this symptom:
 
-1. The active failure (BlackHole, 30.8 min metronome) is on a **remote environment
+1. The active failure (the remote PC, 30.8 min metronome) is on a **remote environment
    running stock upstream from npm**. Fork server code is not involved.
 2. The kill policy — 5 s ping, one strike, no retry — is **hardcoded in `effect`** plus
    an upstream `Schedule.recurs(0)`. The fork did not introduce or tune it.
@@ -165,7 +165,7 @@ every one of these events and `renderer.log` is already 7.7 MB.
 ## Open questions — now answered
 
 1. ~~Which environment are you losing responses in?~~ **Neither, in the sense asked.**
-   The user was working in Noook (healthy); BlackHole being unreachable blanked the shell
+   The user was working in the dev machine (healthy); the remote PC being unreachable blanked the shell
    regardless. The "worst environment decides" conjunction was the fault.
 2. ~~Does a missing response appear later, or is it gone for good?~~ **Gone for good, but
    not via the resume path.** The prompt never reached the server at all — the draft
@@ -176,8 +176,8 @@ every one of these events and `renderer.log` is already 7.7 MB.
 
 Verified after `83c40f170` landed, from `renderer.log`:
 
-- **BlackHole still disconnects.** Latest ping-timeout `2026-08-21T20:32:49.765Z`, with
-  `lost-after-connect` and `socket-close` following. Noook still clean since Aug 20.
+- **The remote PC still disconnects.** Latest ping-timeout `2026-08-21T20:32:49.765Z`, with
+  `lost-after-connect` and `socket-close` following. The dev machine is still clean since Aug 20.
 - **The interval changed.** Gaps were a consistent 30.7–30.9 min through 18:21, then
   **69.9 min** and **61.5 min**. Those are ≈2× the base interval, consistent with the same
   underlying timer firing but not always killing the socket. **Cause unproven** — could

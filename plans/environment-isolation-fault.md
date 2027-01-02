@@ -2,11 +2,11 @@
 
 ## Goal
 
-User report: working **only** in the local environment (Noook), but new threads hang, and
+User report: working **only** in the local environment (the dev machine), but new threads hang, and
 switching away loses a new thread and its typed prompt. A stale remote environment
-(BlackHole, running an old version) is present in the catalog but unused.
+(the remote PC, running an old version) is present in the catalog but unused.
 
-User's framing, which turned out to be exactly right: _"BlackHole running an old version
+User's framing, which turned out to be exactly right: _"The remote PC running an old version
 should not affect us. This is a design fault."_
 
 Companion investigation by a peer session: [`lost-messages-investigation.md`](./lost-messages-investigation.md)
@@ -103,13 +103,13 @@ repo (hook tests here test extracted logic; `@testing-library/react` is **not** 
   `followStreamInEnvironment`. Isolated.
 - **The spawn-storm fix and instrumentation from `process-spawn-storm.md`** — not implicated.
   The storm warning never fired, there are no resolver or projection errors, and today's
-  socket closes are 31 BlackHole / **0 Noook**.
+  socket closes are 31 on the remote PC / **0 on the dev machine**.
 
 ## What this does NOT fix
 
 Be honest about the third symptom. _"I send a message, usage goes up, but the response doesn't
 make it back"_ is **not** explained by this gate, and no evidence was found tying it to
-BlackHole for a Noook thread. Candidates, unproven:
+the remote PC for a dev machine thread. Candidates, unproven:
 
 - The `afterSequence` resume may not replay activity missed across a drop (peer plan's open
   question 2). There is **no instrumentation for whether resume heals**, so the logs cannot
@@ -131,15 +131,15 @@ BlackHole for a Noook thread. Candidates, unproven:
 The gate fix held on first load, then threads started going missing again. Ruled out, with
 evidence, in this order:
 
-| layer        | evidence                                                                          | verdict             |
-| ------------ | --------------------------------------------------------------------------------- | ------------------- |
-| Server       | 2 failed spans (`readFile`) out of **10,194** since restart                       | healthy             |
-| Data         | 7 threads updated in the last 20 min; none deleted, archived, settled, or snoozed | healthy             |
-| Local socket | **zero** ping-timeouts and zero closes on Noook since the 13:25 restart           | healthy             |
-| Remote       | all 31 closes today are BlackHole, on its 30.8 min metronome                      | irrelevant to Noook |
+| layer        | evidence                                                                          | verdict                       |
+| ------------ | --------------------------------------------------------------------------------- | ----------------------------- |
+| Server       | 2 failed spans (`readFile`) out of **10,194** since restart                       | healthy                       |
+| Data         | 7 threads updated in the last 20 min; none deleted, archived, settled, or snoozed | healthy                       |
+| Local socket | **zero** ping-timeouts and zero closes on the dev machine since the 13:25 restart | healthy                       |
+| Remote       | all 31 closes today are on the remote PC, on its 30.8 min metronome               | irrelevant to the dev machine |
 
 So the threads exist server-side and the connection carrying them never dropped. **The client's
-shell view is silently diverging from the server.** Noook pong latency in this window ran
+shell view is silently diverging from the server.** The dev machine's pong latency in this window ran
 664–3274 ms against the hardcoded 5000 ms kill, so the margin is thin but was never crossed.
 
 ### A hypothesis that looked right and is wrong — do not retry it

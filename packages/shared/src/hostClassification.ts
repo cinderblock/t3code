@@ -230,7 +230,7 @@ const parsePrefixLength = (text: string | undefined, max: number): number | null
 
 /**
  * The dotted-quad a URL reads an IPv4 host as, short and legacy forms included
- * (`10.100.0` is `10.100.0.0`), so an entry means exactly what a link's host does.
+ * (`10.20.0` is `10.20.0.0`), so an entry means exactly what a link's host does.
  */
 const urlIpv4Host = (host: string): string | null => {
   if (!IPV4_LIKE.test(host) || !/\d/u.test(host)) return null;

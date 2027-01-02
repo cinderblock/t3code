@@ -9,11 +9,11 @@ Work done on branch `debug/crash-investigation` (fork `cinderblock/t3code`) to f
 The local backend (a Node child process the desktop app talks to over a loopback WebSocket)
 gets **overwhelmed by git-status work and becomes unresponsive**, which surfaces many ways:
 
-- "Noook did not respond to a connection health check" (WS probe timeout on window refocus)
-- "Noook did not respond during connection setup" (establishment timeout)
+- "<machine> did not respond to a connection health check" (WS probe timeout on window refocus)
+- "<machine> did not respond during connection setup" (establishment timeout)
 - "Remote environment endpoint http://127.0.0.1:3773/.well-known/t3/environment timed out" (descriptor fetch)
 - On remote environments (relay), the relay's own 10s health check marks a busy backend offline
-  → "BlackHole disconnected"
+  → "<machine> disconnected"
 - Under sustained load the backend is killed for unresponsiveness and restart-loops
   (`code=1` / native termination codes — the same family seen back in April, i.e. pre-existing).
 

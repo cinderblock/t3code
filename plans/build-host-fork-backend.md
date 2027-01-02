@@ -1,14 +1,14 @@
-# Running the fork as sentinel's T3 backend — 2026-09-11
+# Running the fork as the build host's T3 backend — 2026-09-11
 
 ## Goal
 
-Make sentinel the main T3 backend, running this fork (`cinderblock/t3code` `master`) so
+Make the build host the main T3 backend, running this fork (`cinderblock/t3code` `master`) so
 the fork's features work there: usage strip and history, queued messages, the commit
 graph and the spawn-storm and VCS fixes. Clients that don't know the fork, such as the
 upstream iOS app, may simply not show the fork-only UI.
 
-Status: **research only.** Nothing on sentinel has been changed. Server changes go
-through the ops repo (`~/git/Personal Projects/ops`, `servers/sentinel/`) with
+Status: **research only.** Nothing on the build host has been changed. Server changes go
+through the ops repo (`~/git/Personal Projects/ops`, `servers/<build-host>/`) with
 per-change authorization.
 
 ## Findings (verified 2026-09-11)
@@ -28,13 +28,13 @@ per-change authorization.
   `resolveServerSelfUpdateCapability` returns `boot-service` when launcher-managed,
   `desktop-managed` in desktop mode, and otherwise null. A server started with a plain
   `t3 serve` advertises no update, so no client can replace a fork build with upstream.
-- **Node.** The built server needs `^22.16 || ^23.11 || >=24.10`, and sentinel's
+- **Node.** The built server needs `^22.16 || ^23.11 || >=24.10`, and the build host's
   v22.22.1 qualifies. Building the monorepo needs the root engines `^24.13.1`, which
-  sentinel does not have.
+  the build host does not have.
 - **Package shape.** `apps/server/dist` is about 116 MB including the web client
   (`dist/client`). Runtime dependencies include `node-pty` (native) and several
   `catalog:` refs, so a copied `dist` needs a real `npm install` on the target.
-- **Sentinel today.** It runs Ubuntu 24.04 with no `t3` on PATH, no `t3code` user
+- **The build host today.** It runs Ubuntu 24.04 with no `t3` on PATH, no `t3code` user
   service, no `~/.t3`, and **no `claude` or `codex` CLI**. The provider CLIs must be
   installed and logged in before any agent can run there. It does have the native build
   toolchain (`gcc`, `g++`, `make`, `python3`, `build-essential`), plus `git` and npm
@@ -61,7 +61,7 @@ per-change authorization.
      dependency's overrides anyway.
    - Run `npm pack`.
 
-   On sentinel, install the tarball **as a dependency** into its own directory, the same
+   On the build host, install the tarball **as a dependency** into its own directory, the same
    layout as upstream's pinned runtime. Run `node <dir>/node_modules/t3/dist/bin.mjs
    serve` under a systemd user unit defined in the ops repo. Updating means repeating
    those steps. Upstream's icon and metadata overrides are skipped, which is cosmetic
@@ -79,7 +79,7 @@ per-change authorization.
    - **npm 11+ blocks install scripts by default**, so `node-pty` and `msgpackr-extract`
      are skipped with `allow-scripts` warnings. Windows gets away with it on prebuilt
      binaries, but Linux has none, so on npm 11+ run `npm approve-scripts node-pty
-     msgpackr-extract` before or after installing. Sentinel's npm 9.2.0 predates the block.
+     msgpackr-extract` before or after installing. The build host's npm 9.2.0 predates the block.
 
    **Verified locally on 2026-09-11** on Windows with npm 11.16 and Node 24.18:
    - The tarball is 24 MB and includes the web client. It contains the fork-only UI
@@ -95,7 +95,7 @@ per-change authorization.
      the first run look like the server never answered, when it was the probe.
 
    **Verified on Linux on 2026-09-11** in WSL Ubuntu 20.04 (glibc 2.31) with a portable
-   Node v22.22.1, sentinel's exact version, and its bundled npm 10.9.4. Nothing was
+   Node v22.22.1, the build host's exact version, and its bundled npm 10.9.4. Nothing was
    installed system-wide.
    - `npm install` from the generated install root took 19 s and yielded one `effect`.
    - `node-pty` compiled from source to `build/Release/pty.node` and spawned a real
@@ -104,7 +104,7 @@ per-change authorization.
      `/`, `/pair` and `/.well-known/t3/environment` all returned 200.
 
    The check script ran from a temp directory and was removed afterwards. The only
-   difference from sentinel is the OS release, 20.04 against 24.04, and 24.04 has a
+   difference from the build host is the OS release, 20.04 against 24.04, and 24.04 has a
    newer glibc.
 
    **Upstream's own nightlies probably hit the same resolution trap.**
@@ -112,8 +112,8 @@ per-change authorization.
    `effect ^rc.114`. The pinned runtime installs `t3@<version>` as a dependency, so the
    package's overrides don't apply there either. That's an inference; it hasn't been tested.
 
-2. **Clone and build on sentinel.** Same `serve` unit, but sentinel builds it with
-   `git pull`, `vp i` and a build. Needs Node 24 on sentinel, which is an ops repo change.
+2. **Clone and build on the build host.** Same `serve` unit, but the build host builds it with
+   `git pull`, `vp i` and a build. Needs Node 24 on the build host, which is an ops repo change.
 3. **Publish the fork under its own npm name from fork CI.** This is the only path that
    restores `t3 service install` and one-click "Update server". It needs a release
    workflow on the fork, a name claim (the 0.0.0 exception), trusted publishing, and a
@@ -133,11 +133,11 @@ serve`.
 
 ## Drafted ops change for option 1 (NOT applied; needs your yes)
 
-Nothing below exists in the ops repo yet. It follows sentinel's existing pattern: the
+Nothing below exists in the ops repo yet. It follows the build host's existing pattern: the
 deploy runs as `cameron` on the self-hosted runner, with passwordless sudo, via
-`servers/sentinel/deploy.sh`.
+`servers/<build-host>/deploy.sh`.
 
-1. **`servers/sentinel/t3code/t3code.service`**: a system unit with `User=cameron`, so
+1. **`servers/<build-host>/t3code/t3code.service`**: a system unit with `User=cameron`, so
    it starts at boot without enabling linger.
 
    ```ini
@@ -157,19 +157,19 @@ deploy runs as `cameron` on the self-hosted runner, with passwordless sudo, via
    WantedBy=multi-user.target
    ```
 
-2. **`servers/sentinel/ensure-t3code.sh`**, sourced from `deploy.sh`. If a newer tarball
+2. **`servers/<build-host>/ensure-t3code.sh`**, sourced from `deploy.sh`. If a newer tarball
    and install root are staged in `/opt/t3code/incoming/`, it moves them into
    `/opt/t3code`, runs `npm install --no-audit --no-fund` as `cameron`, installs the
    unit, then runs `daemon-reload`, `enable` and `restart`. It is idempotent: with
    nothing new staged it only ensures the unit is enabled.
-3. **How the tarball gets there.** At first, copy it by hand from noook with `scp` into
+3. **How the tarball gets there.** At first, copy it by hand from the dev machine with `scp` into
    `/opt/t3code/incoming/`. Later, a fork CI workflow could build and pack on a tag and
    attach the tarball to a GitHub release, and the deploy would fetch it. That would be
    CI publishing a release asset, not an npm publish.
 4. **How clients reach it.** The unit binds loopback only. Choose one:
-   - a new LAN-only Caddy site next to `sentinel.tsl`, reverse-proxying to
+   - a new LAN-only Caddy site next to `build-host.example`, reverse-proxying to
      `127.0.0.1:3773`;
-   - `--tailscale-serve` on the unit, if sentinel is on the tailnet.
+   - `--tailscale-serve` on the unit, if the build host is on the tailnet.
 
    Either is a separate yes, because it touches Caddy or Tailscale.
 
@@ -181,7 +181,7 @@ deploy runs as `cameron` on the self-hosted runner, with passwordless sudo, via
 - Don't run `t3 service install` or `service update` with a fork build. It installs
   upstream from npm under the same version number.
 - Don't publish from a CLI (global rule). Option 3 is CI-only.
-- Don't change sentinel directly. Stage the change in the ops repo and get a yes.
+- Don't change the build host directly. Stage the change in the ops repo and get a yes.
 
 ## Open questions for the user
 
@@ -189,40 +189,40 @@ deploy runs as `cameron` on the self-hosted runner, with passwordless sudo, via
 2. Disable the fork's `Release` workflow? It only ever queues and gets cancelled. I
    recommend yes: `gh workflow disable Release -R cinderblock/t3code`, which is
    reversible.
-3. Which provider CLIs should sentinel carry: Claude Code, Codex, or both?
+3. Which provider CLIs should the build host carry: Claude Code, Codex, or both?
 
 ## Decisions (user, 2026-09-11) — don't re-ask
 
 1. **Option 1, the tarball route.** Approved. Stage the ops change in a separate ops worktree
-   (`ops-sentinel-t3code`, branch `sentinel-t3code`) and show the exact diff before pushing,
+   (`ops-build-host-t3code`, branch `build-host-t3code`) and show the exact diff before pushing,
    because pushing ops `master` triggers the deploy.
-2. **LAN-only on sentinel.** Steamboat is the internet edge; any public exposure happens
+2. **LAN-only on the build host.** The reverse proxy is the internet edge; any public exposure happens
    there, as its own change.
 3. **Fork Release workflow.** The user asked for an explanation before deciding.
 4. **Provider CLIs.** Claude Code only; the user has no Codex account.
 
 ## Staged ops change (2026-09-11), awaiting the final yes
 
-This supersedes the draft above. It's committed on the ops branch `sentinel-t3code`
-as `ea5194e`, in the worktree `C:\Users\camer\git\Personal Projects\ops-sentinel-t3code`,
+This supersedes the draft above. It's committed on the ops branch `build-host-t3code`
+as `ea5194e`, in the worktree `C:\Users\camer\git\Personal Projects\ops-build-host-t3code`,
 and **not pushed**. It's a fast-forward of ops `origin/master` (`2069707`). Files:
 
-- `servers/sentinel/t3code/t3code.service`: a system unit with `User=cameron`, on
+- `servers/<build-host>/t3code/t3code.service`: a system unit with `User=cameron`, on
   `127.0.0.1:3773`, with PATH including `~/.local/bin` so T3 finds `claude`.
-- `servers/sentinel/t3code/ensure-t3code.sh`: installs Claude Code, installs a tarball
+- `servers/<build-host>/t3code/ensure-t3code.sh`: installs Claude Code, installs a tarball
   from `~/t3code-incoming/` into `/opt/t3code/current` and keeps the previous runtime,
   installs the unit, and restarts only on change. It also copies itself to
   `/opt/t3code/bin/t3code-update`.
-- `deploy.sh` runs the installer; `build.sh` bundles it; the `sentinel.tsl` site now
+- `deploy.sh` runs the installer; `build.sh` bundles it; the `build-host.example` site now
   reverse-proxies to T3, with `/health` kept; the README gains a T3 section.
 
 The tarball is packed and matches current fork `master`:
-`C:\Users\camer\AppData\Local\Temp\t3-sentinel-pack\` holds `t3-0.0.40.tgz` and
+`C:\Users\camer\AppData\Local\Temp\t3-build-host-pack\` holds `t3-0.0.40.tgz` and
 `package.json`.
 
 Rollout, once approved:
 
-1. `scp` both files to `cameron@sentinel:t3code-incoming/`, so the first deploy
+1. `scp` both files to `cameron@<build-host>:t3code-incoming/`, so the first deploy
    installs and starts T3 in one pass.
 2. Push `ea5194e` to ops `master`. "Server Deploys" redeploys **every** server with
    an online runner, because the workflow has no per-server filter. The other hosts'
