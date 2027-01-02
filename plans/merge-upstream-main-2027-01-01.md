@@ -45,7 +45,8 @@ Predecessor: [`merge-upstream-main-2026-12-21.md`](./merge-upstream-main-2026-12
 - [x] Boot checks off-screen: empty data, then a copy of the real database; quit, restart, one real Claude turn
 - [x] `check:changed` against `2a5c9491266` on the build host: every step passes except three test files listed in ISSUES.md
 - [x] Pushed `master` (2027-01-01 2:07 PM PST). The other desktop updates itself the next time it is awake
-- [ ] Relaunch this desktop when idle: `restart-t3-when-idle.ps1` started 2027-01-01; it logs to `C:\temp\t3runs\restart-when-idle.log`
+- [x] This desktop relaunched on the merge 2027-01-01 3:53 PM PST, backend up at 4:00 PM (database migration 192)
+- [x] Real machine names and private addresses replaced with examples in `ISSUES.md`, the plans, and tests (`2e4aa55702a`). History was left alone
 
 ## Things not to do
 
